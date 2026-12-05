@@ -81,3 +81,71 @@ export type HookRequest =
   | { tool: "compare_hooks"; hook_a: Hook; hook_b: Hook; context?: string };
 
 export type HookResponse = { ranker: "attentiongrab" | "open-model"; result: unknown };
+
+export type ModelKind = "text-to-video" | "image-to-video" | "text-to-image";
+
+export type GenInput = { prompt: string; durationS: number; aspect: string; resolution: string; imageUrl?: string };
+
+export type GenModel = {
+  id: string;
+  label: string;
+  kind: ModelKind;
+  endpoint: string;
+  durations: number[];
+  aspects: string[];
+  resolutions: string[];
+  pricePerSecond?: number;
+  pricePerImage?: number;
+};
+
+export type FalSubmitRequest = { modelId: string; input: GenInput };
+
+export type FalSubmitResponse = { requestId: string };
+
+export type FalStatusResponse = {
+  status: "queued" | "running" | "done" | "failed";
+  videoUrl?: string;
+  imageUrl?: string;
+  error?: string;
+};
+
+export type AgentStep = {
+  id: string;
+  tool: string;
+  args: Record<string, unknown>;
+  status: "running" | "ok" | "error";
+  result?: string;
+  ms?: number;
+  frameUrl?: string;
+  model: ModelId;
+};
+
+export type ChatItem =
+  | { kind: "user"; id: string; text: string }
+  | { kind: "plan"; id: string; items: string[] }
+  | { kind: "step"; id: string; step: AgentStep }
+  | { kind: "assistant"; id: string; text: string; model: ModelId }
+  | { kind: "error"; id: string; text: string };
+
+export type HookVariant = {
+  id: string;
+  label: string;
+  idea: string;
+  hook: Hook | null;
+  status: "cutting" | "ready" | "ranked" | "failed";
+  rank: number | null;
+  videoUrl: string | null;
+  posterUrl: string | null;
+  steps: AgentStep[];
+};
+
+export type GalleryItem = {
+  id: string;
+  title: string;
+  prompt: string;
+  model: string;
+  src: string;
+  poster: string;
+  aspect: string;
+  durationS: number;
+};
