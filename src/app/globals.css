@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+@custom-variant wide (@media (min-width: 1380px));
+@custom-variant hover {
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      @slot;
+    }
+  }
+}
+
+@theme {
+  --color-bg: #0a0a0b;
+  --color-surface: #121214;
+  --color-raised: #1a1a1d;
+  --color-hover: #242428;
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+  --color-text: #f4f4f5;
+  --color-muted: #a6a6af;
+  --color-faint: #8d8d96;
+  --color-accent: #ff7a3d;
+  --color-accent-ink: #1c0b03;
+  --color-danger: #ff8279;
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --duration-press: 120ms;
+  --duration: 200ms;
+  --duration-panel: 320ms;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-press: 0ms;
+    --duration: 0ms;
+    --duration-panel: 0ms;
+  }
+}
+
+html {
+  background: var(--color-bg);
+  color: var(--color-text);
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2c2c31 transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 40%, transparent);
+}
+
+@utility press {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--duration-press) var(--ease-out);
+
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    transform: scale(0.97);
+  }
+}
+
+@utility press-soft {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--duration-press) var(--ease-out);
+
+  &:active {
+    transform: scale(0.99);
+  }
+}
+
+@utility card {
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 1px rgb(255 255 255 / 0.07),
+    0 14px 32px -18px rgb(0 0 0 / 0.8);
+}
+
+@utility media-frame {
+  outline: 1px solid rgb(255 255 255 / 0.08);
+  outline-offset: -1px;
+}
+
+@utility hit {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -6px;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@utility spinner {
+  display: inline-block;
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 9999px;
+  animation: spin 700ms linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    border-right-color: currentColor;
+    animation: breathe 1.2s ease-in-out infinite;
+  }
+}
+
+@utility skeleton {
+  background: var(--color-raised);
+  animation: breathe 1.4s ease-in-out infinite;
+}
+
+dialog {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  margin: auto;
+  max-width: 100vw;
+  max-height: 100dvh;
+}
+
+dialog[open] {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity var(--duration) var(--ease-out),
+    transform var(--duration) var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.74);
+}
+
+input[type="range"] {
+  accent-color: var(--color-accent);
+}
