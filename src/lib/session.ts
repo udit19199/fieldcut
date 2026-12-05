@@ -38,7 +38,7 @@ export function useEditSession(): EditSession {
     clip: null,
     timeline: null,
     items: [],
-    model: "gemma-4-31b-it",
+    model: "deepseek-v4.1-flash",
     setModel() {},
     userKey: "",
     setUserKey() {},

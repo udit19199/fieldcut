@@ -35,6 +35,25 @@ export type TimelineClip = {
   speed: number;
 };
 
+export type ClipEffects = {
+  clip: number;
+  zoomPercent?: number;
+  zoomAnimated?: boolean;
+  opacityAnimated?: boolean;
+  gainDb?: number;
+  levelAnimated?: boolean;
+  grade?: Record<string, number>;
+};
+
+export type TimelineTransition = {
+  track: string;
+  kind: string;
+  startS: number;
+  durationS: number;
+  fromClip: number | null;
+  toClip: number | null;
+};
+
 export type TimelineState = {
   durationS: number;
   fps: number;
@@ -43,6 +62,8 @@ export type TimelineState = {
   video: TimelineClip[];
   audio: TimelineClip[];
   titles: { id: number; text: string; startS: number; endS: number }[];
+  effects?: ClipEffects[];
+  transitions?: TimelineTransition[];
 };
 
 export interface Editor {
@@ -51,13 +72,16 @@ export interface Editor {
   inspect(): Promise<TimelineState>;
   run(name: string, args: Record<string, unknown>): Promise<ToolResult>;
   frame(seconds: number): Promise<Blob>;
-  exportMp4(range: { startS: number; endS: number } | null, onProgress: (done: number) => void): Promise<Blob>;
+  exportMp4(
+    range: { startS: number; endS: number } | null,
+    onProgress: (done: number) => void,
+  ): Promise<Blob>;
   snapshot(): Promise<Uint8Array>;
   restore(project: Uint8Array): Promise<TimelineState>;
   undo(): Promise<TimelineState>;
 }
 
-export type ModelId = "gemma-4-31b-it" | "qwen/qwen3.8-27b";
+export type ModelId = "deepseek-v4.1-flash" | "glm-5.3-flash" | "kimi-k3.1-pro";
 
 export type ChatMessage =
   | { role: "system"; content: string }
@@ -69,7 +93,13 @@ export type ChatPart = { type: "text"; text: string } | { type: "image_url"; ima
 
 export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
 
-export type LlmRequest = { model: ModelId; messages: ChatMessage[]; tools: ToolSpec[]; userKey?: string };
+export type LlmRequest = {
+  model: ModelId;
+  session: string;
+  messages: ChatMessage[];
+  tools: ToolSpec[];
+  userKey?: string;
+};
 
 export type LlmResponse = { message: Extract<ChatMessage, { role: "assistant" }>; model: ModelId };
 
@@ -80,11 +110,41 @@ export type HookRequest =
   | { tool: "rank_hooks"; hooks: Hook[]; context?: string }
   | { tool: "compare_hooks"; hook_a: Hook; hook_b: Hook; context?: string };
 
-export type HookResponse = { ranker: "attentiongrab" | "open-model"; result: unknown };
+export type HookComparison = { a: number; b: number; winner: string; reasoning: string };
+
+export type HookStanding = {
+  index: number;
+  wins: number;
+  ties: number;
+  losses: number;
+  inconclusive: number;
+};
+
+export type HookCompareResult = { winner: string; reasoning: string };
+
+export type HookRankResult = { leaderboard: HookStanding[]; comparisons: HookComparison[] };
+
+export type HookWriteResult = {
+  status: "drafted" | "needs_context";
+  creative_direction?: string;
+  hooks?: Hook[];
+  questions?: string[];
+};
+
+export type HookResponse = {
+  ranker: "attentiongrab" | "open-model";
+  result: HookWriteResult | HookRankResult | HookCompareResult;
+};
 
 export type ModelKind = "text-to-video" | "image-to-video" | "text-to-image";
 
-export type GenInput = { prompt: string; durationS: number; aspect: string; resolution: string; imageUrl?: string };
+export type GenInput = {
+  prompt: string;
+  durationS: number;
+  aspect: string;
+  resolution: string;
+  imageUrl?: string;
+};
 
 export type GenModel = {
   id: string;

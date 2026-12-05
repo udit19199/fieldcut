@@ -1,0 +1,205 @@
+import type {
+  AgentStep,
+  ChatMessage,
+  ChatPart,
+  Editor,
+  LlmRequest,
+  LlmResponse,
+  ModelId,
+  TimelineState,
+  ToolSpec,
+} from "./contract";
+
+export type AgentEvent =
+  | { type: "plan"; items: string[] }
+  | { type: "step"; step: AgentStep }
+  | { type: "say"; text: string; model: ModelId };
+
+export type AgentRun = {
+  editor: Editor;
+  instruction: string;
+  model: ModelId;
+  session: string;
+  userKey: string;
+  context: string;
+  maxTurns: number;
+  signal: AbortSignal;
+  emit(event: AgentEvent): void;
+  finishTool?: ToolSpec;
+};
+
+export type AgentOutcome = { summary: string; finish: Record<string, unknown> | null; turns: number };
+
+const PLAN: ToolSpec = {
+  name: "set_plan",
+  description: "State the edit plan as short steps before the first edit. Call once, first.",
+  parameters: {
+    type: "object",
+    properties: { steps: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 6 } },
+    required: ["steps"],
+  },
+};
+
+const LOOK: ToolSpec = {
+  name: "check_frame",
+  description:
+    "Render the edited video at a time in seconds and look at the picture. Use it after any edit that changes the picture, to confirm the result.",
+  parameters: {
+    type: "object",
+    properties: { seconds: { type: "number", minimum: 0 } },
+    required: ["seconds"],
+  },
+};
+
+const FINISH: ToolSpec = {
+  name: "finish",
+  description: "Call when the edit is done and checked. Say in one sentence what changed.",
+  parameters: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"] },
+};
+
+const SYSTEM = `You edit video by calling tools that drive FilmCraft, a real non-linear video editor. The user sees every call.
+Rules:
+- All times are seconds on the timeline. Read the timeline state you are given before you act; clip ids change after a split, so use the ids in the latest tool result.
+- Call set_plan first, then make the edits one tool call at a time.
+- When a tool returns an error, read it, correct the arguments and try a different call. Never repeat a failing call unchanged.
+- After edits that change the picture (text, zoom, grade, aspect, reorder), call check_frame at a time inside the change and judge the picture. Fix what is wrong.
+- Do only what was asked. When it is done, call finish.`;
+
+export async function callModel(request: LlmRequest, signal: AbortSignal): Promise<LlmResponse> {
+  const response = await fetch("/api/llm", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(request),
+    signal,
+  });
+  const body = (await response.json()) as LlmResponse | { error: string };
+  if ("error" in body) throw new Error(body.error);
+  return body;
+}
+
+export async function frameDataUrl(blob: Blob, maxWidth: number): Promise<string> {
+  const bitmap = await createImageBitmap(blob);
+  const scale = Math.min(1, maxWidth / bitmap.width);
+  const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
+  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const jpeg = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 });
+  const bytes = new Uint8Array(await jpeg.arrayBuffer());
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return `data:image/jpeg;base64,${btoa(binary)}`;
+}
+
+export function describeTimeline(state: TimelineState): string {
+  const clips = state.video
+    .map(
+      (clip) =>
+        `#${clip.id} ${clip.track} ${clip.startS.toFixed(2)}-${clip.endS.toFixed(2)}s speed ${clip.speed}`,
+    )
+    .join("; ");
+  const titles = state.titles
+    .map((title) => `#${title.id} "${title.text}" ${title.startS.toFixed(2)}-${title.endS.toFixed(2)}s`)
+    .join("; ");
+  return `Timeline ${state.durationS.toFixed(2)}s, ${state.width}x${state.height}, ${state.fps} fps. Video clips: ${clips || "none"}. Titles: ${titles || "none"}.`;
+}
+
+export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
+  const { editor, emit, signal } = run;
+  const finishTool = run.finishTool ?? FINISH;
+  const tools = [PLAN, ...editor.tools, LOOK, finishTool];
+  const messages: ChatMessage[] = [
+    { role: "system", content: SYSTEM },
+    {
+      role: "user",
+      content: `${run.context}\n${describeTimeline(await editor.inspect())}\n\nInstruction: ${run.instruction}`,
+    },
+  ];
+  let stepCount = 0;
+
+  for (let turn = 1; turn <= run.maxTurns; turn++) {
+    const reply = await callModel(
+      { model: run.model, session: run.session, messages, tools, userKey: run.userKey || undefined },
+      signal,
+    );
+    messages.push(reply.message);
+    const calls = reply.message.tool_calls ?? [];
+    if (calls.length === 0) {
+      if (reply.message.content) emit({ type: "say", text: reply.message.content, model: reply.model });
+      messages.push({
+        role: "user",
+        content: "Continue with tool calls, or call finish if the edit is done.",
+      });
+      continue;
+    }
+
+    const looks: ChatPart[] = [];
+    for (const call of calls) {
+      signal.throwIfAborted();
+      const name = call.function.name;
+      const args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
+
+      if (name === PLAN.name) {
+        emit({ type: "plan", items: args.steps as string[] });
+        messages.push({ role: "tool", tool_call_id: call.id, content: "Plan noted." });
+        continue;
+      }
+      if (name === finishTool.name) {
+        const summary = typeof args.summary === "string" ? args.summary : "Done.";
+        emit({ type: "say", text: summary, model: reply.model });
+        return { summary, finish: args, turns: turn };
+      }
+
+      const step: AgentStep = {
+        id: `${Date.now()}-${stepCount++}`,
+        tool: name,
+        args,
+        status: "running",
+        model: reply.model,
+      };
+      emit({ type: "step", step });
+      const started = performance.now();
+
+      if (name === LOOK.name) {
+        const seconds = Number(args.seconds);
+        const url = await frameDataUrl(await editor.frame(seconds), 640);
+        looks.push(
+          { type: "text", text: `Frame at ${seconds}s:` },
+          { type: "image_url", image_url: { url } },
+        );
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          content: "The frame follows in the next message.",
+        });
+        emit({
+          type: "step",
+          step: {
+            ...step,
+            status: "ok",
+            ms: Math.round(performance.now() - started),
+            frameUrl: url,
+            result: "frame rendered",
+          },
+        });
+        continue;
+      }
+
+      const outcome = await editor.run(name, args);
+      const text = outcome.ok
+        ? `${JSON.stringify(outcome.result)}\n${describeTimeline(await editor.inspect())}`
+        : `ERROR: ${outcome.error}`;
+      messages.push({ role: "tool", tool_call_id: call.id, content: text });
+      emit({
+        type: "step",
+        step: {
+          ...step,
+          status: outcome.ok ? "ok" : "error",
+          ms: Math.round(performance.now() - started),
+          result: outcome.ok ? JSON.stringify(outcome.result) : outcome.error,
+        },
+      });
+    }
+    if (looks.length > 0) messages.push({ role: "user", content: looks });
+  }
+
+  return { summary: "Stopped at the step limit.", finish: null, turns: run.maxTurns };
+}

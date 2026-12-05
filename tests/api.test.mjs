@@ -1,0 +1,382 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { after, before, test } from "node:test";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const fixture = (name) => JSON.parse(readFileSync(`${root}tests/fixtures/hooks/${name}.json`, "utf8"));
+const FIXTURES = {
+  write_hooks: fixture("write_hooks"),
+  rank_hooks: fixture("rank_hooks"),
+  compare_hooks: fixture("compare_hooks"),
+};
+
+const seen = { opencode: [], mcp: [], fal: [] };
+const upstream = { opencode: null, mcp: null, fal: null };
+let server;
+let llm;
+let hooks;
+let fal;
+let ipCounter = 0;
+
+const newIp = () => `10.0.0.${++ipCounter}`;
+
+function readBody(req) {
+  return new Promise((resolve) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+  });
+}
+
+function send(res, status, json) {
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(json));
+}
+
+before(async () => {
+  server = createServer(async (req, res) => {
+    const [, area] = req.url.split("/");
+    const text = await readBody(req);
+    const body = text ? JSON.parse(text) : null;
+    const entry = { method: req.method, url: req.url, headers: req.headers, body };
+    seen[area].push(entry);
+    const [status, json] = await upstream[area](entry);
+    send(res, status, json);
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const base = `http://127.0.0.1:${server.address().port}`;
+  process.env.OPENCODE_BASE_URL = `${base}/opencode`;
+  process.env.HOOKS_MCP_URL = `${base}/mcp`;
+  process.env.FAL_BASE_URL = `${base}/fal`;
+  process.env.OPENCODE_API_KEY = "env-opencode";
+  await build({
+    entryPoints: {
+      llm: `${root}src/app/api/llm/route.ts`,
+      hooks: `${root}src/app/api/hooks/route.ts`,
+      fal: `${root}src/app/api/fal/route.ts`,
+    },
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    outdir: `${root}tests/.out`,
+    alias: { "@": `${root}src` },
+    logLevel: "silent",
+  });
+  const load = (name) => import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
+  [llm, hooks, fal] = await Promise.all([load("llm"), load("hooks"), load("fal")]);
+});
+
+after(() => server.close());
+
+function post(handler, path, body, headers = {}) {
+  return handler.POST(
+    new Request(`http://localhost${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify(body),
+    }),
+  );
+}
+
+const tools = [
+  {
+    name: "split_clip",
+    description: "Split a clip",
+    parameters: { type: "object", properties: { at: { type: "number" } }, required: ["at"] },
+  },
+];
+
+const IMAGE = "data:image/png;base64,iVBORw0KGgo=";
+
+const llmBody = (model, extra = {}) => ({
+  model,
+  session: "s1",
+  tools,
+  messages: [
+    { role: "system", content: "You edit video." },
+    {
+      role: "user",
+      content: [
+        { type: "text", text: "Split at 2s" },
+        { type: "image_url", image_url: { url: IMAGE } },
+      ],
+    },
+  ],
+  ...extra,
+});
+
+const llmCall = (body, ip = newIp()) => post(llm, "/api/llm", body, { "x-forwarded-for": ip });
+
+const say = (content, extra = {}) => [200, { choices: [{ message: { content, ...extra } }] }];
+
+test("llm: sends OpenAI tools and images to OpenCode Go and returns the tool call", async () => {
+  seen.opencode.length = 0;
+  const toolCalls = [
+    { id: "call_1", type: "function", function: { name: "split_clip", arguments: '{"at":2}' } },
+  ];
+  upstream.opencode = () => say(null, { tool_calls: toolCalls });
+  const json = await (await llmCall(llmBody("deepseek-v4.1-flash"))).json();
+  assert.equal(json.model, "deepseek-v4.1-flash");
+  assert.deepEqual(json.message.tool_calls, toolCalls);
+  const call = seen.opencode[0];
+  assert.equal(call.url, "/opencode/chat/completions");
+  assert.equal(call.headers.authorization, "Bearer env-opencode");
+  assert.equal(call.headers["user-agent"], "fieldcut/0.1");
+  assert.equal(call.headers["x-opencode-session"], "s1");
+  assert.equal(call.body.model, "deepseek-v4.1-flash");
+  assert.equal(call.body.tools[0].function.name, "split_clip");
+  assert.equal(call.body.messages[1].content[1].image_url.url, IMAGE);
+});
+
+test("fallback: a 429 is answered by another model", async () => {
+  seen.opencode.length = 0;
+  upstream.opencode = (entry) =>
+    entry.body.model === "deepseek-v4.1-flash" ? [429, { error: "quota" }] : say("from the other model");
+  const json = await (await llmCall(llmBody("deepseek-v4.1-flash"))).json();
+  assert.equal(json.model, "glm-5.3-flash");
+  assert.equal(json.message.content, "from the other model");
+  assert.equal(seen.opencode.length, 2);
+});
+
+test("errors: both models failing returns the upstream status as JSON", async () => {
+  upstream.opencode = () => [503, { error: "down" }];
+  const res = await llmCall(llmBody("glm-5.3-flash"));
+  assert.equal(res.status, 503);
+  assert.ok((await res.json()).error);
+});
+
+test("errors: a 400 is not retried and keeps its status", async () => {
+  seen.opencode.length = 0;
+  upstream.opencode = () => [400, { error: "bad request" }];
+  const res = await llmCall(llmBody("deepseek-v4.1-flash"));
+  assert.equal(res.status, 400);
+  assert.equal(seen.opencode.length, 1);
+});
+
+test("rate limit: request 151 from one IP gets 429, userKey is exempt and used", async () => {
+  upstream.opencode = () => say("ok");
+  const ip = newIp();
+  for (let i = 0; i < 150; i++) assert.equal((await llmCall(llmBody("glm-5.3-flash"), ip)).status, 200);
+  const blocked = await llmCall(llmBody("glm-5.3-flash"), ip);
+  assert.equal(blocked.status, 429);
+  assert.match((await blocked.json()).error, /own/);
+  seen.opencode.length = 0;
+  const own = await llmCall(llmBody("glm-5.3-flash", { userKey: "visitor-key" }), ip);
+  assert.equal(own.status, 200);
+  assert.equal(seen.opencode[0].headers.authorization, "Bearer visitor-key");
+  assert.equal((await llmCall(llmBody("glm-5.3-flash"), newIp())).status, 200);
+});
+
+const mcpReply = (structured) => ({
+  jsonrpc: "2.0",
+  id: 1,
+  result: { content: [{ type: "text", text: JSON.stringify(structured) }], structuredContent: structured },
+});
+
+const replay = (entry) => {
+  const { name } = entry.body.params;
+  return [200, FIXTURES[name]];
+};
+
+const hookCall = (body, ip = newIp()) => post(hooks, "/api/hooks", body, { "x-forwarded-for": ip });
+
+const hookA = {
+  picture: "Driver winces at a stuffy car",
+  on_screen_text: "Smells like yesterday?",
+  speech: "Be honest.",
+  sound: "Record scratch",
+};
+const hookB = "Close-up of a vent clip snapping on, text: 30 days of fresh scent";
+
+test("hooks: real tools/list fixture lists the three tools used", () => {
+  const names = fixture("tools-list").result.tools.map((t) => t.name);
+  for (const name of ["write_hooks", "rank_hooks", "compare_hooks"]) assert.ok(names.includes(name));
+});
+
+test("hooks: a conclusive rank is returned as attentiongrab with the right MCP call", async () => {
+  seen.mcp.length = 0;
+  const structured = {
+    leaderboard: [
+      { index: 2, wins: 2, ties: 0, losses: 0, inconclusive: 0 },
+      { index: 1, wins: 1, ties: 0, losses: 1, inconclusive: 0 },
+      { index: 3, wins: 0, ties: 0, losses: 2, inconclusive: 0 },
+    ],
+    comparisons: [{ a: 1, b: 2, winner: "b", reasoning: "Clearer proof." }],
+  };
+  upstream.mcp = () => [200, mcpReply(structured)];
+  const res = await hookCall({
+    tool: "rank_hooks",
+    hooks: [hookA, hookB, "third"],
+    context: "car fragrance",
+  });
+  const json = await res.json();
+  assert.equal(json.ranker, "attentiongrab");
+  assert.deepEqual(json.result, structured);
+  const { method, params } = seen.mcp[0].body;
+  assert.equal(method, "tools/call");
+  assert.equal(params.name, "rank_hooks");
+  assert.deepEqual(params.arguments, { hooks: [hookA, hookB, "third"], context: "car fragrance" });
+});
+
+test("hooks: rank fixture (all inconclusive) falls back to the open model", async () => {
+  seen.opencode.length = 0;
+  upstream.mcp = replay;
+  const open = {
+    leaderboard: [{ index: 1, wins: 1, ties: 0, losses: 0, inconclusive: 0 }],
+    comparisons: [{ a: 1, b: 2, winner: "a", reasoning: "Stronger picture." }],
+  };
+  upstream.opencode = () => [200, { choices: [{ message: { content: `Here:\n${JSON.stringify(open)}` } }] }];
+  const res = await hookCall({ tool: "rank_hooks", hooks: [hookA, hookB] });
+  const json = await res.json();
+  assert.equal(json.ranker, "open-model");
+  assert.deepEqual(json.result, open);
+  assert.match(seen.opencode[0].body.messages[1].content, /Hooks:/);
+});
+
+test("hooks: compare fixture falls back, a conclusive compare does not", async () => {
+  upstream.opencode = () => [
+    200,
+    { choices: [{ message: { content: '{"winner":"b","reasoning":"Proof wins."}' } }] },
+  ];
+  upstream.mcp = replay;
+  const fallback = await (await hookCall({ tool: "compare_hooks", hook_a: hookA, hook_b: hookB })).json();
+  assert.equal(fallback.ranker, "open-model");
+  assert.equal(fallback.result.winner, "b");
+  upstream.mcp = () => [200, mcpReply({ winner: "a", reasoning: "Sharper." })];
+  const direct = await (await hookCall({ tool: "compare_hooks", hook_a: hookA, hook_b: hookB })).json();
+  assert.deepEqual(direct, { ranker: "attentiongrab", result: { winner: "a", reasoning: "Sharper." } });
+});
+
+test("hooks: write_hooks error fixture falls back, a drafted reply passes through", async () => {
+  upstream.mcp = replay;
+  const open = { status: "drafted", creative_direction: "Show the clip", hooks: [hookA] };
+  upstream.opencode = () => [200, { choices: [{ message: { content: JSON.stringify(open) } }] }];
+  const body = {
+    tool: "write_hooks",
+    brief: "Car fragrance clip for commuters",
+    count: 1,
+    language: "english",
+  };
+  const fallback = await (await hookCall(body)).json();
+  assert.equal(fallback.ranker, "open-model");
+  assert.deepEqual(fallback.result, open);
+  const drafted = { status: "drafted", creative_direction: "Real", hooks: [hookA] };
+  upstream.mcp = () => [200, mcpReply(drafted)];
+  const direct = await (await hookCall(body)).json();
+  assert.deepEqual(direct, { ranker: "attentiongrab", result: drafted });
+});
+
+test("hooks: an MCP HTTP failure falls back", async () => {
+  upstream.mcp = () => [500, { error: "down" }];
+  upstream.opencode = () => [
+    200,
+    { choices: [{ message: { content: '{"winner":"tie","reasoning":"Equal."}' } }] },
+  ];
+  const json = await (await hookCall({ tool: "compare_hooks", hook_a: hookA, hook_b: hookB })).json();
+  assert.equal(json.ranker, "open-model");
+});
+
+test("hooks: 20 per IP per day", async () => {
+  upstream.mcp = () => [200, mcpReply({ winner: "a", reasoning: "x" })];
+  const ip = newIp();
+  const body = { tool: "compare_hooks", hook_a: hookA, hook_b: hookB };
+  for (let i = 0; i < 20; i++) assert.equal((await hookCall(body, ip)).status, 200);
+  const blocked = await hookCall(body, ip);
+  assert.equal(blocked.status, 429);
+  assert.equal(typeof (await blocked.json()).error, "string");
+});
+
+const falHeaders = { "x-fal-key": "visitor-fal" };
+const genInput = { prompt: "A car vent clip", durationS: 5, aspect: "9:16", resolution: "720p" };
+
+const falGet = (modelId, requestId, headers = falHeaders) =>
+  fal.GET(new Request(`http://localhost/api/fal?modelId=${modelId}&requestId=${requestId}`, { headers }));
+
+test("fal: submit sends the model input with the visitor key", async () => {
+  seen.fal.length = 0;
+  upstream.fal = () => [200, { request_id: "req-1" }];
+  const res = await post(fal, "/api/fal", { modelId: "pixverse-v6-t2v", input: genInput }, falHeaders);
+  assert.deepEqual(await res.json(), { requestId: "req-1" });
+  const [call] = seen.fal;
+  assert.equal(call.method, "POST");
+  assert.equal(call.url, "/fal/fal-ai/pixverse/v6/text-to-video");
+  assert.equal(call.headers.authorization, "Key visitor-fal");
+  assert.deepEqual(call.body, {
+    prompt: "A car vent clip",
+    aspect_ratio: "9:16",
+    resolution: "720p",
+    duration: 5,
+    generate_audio_switch: false,
+  });
+});
+
+test("fal: image-to-video inputs carry the start image", async () => {
+  seen.fal.length = 0;
+  upstream.fal = () => [200, { request_id: "req-2" }];
+  const input = { ...genInput, imageUrl: "https://example.com/a.png" };
+  await post(fal, "/api/fal", { modelId: "kling-v3-i2v", input }, falHeaders);
+  await post(fal, "/api/fal", { modelId: "wan-3-i2v", input }, falHeaders);
+  assert.equal(seen.fal[0].url, "/fal/fal-ai/kling-video/v3/standard/image-to-video");
+  assert.equal(seen.fal[0].body.start_image_url, "https://example.com/a.png");
+  assert.equal(seen.fal[0].body.duration, "5");
+  assert.equal(seen.fal[1].url, "/fal/alibaba/wan-3.0/image-to-video");
+  assert.equal(seen.fal[1].body.start_image_url, "https://example.com/a.png");
+});
+
+test("fal: missing key is 401, unknown model is 400", async () => {
+  assert.equal((await post(fal, "/api/fal", { modelId: "pixverse-v6-t2v", input: genInput })).status, 401);
+  assert.equal((await falGet("pixverse-v6-t2v", "r", {})).status, 401);
+  const unknown = await post(fal, "/api/fal", { modelId: "nope", input: genInput }, falHeaders);
+  assert.equal(unknown.status, 400);
+});
+
+test("fal: status maps queue states and fetches the result when completed", async () => {
+  seen.fal.length = 0;
+  upstream.fal = () => [200, { status: "IN_QUEUE", queue_position: 1 }];
+  assert.deepEqual(await (await falGet("wan-3-t2v", "r1")).json(), { status: "queued" });
+  assert.equal(seen.fal[0].url, "/fal/alibaba/wan-3.0/requests/r1/status");
+  assert.equal(seen.fal[0].headers.authorization, "Key visitor-fal");
+  upstream.fal = () => [200, { status: "IN_PROGRESS" }];
+  assert.deepEqual(await (await falGet("wan-3-t2v", "r1")).json(), { status: "running" });
+  seen.fal.length = 0;
+  upstream.fal = (entry) =>
+    entry.url.endsWith("/status")
+      ? [200, { status: "COMPLETED" }]
+      : [200, { video: { url: "https://cdn.example.com/v.mp4" } }];
+  assert.deepEqual(await (await falGet("kling-v3-t2v", "r2")).json(), {
+    status: "done",
+    videoUrl: "https://cdn.example.com/v.mp4",
+  });
+  assert.deepEqual(
+    seen.fal.map((e) => e.url),
+    ["/fal/fal-ai/kling-video/requests/r2/status", "/fal/fal-ai/kling-video/requests/r2"],
+  );
+});
+
+test("fal: image models return imageUrl", async () => {
+  upstream.fal = (entry) =>
+    entry.url.endsWith("/status")
+      ? [200, { status: "COMPLETED" }]
+      : [200, { images: [{ url: "https://cdn.example.com/i.png" }] }];
+  assert.deepEqual(await (await falGet("flux-2-t2i", "r3")).json(), {
+    status: "done",
+    imageUrl: "https://cdn.example.com/i.png",
+  });
+});
+
+test("fal: failures are reported as failed", async () => {
+  upstream.fal = () => [200, { status: "COMPLETED", error: "content policy", error_type: "x" }];
+  assert.deepEqual(await (await falGet("wan-3-t2v", "r4")).json(), {
+    status: "failed",
+    error: "content policy",
+  });
+  upstream.fal = (entry) =>
+    entry.url.endsWith("/status") ? [200, { status: "COMPLETED" }] : [422, { detail: "bad output" }];
+  const json = await (await falGet("wan-3-t2v", "r5")).json();
+  assert.equal(json.status, "failed");
+  upstream.fal = () => [401, { detail: "invalid key" }];
+  assert.equal((await falGet("wan-3-t2v", "r6")).status, 401);
+});
