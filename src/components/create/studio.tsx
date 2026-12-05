@@ -6,7 +6,7 @@ import { Feed } from "../media/feed";
 import { useStore } from "../store";
 import { Dock } from "./dock";
 import { settings } from "./settings";
-import { jobs } from "./use-generation";
+import { isActive, jobs } from "./use-generation";
 
 function cheapest(key: "pricePerImage" | "pricePerSecond"): number {
   return Math.min(...MODELS.map((model) => model[key] ?? Number.POSITIVE_INFINITY));
@@ -54,12 +54,15 @@ function Empty() {
 }
 
 export function Studio() {
-  const count = useStore(jobs).length;
+  const all = useStore(jobs);
+  const active = all.filter(isActive).length;
+  const failed = all.length - active;
   return (
-    <div className="px-4 pt-5 pb-48 md:px-6 md:pt-6">
+    <div className="px-4 pt-5 pb-56 md:px-6 md:pt-6">
       <header className="mb-5 flex items-baseline gap-3">
         <h1 className="text-h1">Create</h1>
-        {count > 0 && <span className="text-muted tnum">{count} in progress</span>}
+        {active > 0 && <span className="text-muted tnum">{active} in progress</span>}
+        {failed > 0 && <span className="text-danger tnum">{failed} failed</span>}
       </header>
       <Feed keep={(clip) => clip.source === "generated"} skeletons={8} empty={<Empty />} />
       <Dock />

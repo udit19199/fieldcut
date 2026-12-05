@@ -13,6 +13,7 @@ import { EmptyEditor } from "./empty-editor";
 import { ExportPanel } from "./export-status";
 import { HookLab } from "./hook-lab";
 import { ResizeHandle, usePanel } from "./panel";
+import { useFrameFocus } from "./use-frame-focus";
 import { useParamLoader } from "./use-param-loader";
 
 const FRAME_SRC = "/filmcraft/index.html?empty&fresh&norecover&nowebcodecs";
@@ -42,6 +43,8 @@ export function EditView({ session }: { session: EditSession }) {
   useEffect(() => {
     if (warm.state !== "loading") setFrameSrc((src) => src ?? FRAME_SRC);
   }, [warm.state]);
+
+  useFrameFocus(session.frameRef, frameSrc);
 
   const cut = useCallback(() => {
     setLabRunning(true);
@@ -118,6 +121,7 @@ export function EditView({ session }: { session: EditSession }) {
         <iframe
           ref={session.frameRef}
           title="FilmCraft editor"
+          tabIndex={-1}
           data-editor
           src={frameSrc ?? undefined}
           allow="fullscreen; clipboard-read; clipboard-write"
@@ -184,7 +188,18 @@ export function EditView({ session }: { session: EditSession }) {
                 type="button"
                 role="tab"
                 aria-selected={tab === item.id}
+                tabIndex={tab === item.id ? 0 : -1}
                 onClick={() => setTab(item.id)}
+                onKeyDown={(event) => {
+                  const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+                  if (step === 0) return;
+                  event.preventDefault();
+                  const next = TABS[(TABS.indexOf(item) + step + TABS.length) % TABS.length];
+                  if (!next) return;
+                  setTab(next.id);
+                  document.getElementById(`tab-${next.id}`)?.focus();
+                }}
+                id={`tab-${item.id}`}
                 className={`press relative h-8 rounded-lg px-2.5 text-label font-medium ${tab === item.id ? "bg-hover text-text" : "text-muted hover:text-text"}`}
               >
                 {item.label}

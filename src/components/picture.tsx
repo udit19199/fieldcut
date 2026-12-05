@@ -7,13 +7,13 @@ export function Picture({
   alt,
   className,
   sizes = "(max-width: 768px) 100vw, 360px",
-  priority = false,
+  eager = false,
 }: {
   src: string;
   alt: string;
   className: string;
   sizes?: string;
-  priority?: boolean;
+  eager?: boolean;
 }) {
   return (
     <Image
@@ -21,7 +21,8 @@ export function Picture({
       alt={alt}
       fill
       sizes={sizes}
-      priority={priority}
+      loading={eager ? "eager" : undefined}
+      fetchPriority={eager ? "high" : undefined}
       unoptimized={local(src)}
       className={className}
     />

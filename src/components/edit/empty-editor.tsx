@@ -59,7 +59,13 @@ export function EmptyEditor({
           onClick={onSample}
           className="press-soft group card media-frame relative isolate flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-xl p-4 text-left"
         >
-          <Picture src="/samples/car-fragrance.jpg" alt="" sizes="320px" className="-z-10 object-cover" />
+          <Picture
+            src="/samples/car-fragrance.jpg"
+            alt=""
+            sizes="320px"
+            eager
+            className="-z-10 object-cover"
+          />
           <span className="absolute inset-0 bg-linear-to-t from-black/90 via-black/30 to-transparent" />
           <span className="relative flex flex-col gap-1">
             <span className="text-caps font-medium text-white/70 uppercase">Sample advert · 0:20</span>

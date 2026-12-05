@@ -65,7 +65,10 @@ async function open(kind, url, options = {}) {
 
 before(async () => {
   await mkdir(SHOTS, { recursive: true });
-  browser = await chromium.launch({ executablePath: "/Applications/Helium.app/Contents/MacOS/Helium", headless: true });
+  browser = await chromium.launch({
+    executablePath: "/Applications/Helium.app/Contents/MacOS/Helium",
+    headless: true,
+  });
 });
 
 after(async () => {
@@ -202,11 +205,158 @@ describe("gallery and generation", () => {
     await page.getByText("Add your fal.ai key to generate.").waitFor({ timeout: 5000 });
     await page.getByLabel("Your fal.ai key", { exact: true }).fill("bad-key");
     await page.getByRole("button", { name: /^Generate/ }).click();
-    await page.getByText("Invalid fal key").first().waitFor({ timeout: 10000 });
+    await page
+      .getByText("fal rejected this key. Check it in the key menu.")
+      .first()
+      .waitFor({ timeout: 10000 });
     const retry = await page.getByRole("button", { name: "Retry" }).count();
     await page.screenshot({ path: path.join(SHOTS, "create-error-desktop.png") });
     await context.close();
     assert.ok(retry >= 1);
+  });
+});
+
+describe("judge fixes", () => {
+  test("failed jobs show one plain sentence, count as failed, and the toast clears the composer", async () => {
+    const { context, page } = await open("desktop", "/create");
+    await page.route("**/api/fal**", (route) =>
+      route.fulfill({
+        status: 403,
+        json: {
+          error:
+            '{"detail":"User is locked. Reason: Exhausted balance. Top up your balance at fal.ai/dashboard/billing."}',
+        },
+      }),
+    );
+    await page.evaluate(() => localStorage.setItem("fieldcut.falKey", "k"));
+    await page.reload({ waitUntil: "networkidle" });
+    await page.getByLabel("Prompt").fill("A red car");
+    await page.getByLabel("Prompt").press("Enter");
+    const toast = page.getByRole("status").first();
+    await toast.waitFor();
+    await page.waitForTimeout(600);
+    const text = await toast.textContent();
+    const header = await page.locator("h1").locator("..").textContent();
+    const a = await toast.boundingBox();
+    const b = await page.locator("form[aria-label='Generate']").boundingBox();
+    await page.screenshot({ path: path.join(SHOTS, "fix-error-desktop.png") });
+    await context.close();
+    assert.match(text, /^This fal account has no credit\. Add credit at fal\.ai\/dashboard\/billing\./);
+    assert.ok(!text.includes("{"));
+    assert.ok(header.includes("1 failed") && !header.includes("in progress"), header);
+    assert.ok(a.y + a.height <= b.y, "toast sits above the composer");
+  });
+
+  test("icons are served and linked", async () => {
+    const { context, page } = await open("desktop", "/");
+    const hrefs = await page.evaluate(() =>
+      [...document.querySelectorAll("link[rel*='icon']")].map((node) => node.getAttribute("href")),
+    );
+    const statuses = [];
+    for (const url of ["/favicon.ico", "/icon.svg", "/apple-icon.png"]) {
+      statuses.push((await context.request.get(`${BASE}${url}`)).status());
+    }
+    await context.close();
+    assert.ok(hrefs.some((href) => href.startsWith("/icon.svg")));
+    assert.ok(hrefs.some((href) => href.startsWith("/apple-icon.png")));
+    assert.deepEqual(statuses, [200, 200, 200]);
+  });
+
+  for (const [kind, width] of [
+    ["desktop", 1440],
+    ["phone", 390],
+  ]) {
+    test(`explore: composer docked, content padded below it at ${width}`, async () => {
+      const { context, page } = await open(kind, "/");
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(300);
+      const m = await page.evaluate(() => ({
+        composer: document.querySelector("form[aria-label='Generate']").getBoundingClientRect(),
+        footer: document.querySelector("footer").getBoundingClientRect(),
+        height: innerHeight,
+      }));
+      await context.close();
+      assert.ok(m.footer.bottom <= m.composer.top, JSON.stringify(m));
+      assert.ok(m.composer.bottom <= m.height);
+    });
+  }
+
+  test("edit: skip link is the first stop, reaches the chat box, and the editor frame is not a tab stop", async () => {
+    const { context, page } = await open("desktop", "/edit?sample=car-fragrance");
+    await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120000 });
+    await page.waitForTimeout(1500);
+    const active = () =>
+      page.evaluate(
+        () =>
+          document.activeElement?.tagName +
+          ":" +
+          (document.activeElement?.textContent ?? "").trim().slice(0, 20),
+      );
+    await page.keyboard.press("Tab");
+    const first = await active();
+    await page.keyboard.press("Enter");
+    const landed = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+    const ring = await page.evaluate(() => {
+      const box = document.activeElement.parentElement;
+      const style = getComputedStyle(box);
+      return `${style.outlineStyle} ${style.outlineWidth}`;
+    });
+    const tabIndex = await page.locator("iframe[data-editor]").getAttribute("tabindex");
+    await page.mouse.click(600, 300);
+    await page.evaluate(() => {
+      const doc = document.querySelector("iframe[data-editor]").contentDocument;
+      window.__keys = [];
+      doc.addEventListener("keydown", (event) => window.__keys.push(event.key), true);
+    });
+    await page.keyboard.press("k");
+    const keys = await page.evaluate(() => window.__keys);
+    await page.screenshot({ path: path.join(SHOTS, "fix-edit-keyboard.png") });
+    await context.close();
+    assert.equal(first, "BUTTON:Skip to assistant");
+    assert.equal(landed, "Instruction");
+    assert.match(ring, /^solid 2px$/);
+    assert.equal(tabIndex, "-1");
+    assert.deepEqual(keys, ["k"]);
+  });
+
+  test("hook lab: a finished run is saved and restored for the same clip, apply disabled", async () => {
+    await mkdir(FIXTURE_DIR, { recursive: true });
+    await copyFile(path.resolve("tests/fixtures/edit-fixture.tsx.txt"), path.join(FIXTURE_DIR, "page.tsx"));
+    const { context, page } = await open("desktop", "/shot-fixture?state=hooks&tab=hooks");
+    await page.getByText("Why", { exact: true }).waitFor();
+    await page.waitForTimeout(2500);
+    await page.goto(`${BASE}/shot-fixture?state=chat&tab=hooks`, { waitUntil: "networkidle" });
+    await page.getByText(/Saved run from/).waitFor({ timeout: 8000 });
+    const disabled = await page
+      .getByRole("button", { name: "Use this cut" })
+      .evaluateAll((nodes) => nodes.map((node) => node.disabled));
+    const reason = await page
+      .getByText("Cut again to apply: saved runs keep the previews, not the timeline.")
+      .count();
+    const standing = await page.getByText("First of 3").count();
+    await page.screenshot({ path: path.join(SHOTS, "fix-lab-saved.png") });
+    await context.close();
+    assert.deepEqual(disabled, [true, true, true]);
+    assert.equal(reason, 1);
+    assert.equal(standing, 1);
+  });
+
+  test("export: determinate bar with the percentage while exporting", async () => {
+    await mkdir(FIXTURE_DIR, { recursive: true });
+    await copyFile(path.resolve("tests/fixtures/edit-fixture.tsx.txt"), path.join(FIXTURE_DIR, "page.tsx"));
+    const { context, page } = await open("desktop", "/shot-fixture?state=exporting&tab=export");
+    await page.waitForTimeout(800);
+    const now = await page.getByRole("progressbar").getAttribute("aria-valuenow");
+    const usable = await page.getByText(/stays usable/).count();
+    const typing = await page
+      .getByRole("tab", { name: "Chat" })
+      .click()
+      .then(() => page.getByLabel("Instruction").isEnabled());
+    await context.close();
+    assert.equal(now, "42");
+    assert.equal(usable, 1);
+    assert.equal(typing, true);
   });
 });
 

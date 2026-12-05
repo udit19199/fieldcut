@@ -3,6 +3,7 @@ import { Geist_Mono, Inter } from "next/font/google";
 import type { ReactNode } from "react";
 import { Rail } from "@/components/rail";
 import { CommandMenu } from "@/components/shell/command-menu";
+import { SkipLink } from "@/components/shell/skip-link";
 import { Toaster } from "@/components/shell/toasts";
 import { Warmup } from "@/components/shell/warm";
 import { filmcraftAssets } from "./filmcraft-assets";
@@ -26,6 +27,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body className="min-h-dvh bg-bg text-text">
+        <SkipLink />
         <Rail />
         <main className="min-h-dvh pb-[calc(60px+env(safe-area-inset-bottom))] md:pb-0 md:pl-(--rail)">
           {children}

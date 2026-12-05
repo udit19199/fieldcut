@@ -20,9 +20,9 @@ function useSeconds(active: boolean): number {
 }
 
 export function ExportPanel({ session, hidden }: { session: EditSession; hidden: boolean }) {
-  const exporting = session.status === "exporting";
+  const exporting = session.status === "exporting" || session.exportProgress !== null;
   const elapsed = useSeconds(exporting);
-  const progress = session.exportProgress ?? 0;
+  const progress = Math.min(1, Math.max(0, session.exportProgress ?? 0));
   const { timeline } = session;
   const facts: [string, string][] = timeline
     ? [
@@ -48,13 +48,23 @@ export function ExportPanel({ session, hidden }: { session: EditSession; hidden:
                 {Math.round(progress * 100)}% · {formatDuration(elapsed)}
               </p>
             </div>
-            <div className="relative h-1 overflow-hidden rounded-full bg-pressed">
+            <div
+              role="progressbar"
+              aria-label="Rendering MP4"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progress * 100)}
+              className="relative h-1.5 overflow-hidden rounded-full bg-pressed"
+            >
               <div
                 className="absolute inset-0 origin-left rounded-full bg-accent transition-transform duration-[400ms] ease-(--ease-out)"
                 style={{ transform: `scaleX(${progress})` }}
               />
             </div>
-            <p className="text-meta text-faint">FilmCraft renders every frame in this tab. Keep it open.</p>
+            <p className="text-meta text-faint">
+              The render runs inside the editor. This page stays usable: switch tabs, read the chat or leave
+              this panel open.
+            </p>
           </div>
         ) : session.exportUrl && session.originalUrl ? (
           <div className="enter flex flex-col gap-3">

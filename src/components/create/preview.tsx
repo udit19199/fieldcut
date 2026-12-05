@@ -6,6 +6,8 @@ import { FRAME } from "../library/clip-card";
 import { button } from "../ui";
 import { dismissJob, isActive, type Job, type JobPhase, retryJob, useElapsed } from "./use-generation";
 
+const FAILED_FRAME = FRAME.replace("aspect-video", "");
+
 const PHASE_TEXT: Record<JobPhase, string> = {
   submitting: "Sending",
   queued: "Queued",
@@ -30,7 +32,7 @@ export function PendingTile({ job }: { job: Job }) {
 
   return (
     <article className="enter flex flex-col gap-2.5" aria-busy={active}>
-      <div className={`${FRAME} ${active ? "shimmer" : ""}`}>
+      <div className={active ? `${FRAME} shimmer` : FAILED_FRAME}>
         {active ? (
           <>
             <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-1 text-meta font-medium">
@@ -51,14 +53,12 @@ export function PendingTile({ job }: { job: Job }) {
             </button>
           </>
         ) : (
-          <div className="absolute inset-0 flex flex-col justify-between p-3">
+          <div className="flex min-h-[124px] flex-col justify-between gap-2 p-3">
             <span className="flex items-center gap-1.5 text-meta font-medium text-danger">
               <IconX size={14} />
               Failed
             </span>
-            <p className="line-clamp-2 text-meta break-words text-muted" title={job.error}>
-              {job.error}
-            </p>
+            <p className="text-meta break-words text-muted">{job.error}</p>
             <div className="flex gap-1.5">
               <button type="button" className={button("secondary", "xs")} onClick={() => retryJob(job.id)}>
                 <IconRefresh size={14} />

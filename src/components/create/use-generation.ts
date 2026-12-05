@@ -3,6 +3,7 @@ import type { Clip, FalStatusResponse, FalSubmitRequest, FalSubmitResponse } fro
 import { clipFromFile, listClips, removeClip, saveClip } from "@/lib/library";
 import { toast } from "../shell/toasts";
 import { createStore } from "../store";
+import { plainError } from "./fal-error";
 
 export type JobPhase = "submitting" | "queued" | "running" | "saving" | "done" | "failed";
 
@@ -133,7 +134,7 @@ async function run(job: Job) {
     }
   } catch (error) {
     if (abort.signal.aborted) return;
-    const message = error instanceof Error ? error.message : String(error);
+    const message = plainError(error instanceof Error ? error.message : String(error));
     patch(job.id, { phase: "failed", error: message });
     toast({ tone: "error", text: message, action: { label: "Retry", run: () => retryJob(job.id) } });
   } finally {

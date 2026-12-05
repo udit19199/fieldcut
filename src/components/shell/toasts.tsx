@@ -32,13 +32,13 @@ function ToastRow({ item, depth, paused }: { item: Toast; depth: number; paused:
   return (
     <li
       role="status"
-      className="float pointer-events-auto absolute right-0 bottom-0 flex w-[min(360px,calc(100vw-32px))] items-center gap-2.5 rounded-xl px-3.5 py-3 text-label transition-[transform,translate,opacity] duration-[400ms] ease-(--ease-out) [transform:translateY(calc(var(--depth)*-12px))_scale(calc(1-var(--depth)*0.05))] starting:translate-y-full starting:opacity-0 group-hover/toasts:[transform:translateY(calc(var(--depth)*-60px))]"
+      className="float pointer-events-auto absolute top-0 right-0 flex w-[min(360px,calc(100vw-32px))] origin-top items-center gap-2.5 rounded-xl px-3.5 py-3 text-label transition-[transform,translate,opacity] duration-[400ms] ease-(--ease-out) [transform:translateY(calc(var(--depth)*12px))_scale(calc(1-var(--depth)*0.05))] starting:-translate-y-full starting:opacity-0 group-hover/toasts:[transform:translateY(calc(var(--depth)*72px))]"
       style={{ "--depth": depth, zIndex: 10 - depth } as CSSProperties}
     >
-      <span className={item.tone === "ok" ? "text-text" : "text-danger"}>
+      <span className={`self-start pt-0.5 ${item.tone === "ok" ? "text-text" : "text-danger"}`}>
         {item.tone === "ok" ? <IconCheck size={16} /> : <IconX size={16} />}
       </span>
-      <span className="min-w-0 flex-1 truncate">{item.text}</span>
+      <span className="line-clamp-3 min-w-0 flex-1 break-words">{item.text}</span>
       {action &&
         ("href" in action ? (
           <Link
@@ -75,7 +75,7 @@ export function Toaster() {
   return (
     <ol
       aria-label="Notifications"
-      className="group/toasts pointer-events-none fixed right-4 bottom-[calc(240px+env(safe-area-inset-bottom))] z-50 md:right-6 md:bottom-[112px]"
+      className="group/toasts pointer-events-none fixed top-[calc(12px+env(safe-area-inset-top))] right-4 z-50 md:top-14 md:right-6"
       onPointerEnter={() => setPaused(true)}
       onPointerLeave={() => setPaused(false)}
     >

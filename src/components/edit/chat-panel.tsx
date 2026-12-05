@@ -134,18 +134,19 @@ function Item({
 function Composer({ session, disabled }: { session: EditSession; disabled: boolean }) {
   const [text, setText] = useState("");
   const busy = session.status === "busy";
+  const exporting = session.status === "exporting";
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
     const value = text.trim();
-    if (!value || disabled || busy) return;
+    if (!value || disabled || busy || exporting) return;
     session.send(value);
     setText("");
   }
 
   return (
     <form onSubmit={submit} className="shrink-0 p-3 pt-0">
-      <div className="flex flex-col gap-1 rounded-2xl bg-raised p-1.5 shadow-[inset_0_0_0_1px_var(--color-line-2)] focus-within:shadow-[inset_0_0_0_1px_var(--color-line-strong)]">
+      <div className="flex flex-col gap-1 rounded-2xl bg-raised p-1.5 shadow-[inset_0_0_0_1px_var(--color-line-2)] focus-within:shadow-[inset_0_0_0_1px_var(--color-line-strong)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
         <textarea
           aria-label="Instruction"
           data-prompt
@@ -156,7 +157,13 @@ function Composer({ session, disabled }: { session: EditSession; disabled: boole
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) submit(event);
           }}
-          placeholder={disabled ? "Open a clip to start" : "Tell the editor what to change…"}
+          placeholder={
+            disabled
+              ? "Open a clip to start"
+              : exporting
+                ? "Export is running. Send when it finishes."
+                : "Tell the editor what to change…"
+          }
           className="field-sizing-content max-h-40 min-h-10 w-full resize-none bg-transparent px-2 pt-1.5 text-base outline-none placeholder:text-faint disabled:opacity-60 md:text-body"
         />
         <div className="flex items-center gap-1">
@@ -196,7 +203,7 @@ function Composer({ session, disabled }: { session: EditSession; disabled: boole
           </Popover>
           <button
             type="button"
-            disabled={disabled || busy}
+            disabled={disabled || busy || exporting}
             onClick={session.undo}
             className={`${button("ghost", "sm")} px-2`}
             aria-label="Undo the last edit"
@@ -216,7 +223,7 @@ function Composer({ session, disabled }: { session: EditSession; disabled: boole
           ) : (
             <button
               type="submit"
-              disabled={disabled}
+              disabled={disabled || exporting}
               aria-label="Send"
               className={`${button("primary", "sm")} ml-auto w-8 px-0`}
             >
@@ -242,7 +249,8 @@ export function ChatPanel({
 }) {
   const log = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<string | null>(null);
-  const disabled = session.clip === null || session.status === "loading" || session.status === "exporting";
+  const disabled = session.clip === null || session.status === "loading";
+  const working = session.status === "busy" || session.status === "exporting";
   const { items } = session;
   const signature = items.map((item) => (item.kind === "step" ? item.step.status : item.kind)).join();
 
@@ -286,7 +294,7 @@ export function ChatPanel({
                 <button
                   key={example}
                   type="button"
-                  disabled={disabled || session.status === "busy"}
+                  disabled={disabled || working}
                   className={`${chip(false)} h-auto min-h-8 py-1.5 text-left`}
                   onClick={() => session.send(example)}
                 >

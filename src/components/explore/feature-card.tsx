@@ -32,11 +32,11 @@ export function FeatureCard({ facts }: { facts: SampleFacts | null }) {
   }, []);
 
   return (
-    <section className="media-frame relative isolate flex min-h-[420px] overflow-hidden rounded-2xl bg-surface md:min-h-[400px]">
+    <section className="media-frame relative isolate flex min-h-[420px] overflow-hidden rounded-2xl bg-surface md:min-h-[360px]">
       <Picture
         src="/samples/car-fragrance.jpg"
         alt=""
-        priority
+        eager
         sizes="(max-width: 768px) 100vw, 1400px"
         className="-z-30 object-cover"
       />
