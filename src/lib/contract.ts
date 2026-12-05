@@ -81,7 +81,7 @@ export interface Editor {
   undo(): Promise<TimelineState>;
 }
 
-export type ModelId = "deepseek-v4.1-flash" | "glm-5.3-flash" | "kimi-k3.1-pro";
+export type ModelId = "deepseek-v4.1-flash" | "glm-5.3-flash";
 
 export type ChatMessage =
   | { role: "system"; content: string }
