@@ -1,101 +1,85 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import type { Clip } from "@/lib/contract";
-import { clipFromFile, listClips, removeClip, saveClip } from "@/lib/library";
+import Link from "next/link";
+import { useState } from "react";
+import { clipFromFile, saveClip } from "@/lib/library";
+import { addClip } from "../create/use-generation";
 import { DropZone } from "../drop-zone";
 import { IconUpload } from "../icons";
-import { Modal } from "../modal";
-import { Picture } from "../picture";
+import { Feed, useLibrary } from "../media/feed";
 import { button } from "../ui";
-import { useObjectUrl } from "../use-object-url";
-import { ClipCard } from "./clip-card";
-
-function ImageView({ clip, onClose }: { clip: Clip | null; onClose(): void }) {
-  const url = useObjectUrl(clip?.blob ?? null);
-  return (
-    <Modal open={clip !== null} onClose={onClose} label={clip?.name ?? "Image"}>
-      {url && (
-        <Picture
-          src={url}
-          alt={clip?.prompt ?? clip?.name ?? ""}
-          className="max-h-[88dvh] max-w-[92vw] rounded-2xl"
-        />
-      )}
-    </Modal>
-  );
-}
 
 export function LibraryView() {
-  const [clips, setClips] = useState<Clip[] | null>(null);
+  const clips = useLibrary();
   const [error, setError] = useState<string | null>(null);
-  const [viewing, setViewing] = useState<Clip | null>(null);
-
-  useEffect(() => {
-    listClips().then(setClips);
-  }, []);
+  const [uploading, setUploading] = useState(0);
 
   async function upload(files: File[]) {
     for (const file of files) {
-      if (!file.type.startsWith("video/")) {
-        setError(`${file.name} is not a video.`);
+      if (!file.type.startsWith("video/") && !file.type.startsWith("image/")) {
+        setError(`${file.name} is not a video or an image.`);
         continue;
       }
+      setUploading((count) => count + 1);
       try {
         const clip = await clipFromFile(file, "upload");
         await saveClip(clip);
         setError(null);
-        setClips((current) => [clip, ...(current ?? [])]);
+        addClip(clip);
       } catch (failure) {
         setError(failure instanceof Error ? failure.message : String(failure));
+      } finally {
+        setUploading((count) => count - 1);
       }
     }
   }
 
-  async function remove(id: string) {
-    await removeClip(id);
-    setClips((current) => current?.filter((clip) => clip.id !== id) ?? null);
-  }
-
   return (
-    <div className="mx-auto max-w-[1680px] px-4 py-6 md:px-8 md:py-10">
-      <div className="mb-8 flex items-center justify-between gap-4">
+    <DropZone
+      accept="video/*,image/*"
+      onFiles={upload}
+      className="block min-h-[calc(100dvh-60px)] px-4 pt-5 pb-16 md:min-h-dvh md:px-6 md:pt-6"
+      overClassName="bg-accent/[0.04]"
+      clickable={false}
+    >
+      <header className="mb-5 flex items-center justify-between gap-4">
         <div className="flex items-baseline gap-3">
-          <h1 className="text-2xl font-semibold tracking-[-0.03em]">Library</h1>
-          {clips && clips.length > 0 && (
-            <span className="text-sm text-muted tabular-nums">{clips.length}</span>
-          )}
+          <h1 className="text-h1">Library</h1>
+          <span className="text-muted tnum">{clips && clips.length > 0 ? clips.length : ""}</span>
         </div>
-        <DropZone accept="video/*" onFiles={upload} className={button("primary")}>
-          <IconUpload size={18} />
-          Upload video
+        <DropZone accept="video/*,image/*" onFiles={upload} className={button("primary", "sm")}>
+          {uploading > 0 ? <span className="spinner size-3.5" /> : <IconUpload size={16} />}
+          Upload
         </DropZone>
-      </div>
-      {error && <p className="mb-6 text-sm text-danger">{error}</p>}
-      {clips && clips.length === 0 && (
-        <DropZone
-          accept="video/*"
-          onFiles={upload}
-          className="flex min-h-[320px] flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-line-strong text-center"
-          overClassName="border-accent bg-accent/10"
-        >
-          <span className="text-faint">
-            <IconUpload size={28} />
-          </span>
-          <span className="text-base font-medium">Drop a video here</span>
-          <span className="text-sm text-muted">Clips you generate are saved here too.</span>
-        </DropZone>
-      )}
-      {clips && clips.length > 0 && (
-        <ul className="grid grid-cols-1 gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {clips.map((clip) => (
-            <li key={clip.id}>
-              <ClipCard clip={clip} onView={setViewing} onRemove={remove} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <ImageView clip={viewing} onClose={() => setViewing(null)} />
-    </div>
+      </header>
+      <p aria-live="polite" className={`mb-4 text-danger ${error ? "" : "sr-only"}`}>
+        {error}
+      </p>
+      <Feed
+        skeletons={8}
+        empty={
+          <DropZone
+            accept="video/*,image/*"
+            onFiles={upload}
+            className="flex min-h-[360px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line-strong px-6 text-center"
+            overClassName="border-accent bg-accent/10"
+          >
+            <span className="text-faint">
+              <IconUpload size={24} />
+            </span>
+            <span className="text-h2">Drop a video here</span>
+            <span className="max-w-[44ch] text-muted">
+              Clips stay in this browser. Shots you generate are saved here too, ready to open in the editor.
+            </span>
+            <span className="mt-2 flex gap-2">
+              <span className={button("secondary", "sm")}>Choose a file</span>
+              <Link href="/edit?sample=car-fragrance" className={button("ghost", "sm")}>
+                Try the sample advert
+              </Link>
+            </span>
+          </DropZone>
+        }
+      />
+    </DropZone>
   );
 }

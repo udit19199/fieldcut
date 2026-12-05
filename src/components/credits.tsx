@@ -1,8 +1,9 @@
-const LINK = "underline decoration-line-strong underline-offset-4 hover:decoration-text";
+const LINK =
+  "text-muted underline decoration-line-strong underline-offset-4 hover:text-text hover:decoration-text";
 
 export function Credits() {
   return (
-    <ul className="space-y-1.5 text-[13px] text-muted">
+    <ul className="flex flex-col gap-1.5 text-meta text-faint md:flex-row md:flex-wrap md:gap-x-6">
       <li>
         Editor:{" "}
         <a className={LINK} href="https://github.com/storytold/filmcraft" target="_blank" rel="noreferrer">

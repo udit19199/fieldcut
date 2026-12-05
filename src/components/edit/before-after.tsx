@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatDuration } from "../format";
 import { IconPause, IconPlay } from "../icons";
 
-const VIDEO = "aspect-video w-full rounded-lg bg-black object-contain";
+const VIDEO = "media-frame aspect-video w-full rounded-lg bg-black object-contain";
 
 export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterUrl: string }) {
   const before = useRef<HTMLVideoElement>(null);
@@ -41,8 +41,8 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div className="grid grid-cols-2 gap-2">
-        <figure className="flex flex-col gap-1.5">
+      <div className="grid grid-cols-1 gap-3">
+        <figure className="flex flex-col-reverse gap-1.5">
           <video
             ref={before}
             src={beforeUrl}
@@ -56,9 +56,9 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
             onPause={() => setPlaying(false)}
             onEnded={() => after.current?.pause()}
           />
-          <figcaption className="text-xs text-muted">Original</figcaption>
+          <figcaption className="text-caps font-medium text-faint uppercase">Before</figcaption>
         </figure>
-        <figure className="flex flex-col gap-1.5">
+        <figure className="flex flex-col-reverse gap-1.5">
           <video
             ref={after}
             src={afterUrl}
@@ -68,14 +68,14 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
             preload="auto"
             onLoadedMetadata={measure}
           />
-          <figcaption className="text-xs text-muted">Export</figcaption>
+          <figcaption className="text-caps font-medium text-faint uppercase">After</figcaption>
         </figure>
       </div>
       <div className="flex items-center gap-3">
         <button
           type="button"
           aria-label={playing ? "Pause both" : "Play both"}
-          className="press hit flex size-9 shrink-0 items-center justify-center rounded-full bg-raised hover:bg-hover"
+          className="press hit flex size-8 shrink-0 items-center justify-center rounded-full bg-text text-bg"
           onClick={toggle}
         >
           {playing ? <IconPause size={16} /> : <IconPlay size={16} />}
@@ -88,9 +88,9 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
           step={0.01}
           value={time}
           onChange={(event) => scrub(Number(event.target.value))}
-          className="h-9 min-w-0 flex-1"
+          className="h-8 min-w-0 flex-1"
         />
-        <span className="shrink-0 font-mono text-xs text-muted tabular-nums">
+        <span className="shrink-0 font-mono text-meta text-muted tnum">
           {formatDuration(time)} / {formatDuration(length)}
         </span>
       </div>

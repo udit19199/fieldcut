@@ -1,95 +1,82 @@
 "use client";
 
-import Link from "next/link";
-import type { Clip } from "@/lib/contract";
-import { formatDuration, formatSize } from "../format";
-import { Picture } from "../picture";
+import { formatDuration, formatPrice } from "../format";
+import { IconRefresh, IconX } from "../icons";
+import { FRAME } from "../library/clip-card";
 import { button } from "../ui";
-import { useObjectUrl } from "../use-object-url";
-import { type ActivePhase, isActive, type Job, useElapsed } from "./use-generation";
+import { dismissJob, isActive, type Job, type JobPhase, retryJob, useElapsed } from "./use-generation";
 
-const PHASE_TEXT: Record<ActivePhase, string> = {
+const PHASE_TEXT: Record<JobPhase, string> = {
   submitting: "Sending",
-  queued: "Waiting in the queue",
+  queued: "Queued",
   running: "Generating",
-  saving: "Saving to your library",
+  saving: "Saving",
+  done: "Done",
+  failed: "Failed",
 };
 
-function Result({ clip }: { clip: Clip }) {
-  const url = useObjectUrl(clip.blob);
-  const isImage = clip.blob.type.startsWith("image/");
-  if (!url) return null;
-  return isImage ? (
-    <Picture src={url} alt={clip.prompt ?? clip.name} className="size-full object-contain" />
-  ) : (
-    <video
-      src={url}
-      poster={clip.posterUrl}
-      className="size-full bg-black object-contain"
-      controls
-      autoPlay
-      muted
-      loop
-      playsInline
-    />
-  );
-}
-
-function Status({ job, onCancel }: { job: Job; onCancel(): void }) {
+export function PendingTile({ job }: { job: Job }) {
   const active = isActive(job);
-  const elapsed = useElapsed(active);
-  if (job.phase === "failed") {
-    return (
-      <div className="flex max-w-sm flex-col items-center gap-2 px-6 text-center">
-        <p className="text-sm font-medium text-danger">It did not work</p>
-        <p className="text-[13px] break-words text-muted">{job.error}</p>
-      </div>
-    );
-  }
-  if (active) {
-    return (
-      <div className="flex flex-col items-center gap-3 text-center">
-        <span className="spinner size-5 text-muted" />
-        <p className="text-sm">{PHASE_TEXT[job.phase]}</p>
-        <p className="font-mono text-xs text-faint tabular-nums">{formatDuration(elapsed)}</p>
-        <button type="button" className={button("ghost", "sm")} onClick={onCancel}>
-          Stop waiting
-        </button>
-      </div>
-    );
-  }
-  return <p className="text-sm text-faint">Your result appears here</p>;
-}
+  const elapsed = useElapsed(job.startedAt, active);
+  const { input } = job.request;
+  const meta = [
+    job.modelLabel,
+    input.durationS ? `${input.durationS}s` : null,
+    input.aspect,
+    formatPrice(job.costUsd),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
-export function Preview({ job, aspect, onCancel }: { job: Job; aspect: string; onCancel(): void }) {
-  const [w = 16, h = 9] = aspect.split(":").map(Number);
-  const ratio = w && h ? w / h : 16 / 9;
-  const done = job.phase === "done" ? job.clip : null;
   return (
-    <div className="flex flex-col gap-4">
-      <div
-        className={`media-frame relative flex items-center justify-center overflow-hidden rounded-3xl bg-surface ${ratio >= 1 ? "w-full" : "mx-auto h-[min(70dvh,560px)]"}`}
-        style={{ aspectRatio: ratio }}
-      >
-        {done ? <Result clip={done} /> : <Status job={job} onCancel={onCancel} />}
+    <article className="enter flex flex-col gap-2.5" aria-busy={active}>
+      <div className={`${FRAME} ${active ? "shimmer" : ""}`}>
+        {active ? (
+          <>
+            <span className="absolute top-2.5 left-2.5 flex items-center gap-1.5 rounded-full bg-black/40 px-2 py-1 text-meta font-medium">
+              <span className="spinner size-3 text-accent" />
+              {PHASE_TEXT[job.phase]}
+            </span>
+            <span className="absolute right-2.5 bottom-2.5 font-mono text-meta text-muted tnum">
+              {formatDuration(elapsed)}
+            </span>
+            <span className="indeterminate absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" />
+            <button
+              type="button"
+              aria-label="Cancel this generation"
+              onClick={() => dismissJob(job.id)}
+              className="press hit absolute top-2 right-2 flex size-7 items-center justify-center rounded-md text-faint hover:bg-black/40 hover:text-text"
+            >
+              <IconX size={16} />
+            </button>
+          </>
+        ) : (
+          <div className="absolute inset-0 flex flex-col justify-between p-3">
+            <span className="flex items-center gap-1.5 text-meta font-medium text-danger">
+              <IconX size={14} />
+              Failed
+            </span>
+            <p className="line-clamp-2 text-meta break-words text-muted" title={job.error}>
+              {job.error}
+            </p>
+            <div className="flex gap-1.5">
+              <button type="button" className={button("secondary", "xs")} onClick={() => retryJob(job.id)}>
+                <IconRefresh size={14} />
+                Retry
+              </button>
+              <button type="button" className={button("ghost", "xs")} onClick={() => dismissJob(job.id)}>
+                Dismiss
+              </button>
+            </div>
+          </div>
+        )}
       </div>
-      {done && (
-        <div className="flex flex-wrap items-center gap-3">
-          {done.blob.type.startsWith("video/") && (
-            <Link href={`/edit?clip=${done.id}`} className={button("primary")}>
-              Edit in FilmCraft
-            </Link>
-          )}
-          <Link href="/library" className={button("secondary")}>
-            Open library
-          </Link>
-          <p className="text-xs text-muted tabular-nums">
-            {done.model}
-            {done.durationS > 0 && ` · ${formatDuration(done.durationS)}`} · {done.width}×{done.height} ·{" "}
-            {formatSize(done.blob.size)}
-          </p>
-        </div>
-      )}
-    </div>
+      <div className="min-w-0 px-0.5">
+        <h3 className="truncate text-label font-medium" title={input.prompt}>
+          {input.prompt}
+        </h3>
+        <p className="truncate text-meta text-faint tnum">{meta}</p>
+      </div>
+    </article>
   );
 }

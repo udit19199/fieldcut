@@ -1,25 +1,30 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Clip } from "@/lib/contract";
-import { clipFromFile, listClips, saveClip } from "@/lib/library";
-import type { EditSession } from "@/lib/session";
+import { clipFromFile, saveClip } from "@/lib/library";
+import { addClip } from "../create/use-generation";
 import { DropZone } from "../drop-zone";
 import { formatDuration } from "../format";
-import { IconUpload } from "../icons";
+import { IconArrowRight, IconUpload } from "../icons";
+import { useLibrary } from "../media/feed";
 import { Picture } from "../picture";
-import { button, label } from "../ui";
-import { SAMPLE_NAME, sampleClip } from "./sample";
 
-export function EmptyEditor({ session, loadError }: { session: EditSession; loadError: string | null }) {
-  const [library, setLibrary] = useState<Clip[]>([]);
+export function EmptyEditor({
+  onOpen,
+  onSample,
+  loadError,
+  booting,
+}: {
+  onOpen(clip: Clip): void;
+  onSample(): void;
+  loadError: string | null;
+  booting: string | null;
+}) {
+  const clips = useLibrary();
+  const library = (clips ?? []).filter((clip) => clip.blob.type.startsWith("video/"));
   const [error, setError] = useState<string | null>(null);
-  const ready = session.status === "ready";
-
-  useEffect(() => {
-    listClips().then((clips) => setLibrary(clips.filter((clip) => clip.blob.type.startsWith("video/"))));
-  }, []);
 
   async function open(files: File[]) {
     const file = files.find((candidate) => candidate.type.startsWith("video/"));
@@ -30,16 +35,9 @@ export function EmptyEditor({ session, loadError }: { session: EditSession; load
     try {
       const clip = await clipFromFile(file, "upload");
       await saveClip(clip);
+      addClip(clip);
       setError(null);
-      session.loadClip(clip);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
-    }
-  }
-
-  async function openSample() {
-    try {
-      session.loadClip(await sampleClip(SAMPLE_NAME));
+      onOpen(clip);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     }
@@ -48,49 +46,66 @@ export function EmptyEditor({ session, loadError }: { session: EditSession; load
   const shown = error ?? loadError;
 
   return (
-    <div className="flex flex-col items-center gap-8 bg-bg px-4 py-10 wide:absolute wide:inset-0 wide:z-10 wide:justify-center wide:px-10">
-      <div className="flex w-full max-w-xl flex-col gap-5">
+    <div className="flex min-h-full flex-col items-center justify-center gap-8 bg-bg px-4 py-10 lg:px-10">
+      <div className="flex w-full max-w-[640px] flex-col gap-2 text-center">
+        <h1 className="text-h1">Open a clip to edit</h1>
+        <p className="text-muted">
+          An open model edits it inside FilmCraft from plain instructions, and Hook Lab cuts new openings.
+        </p>
+      </div>
+      <div className="grid w-full max-w-[640px] gap-3 sm:grid-cols-2">
+        <button
+          type="button"
+          onClick={onSample}
+          className="press-soft group card media-frame relative isolate flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-xl p-4 text-left"
+        >
+          <Picture src="/samples/car-fragrance.jpg" alt="" sizes="320px" className="-z-10 object-cover" />
+          <span className="absolute inset-0 bg-linear-to-t from-black/90 via-black/30 to-transparent" />
+          <span className="relative flex flex-col gap-1">
+            <span className="text-caps font-medium text-white/70 uppercase">Sample advert · 0:20</span>
+            <span className="flex items-center gap-1.5 text-body font-medium text-white">
+              Try the sample advert
+              <IconArrowRight size={16} />
+            </span>
+          </span>
+        </button>
         <DropZone
           accept="video/*"
           onFiles={open}
-          className={`flex min-h-56 flex-col items-center justify-center gap-3 rounded-3xl border border-dashed border-line-strong px-6 text-center ${ready ? "" : "pointer-events-none opacity-50"}`}
+          className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 text-center hover:bg-surface"
           overClassName="border-accent bg-accent/10"
         >
           <span className="text-faint">
-            <IconUpload size={28} />
+            <IconUpload size={24} />
           </span>
-          <span className="text-base font-medium">Drop a video to edit</span>
-          <span className="text-sm text-muted">or click to choose a file</span>
+          <span className="text-body font-medium">Drop a video</span>
+          <span className="text-meta text-muted">or click to choose a file</span>
         </DropZone>
-        <div className="flex items-center justify-center gap-3">
-          <button type="button" disabled={!ready} className={button("primary")} onClick={openSample}>
-            Try the sample ad
-          </button>
-          {!ready && <p className="text-sm text-muted">Starting the editor…</p>}
-        </div>
-        {shown && <p className="text-center text-sm text-danger">{shown}</p>}
       </div>
+      {shown && <p className="text-danger">{shown}</p>}
+      {booting && <p className="text-meta text-faint">{booting}</p>}
       {library.length > 0 && (
-        <section className="flex w-full max-w-xl flex-col gap-3" aria-label="Your library">
-          <div className="flex items-center justify-between">
-            <h2 className={label}>Your library</h2>
-            <Link href="/library" className="text-[13px] text-muted underline underline-offset-4">
-              All clips
+        <section className="flex w-full max-w-[640px] flex-col gap-3" aria-labelledby="from-library">
+          <div className="flex items-baseline justify-between">
+            <h2 id="from-library" className="text-label font-medium">
+              From your library
+            </h2>
+            <Link href="/library" className="text-label text-muted hover:text-text">
+              See all
             </Link>
           </div>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {library.slice(0, 6).map((clip) => (
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {library.slice(0, 4).map((clip) => (
               <li key={clip.id}>
                 <button
                   type="button"
-                  disabled={!ready}
-                  onClick={() => session.loadClip(clip)}
-                  className="press-soft media-frame relative block aspect-video w-full overflow-hidden rounded-xl bg-surface disabled:opacity-50"
+                  onClick={() => onOpen(clip)}
+                  className="press-soft media-frame relative block aspect-video w-full overflow-hidden rounded-lg bg-raised"
                 >
                   {clip.posterUrl && (
-                    <Picture src={clip.posterUrl} alt="" className="size-full object-cover" />
+                    <Picture src={clip.posterUrl} alt="" sizes="160px" className="object-cover" />
                   )}
-                  <span className="absolute bottom-1.5 left-1.5 rounded bg-black/70 px-1.5 font-mono text-[11px] tabular-nums">
+                  <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-1.5 py-0.5 font-mono text-[11px] leading-none tnum">
                     {formatDuration(clip.durationS)}
                   </span>
                   <span className="sr-only">Open {clip.name}</span>

@@ -1,40 +1,63 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import type { Clip } from "@/lib/contract";
 import { getClip } from "@/lib/library";
 import type { EditSession } from "@/lib/session";
-import { sampleClip } from "./sample";
+import { SAMPLE_NAME, sampleClip } from "./sample";
 
-export function useParamLoader(session: EditSession): { lab: boolean; error: string | null } {
+export type Opening = { source: () => Promise<Clip | undefined> };
+
+export function useParamLoader(session: EditSession, cut: () => void) {
   const params = useSearchParams();
   const clipId = params.get("clip");
   const sample = params.get("sample");
   const lab = params.get("lab") === "1";
+  const tab = params.get("tab");
   const [error, setError] = useState<string | null>(null);
+  const [opening, setOpening] = useState<Opening | null>(() =>
+    clipId ? { source: () => getClip(clipId) } : sample ? { source: () => sampleClip(sample) } : null,
+  );
+  const [name, setName] = useState(sample ? "the sample advert" : "your clip");
   const latest = useRef(session);
   latest.current = session;
-  const loading = useRef(false);
+  const started = useRef<Opening | null>(null);
   const cutting = useRef(false);
 
   useEffect(() => {
-    if (session.status !== "ready" || loading.current) return;
-    const source = clipId ? getClip(clipId) : sample ? sampleClip(sample) : null;
-    if (!source) return;
-    loading.current = true;
-    source
+    if (session.status !== "ready" || !opening || started.current === opening) return;
+    started.current = opening;
+    opening
+      .source()
       .then((clip) => {
         if (clip) latest.current.loadClip(clip);
         else setError("That clip is not in this browser's library.");
       })
-      .catch((failure: unknown) => setError(failure instanceof Error ? failure.message : String(failure)));
-  }, [session.status, clipId, sample]);
+      .catch((failure: unknown) => setError(failure instanceof Error ? failure.message : String(failure)))
+      .finally(() => setOpening(null));
+  }, [session.status, opening]);
 
   useEffect(() => {
     if (!lab || cutting.current) return;
     if (session.clip && session.timeline && session.status === "ready") {
       cutting.current = true;
-      latest.current.cutHooks();
+      cut();
     }
-  }, [lab, session.clip, session.timeline, session.status]);
+  }, [lab, session.clip, session.timeline, session.status, cut]);
 
-  return { lab, error };
+  return {
+    tab: lab ? "hooks" : tab,
+    error,
+    opening,
+    name,
+    open(clip: Clip) {
+      setError(null);
+      setName(clip.name);
+      setOpening({ source: async () => clip });
+    },
+    openSample() {
+      setError(null);
+      setName("the sample advert");
+      setOpening({ source: () => sampleClip(SAMPLE_NAME) });
+    },
+  };
 }

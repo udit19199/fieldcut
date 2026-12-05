@@ -1,23 +1,48 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Clip, FalStatusResponse, FalSubmitRequest, FalSubmitResponse } from "@/lib/contract";
-import { clipFromFile, saveClip } from "@/lib/library";
+import { clipFromFile, listClips, removeClip, saveClip } from "@/lib/library";
+import { toast } from "../shell/toasts";
+import { createStore } from "../store";
 
-export type ActivePhase = "submitting" | "queued" | "running" | "saving";
+export type JobPhase = "submitting" | "queued" | "running" | "saving" | "done" | "failed";
 
-export type Job =
-  | { phase: "idle" }
-  | { phase: ActivePhase }
-  | { phase: "done"; clip: Clip }
-  | { phase: "failed"; error: string };
+export type Job = {
+  id: string;
+  request: FalSubmitRequest;
+  modelLabel: string;
+  costUsd: number;
+  startedAt: number;
+  phase: JobPhase;
+  error?: string;
+};
 
-export type Meta = { prompt: string; modelLabel: string };
-
+export const FAL_KEY = "fieldcut.falKey";
 const POLL_MS = 2000;
 
-export function isActive(job: Job): job is { phase: ActivePhase } {
-  return (
-    job.phase === "submitting" || job.phase === "queued" || job.phase === "running" || job.phase === "saving"
-  );
+export const jobs = createStore<Job[]>([]);
+export const library = createStore<Clip[] | null>(null);
+export const finished = new Set<string>();
+const controls = new Map<string, AbortController>();
+
+export function loadLibrary() {
+  listClips().then((clips) => library.set(clips));
+}
+
+export function addClip(clip: Clip) {
+  library.set((list) => [clip, ...(list ?? []).filter((entry) => entry.id !== clip.id)]);
+}
+
+export async function deleteClip(id: string) {
+  await removeClip(id);
+  library.set((list) => list?.filter((clip) => clip.id !== id) ?? null);
+}
+
+export function isActive(job: Job): boolean {
+  return job.phase !== "done" && job.phase !== "failed";
+}
+
+function patch(id: string, change: Partial<Job>) {
+  jobs.set((list) => list.map((job) => (job.id === id ? { ...job, ...change } : job)));
 }
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
@@ -53,78 +78,102 @@ function fileName(prompt: string, mime: string): string {
   return `${slug || "generation"}.${mime.split("/")[1] ?? "mp4"}`;
 }
 
-export function useGeneration() {
-  const [job, setJob] = useState<Job>({ phase: "idle" });
-  const control = useRef<AbortController | null>(null);
-
-  useEffect(() => () => control.current?.abort(), []);
-
-  async function start(request: FalSubmitRequest, falKey: string, meta: Meta) {
-    control.current?.abort();
-    const abort = new AbortController();
-    control.current = abort;
-    const headers: Record<string, string> = falKey ? { "x-fal-key": falKey } : {};
-    try {
-      setJob({ phase: "submitting" });
-      const submit = await fetch("/api/fal", {
-        method: "POST",
-        headers: { ...headers, "content-type": "application/json" },
-        body: JSON.stringify(request),
-        signal: abort.signal,
-      });
-      if (!submit.ok) throw new Error(await errorText(submit));
-      const { requestId } = (await submit.json()) as FalSubmitResponse;
-      const query = new URLSearchParams({ modelId: request.modelId, requestId });
-      for (;;) {
-        await wait(POLL_MS, abort.signal);
-        const response = await fetch(`/api/fal?${query}`, { headers, signal: abort.signal });
-        if (!response.ok) throw new Error(await errorText(response));
-        const status = (await response.json()) as FalStatusResponse;
-        if (status.status === "failed") throw new Error(status.error ?? "The model could not make this.");
-        if (status.status !== "done") {
-          setJob({ phase: status.status });
-          continue;
-        }
-        const source = status.videoUrl ?? status.imageUrl;
-        if (!source) throw new Error("The model returned no file.");
-        setJob({ phase: "saving" });
-        const download = await fetch(source, { signal: abort.signal });
-        if (!download.ok) throw new Error("The finished file could not be downloaded.");
-        const blob = await download.blob();
-        const file = new File([blob], fileName(meta.prompt, blob.type), { type: blob.type });
-        const clip: Clip = {
-          ...(await clipFromFile(file, "generated")),
-          prompt: meta.prompt,
-          model: meta.modelLabel,
-        };
-        await saveClip(clip);
-        setJob({ phase: "done", clip });
-        return;
+async function run(job: Job) {
+  const abort = new AbortController();
+  controls.set(job.id, abort);
+  const falKey = localStorage.getItem(FAL_KEY) ?? "";
+  const headers: Record<string, string> = falKey ? { "x-fal-key": falKey } : {};
+  const { request } = job;
+  try {
+    const submit = await fetch("/api/fal", {
+      method: "POST",
+      headers: { ...headers, "content-type": "application/json" },
+      body: JSON.stringify(request),
+      signal: abort.signal,
+    });
+    if (!submit.ok) throw new Error(await errorText(submit));
+    const { requestId } = (await submit.json()) as FalSubmitResponse;
+    patch(job.id, { phase: "queued" });
+    const query = new URLSearchParams({ modelId: request.modelId, requestId });
+    for (;;) {
+      await wait(POLL_MS, abort.signal);
+      abort.signal.throwIfAborted();
+      const response = await fetch(`/api/fal?${query}`, { headers, signal: abort.signal });
+      if (!response.ok) throw new Error(await errorText(response));
+      const status = (await response.json()) as FalStatusResponse;
+      if (status.status === "failed") throw new Error(status.error ?? "The model could not make this.");
+      if (status.status !== "done") {
+        patch(job.id, { phase: status.status });
+        continue;
       }
-    } catch (error) {
-      if (abort.signal.aborted) return;
-      setJob({ phase: "failed", error: error instanceof Error ? error.message : String(error) });
-    }
-  }
-
-  function cancel() {
-    control.current?.abort();
-    setJob({ phase: "idle" });
-  }
-
-  return { job, start, cancel };
-}
-
-export function useElapsed(active: boolean): number {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    if (!active) {
-      setSeconds(0);
+      const source = status.videoUrl ?? status.imageUrl;
+      if (!source) throw new Error("The model returned no file.");
+      patch(job.id, { phase: "saving" });
+      const download = await fetch(source, { signal: abort.signal });
+      if (!download.ok) throw new Error("The finished file could not be downloaded.");
+      const blob = await download.blob();
+      const file = new File([blob], fileName(request.input.prompt, blob.type), { type: blob.type });
+      const clip: Clip = {
+        ...(await clipFromFile(file, "generated")),
+        id: job.id,
+        prompt: request.input.prompt,
+        model: job.modelLabel,
+      };
+      await saveClip(clip);
+      finished.add(clip.id);
+      addClip(clip);
+      jobs.set((list) => list.filter((entry) => entry.id !== job.id));
+      const video = blob.type.startsWith("video/");
+      toast({
+        tone: "ok",
+        text: video ? "Your video is ready" : "Your image is ready",
+        action: { label: video ? "Edit" : "Open", href: video ? `/edit?clip=${clip.id}` : "/library" },
+      });
       return;
     }
-    const began = Date.now();
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - began) / 1000)), 1000);
+  } catch (error) {
+    if (abort.signal.aborted) return;
+    const message = error instanceof Error ? error.message : String(error);
+    patch(job.id, { phase: "failed", error: message });
+    toast({ tone: "error", text: message, action: { label: "Retry", run: () => retryJob(job.id) } });
+  } finally {
+    controls.delete(job.id);
+  }
+}
+
+export function startJob(request: FalSubmitRequest, modelLabel: string, costUsd: number) {
+  const job: Job = {
+    id: crypto.randomUUID(),
+    request,
+    modelLabel,
+    costUsd,
+    startedAt: Date.now(),
+    phase: "submitting",
+  };
+  jobs.set((list) => [job, ...list]);
+  run(job);
+}
+
+export function retryJob(id: string) {
+  const job = jobs.get().find((entry) => entry.id === id);
+  if (!job) return;
+  const next: Job = { ...job, phase: "submitting", error: undefined, startedAt: Date.now() };
+  patch(id, next);
+  run(next);
+}
+
+export function dismissJob(id: string) {
+  controls.get(id)?.abort();
+  jobs.set((list) => list.filter((job) => job.id !== id));
+}
+
+export function useElapsed(since: number, active: boolean): number {
+  const [now, setNow] = useState(since);
+  useEffect(() => {
+    setNow(Date.now());
+    if (!active) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, [active]);
-  return seconds;
+  return Math.max(0, Math.floor((now - since) / 1000));
 }

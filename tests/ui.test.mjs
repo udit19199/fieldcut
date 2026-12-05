@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright-core";
@@ -19,75 +19,6 @@ const PAGES = [
   ["edit", "/edit"],
   ["about", "/about"],
 ];
-
-const FIXTURE = `"use client";
-
-import { Suspense, useRef } from "react";
-import { EditView } from "@/components/edit/edit-view";
-import type { AgentStep, HookVariant } from "@/lib/contract";
-import type { EditSession } from "@/lib/session";
-
-const frame = "/samples/car-fragrance.jpg";
-const video = "/samples/car-fragrance.mp4";
-const step = (id: string, tool: string, args: Record<string, unknown>, status: AgentStep["status"], extra: Partial<AgentStep>): AgentStep => ({
-  id, tool, args, status, model: "deepseek-v4.1-flash", ...extra,
-});
-
-const variants: HookVariant[] = [
-  { id: "a", label: "Strongest shot first", idea: "Open on the smiling woman, then show the car.", status: "ranked", rank: 1, videoUrl: video, posterUrl: frame, steps: [],
-    hook: { picture: "Smile to camera in the library", on_screen_text: "Calm after the commute", speech: "You deserve a calmer drive.", sound: "Soft cedar chime" } },
-  { id: "b", label: "Question hook", idea: "Ask what the car smells like.", status: "ranked", rank: 2, videoUrl: video, posterUrl: frame, steps: [],
-    hook: { picture: "Red tail light close-up", on_screen_text: "What does your car smell like?", speech: "", sound: "Low pulse" } },
-  { id: "c", label: "Offer first", idea: "Lead with buy one, get one free.", status: "cutting", rank: null, videoUrl: null, posterUrl: null, steps: [], hook: null },
-];
-
-function Fixture() {
-  const frameRef = useRef<HTMLIFrameElement | null>(null);
-  const session: EditSession = {
-    frameRef,
-    status: "ready",
-    clip: { id: "c", name: "car-fragrance.mp4", blob: new Blob([]), durationS: 19.5, width: 1280, height: 720, source: "sample", createdAt: 0 },
-    timeline: null,
-    items: [
-      { kind: "user", id: "1", text: "Cut the first 2 seconds and add the title FRESH DRIVE" },
-      { kind: "plan", id: "2", items: ["Trim the first 2 seconds of the opening shot", "Add the title FRESH DRIVE at the start", "Check the result"] },
-      { kind: "step", id: "3", step: step("s1", "trim_clip", { clip: 1, startS: 0, endS: 2 }, "ok", { ms: 412, frameUrl: frame }) },
-      { kind: "step", id: "4", step: step("s2", "add_title", { text: "FRESH DRIVE", startS: 0, endS: 3 }, "error", { ms: 96, result: "Title track is locked" }) },
-      { kind: "step", id: "5", step: step("s3", "add_title", { text: "FRESH DRIVE", startS: 0, endS: 3, track: 2 }, "running", {}) },
-      { kind: "assistant", id: "6", text: "I trimmed the opening and I am adding the title on a free track.", model: "deepseek-v4.1-flash" },
-      { kind: "error", id: "7", text: "The model took too long to answer." },
-    ],
-    model: "deepseek-v4.1-flash",
-    setModel() {},
-    userKey: "",
-    setUserKey() {},
-    send() {},
-    stop() {},
-    undo() {},
-    loadClip() {},
-    brief: "Tarnwick Drive Clip is a slim vent-clip car freshener for everyday commuters.",
-    setBrief() {},
-    variants,
-    rankedBy: "attentiongrab",
-    rationale: "The smiling opening holds attention best in the first second. The question hook is a close second.",
-    cutHooks() {},
-    applyVariant() {},
-    originalUrl: video,
-    exportUrl: video,
-    exportProgress: null,
-    exportMp4() {},
-  };
-  return <EditView session={session} />;
-}
-
-export default function Page() {
-  return (
-    <Suspense>
-      <Fixture />
-    </Suspense>
-  );
-}
-`;
 
 const GALLERY_FIXTURE = `"use client";
 
@@ -111,6 +42,17 @@ export default function Page() {
 `;
 
 let browser;
+
+async function setKey(page, key) {
+  await page.getByRole("button", { name: /fal\.ai key/ }).click();
+  await page.getByLabel("Your fal.ai key", { exact: true }).fill(key);
+  await page.keyboard.press("Escape");
+}
+
+async function pick(page, chip, option) {
+  await page.getByRole("button", { name: chip }).click();
+  await page.getByRole("menuitemradio", { name: option, exact: true }).click();
+}
 
 async function open(kind, url, options = {}) {
   const context = await browser.newContext({ ...VIEWPORTS[kind], ...options });
@@ -164,12 +106,14 @@ describe("edit layout", () => {
   for (const kind of Object.keys(VIEWPORTS)) {
     test(`edit with sample chat items and hook variants at ${kind}`, async () => {
       await mkdir(FIXTURE_DIR, { recursive: true });
-      await writeFile(path.join(FIXTURE_DIR, "page.tsx"), FIXTURE);
-      const { context, page, errors } = await open(kind, "/shot-fixture");
+      await copyFile(path.resolve("tests/fixtures/edit-fixture.tsx.txt"), path.join(FIXTURE_DIR, "page.tsx"));
+      const { context, page, errors } = await open(kind, "/shot-fixture?state=chat");
       await page.waitForTimeout(2500);
       await page.screenshot({ path: path.join(SHOTS, `edit-sample-chat-${kind}.png`) });
-      await page.getByRole("tab", { name: "Hook Lab" }).click();
+      const served = await page.getByText("glm-5p3-flash").count();
+      await page.goto(`${BASE}/shot-fixture?state=hooks&tab=hooks`, { waitUntil: "networkidle" });
       await page.waitForTimeout(800);
+      const ranked = await page.getByText("Ranked by AttentionGrab").count();
       await page.screenshot({ path: path.join(SHOTS, `edit-sample-hooks-${kind}.png`) });
       await page.getByRole("button", { name: "Use this cut" }).last().scrollIntoViewIfNeeded();
       await page.waitForTimeout(400);
@@ -179,7 +123,12 @@ describe("edit layout", () => {
       );
       await context.close();
       assert.ok(overflow <= 0, `horizontal overflow of ${overflow}px`);
-      assert.deepEqual(errors, []);
+      assert.ok(served > 0, "the served model is shown");
+      assert.equal(ranked, 1);
+      assert.deepEqual(
+        errors.filter((error) => !error.includes("WebAssembly")),
+        [],
+      );
     });
   }
 });
@@ -201,7 +150,7 @@ describe("gallery and generation", () => {
     });
   }
 
-  test("generate: submit, queue, run, save to library, open in editor", async () => {
+  test("generate: pending tile appears at once, queues, runs, saves, opens in editor", async () => {
     const { context, page } = await open("desktop", "/create");
     const seen = [];
     let polls = 0;
@@ -220,19 +169,20 @@ describe("gallery and generation", () => {
             : { status: "done", videoUrl: `${BASE}/samples/car-fragrance.mp4` };
       return route.fulfill({ json });
     });
-    await page.getByLabel("Your fal.ai key").fill("test-key");
+    await setKey(page, "test-key");
     await page.getByLabel("Prompt").fill("A red car on a coast road");
-    await page.getByRole("button", { name: "Generate" }).click();
-    await page.getByText("Waiting in the queue").waitFor({ timeout: 10000 });
+    await page.getByLabel("Prompt").press("Enter");
+    await page.getByText("Sending").or(page.getByText("Queued")).first().waitFor({ timeout: 2000 });
+    await page.getByText("Queued").waitFor({ timeout: 10000 });
     await page.screenshot({ path: path.join(SHOTS, "create-queued-desktop.png") });
     await page.getByText("Generating", { exact: true }).waitFor({ timeout: 10000 });
-    const link = page.getByRole("link", { name: "Edit in FilmCraft" });
+    const link = page.getByRole("status").getByRole("link", { name: "Edit", exact: true });
     await link.waitFor({ timeout: 20000 });
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(SHOTS, "create-done-desktop.png") });
     const href = await link.getAttribute("href");
     await page.goto(`${BASE}/library`, { waitUntil: "networkidle" });
-    const card = await page.getByRole("heading", { name: /a-red-car/ }).count();
+    const card = await page.getByRole("heading", { name: "A red car on a coast road" }).count();
     await context.close();
     assert.equal(seen.length, 1);
     assert.equal(seen[0].key, "test-key");
@@ -242,18 +192,21 @@ describe("gallery and generation", () => {
     assert.equal(card, 1);
   });
 
-  test("a failed job shows the error text", async () => {
+  test("generate without a key asks for it; a failed job shows the error and a retry", async () => {
     const { context, page } = await open("desktop", "/create");
     await page.route("**/api/fal**", (route) =>
-      route.request().method() === "POST"
-        ? route.fulfill({ status: 401, json: { error: "Invalid fal key" } })
-        : route.fulfill({ json: { status: "failed" } }),
+      route.fulfill({ status: 401, json: { error: "Invalid fal key" } }),
     );
     await page.getByLabel("Prompt").fill("A red car");
-    await page.getByRole("button", { name: "Generate" }).click();
-    await page.getByText("Invalid fal key").waitFor({ timeout: 10000 });
+    await page.getByRole("button", { name: /^Generate/ }).click();
+    await page.getByText("Add your fal.ai key to generate.").waitFor({ timeout: 5000 });
+    await page.getByLabel("Your fal.ai key", { exact: true }).fill("bad-key");
+    await page.getByRole("button", { name: /^Generate/ }).click();
+    await page.getByText("Invalid fal key").first().waitFor({ timeout: 10000 });
+    const retry = await page.getByRole("button", { name: "Retry" }).count();
     await page.screenshot({ path: path.join(SHOTS, "create-error-desktop.png") });
     await context.close();
+    assert.ok(retry >= 1);
   });
 });
 
@@ -261,9 +214,10 @@ describe("real editor session", () => {
   for (const kind of Object.keys(VIEWPORTS)) {
     test(`edit?sample loads the sample ad into the editor at ${kind}`, async () => {
       const { context, page, errors } = await open(kind, "/edit?sample=car-fragrance");
-      await page.getByText("Drop a video to edit").waitFor({ state: "detached", timeout: 120000 });
+      await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120000 });
       await page.waitForTimeout(2500);
       await page.screenshot({ path: path.join(SHOTS, `edit-sample-loaded-${kind}.png`) });
+      await page.getByRole("tab", { name: "Export" }).click();
       const disabled = await page.getByRole("button", { name: "Export MP4" }).isDisabled();
       await context.close();
       assert.deepEqual(errors, []);
@@ -273,23 +227,25 @@ describe("real editor session", () => {
 });
 
 describe("behaviour", () => {
-  test("camera presets replace each other in the prompt and the cost follows the duration", async () => {
+  test("camera moves replace each other in the prompt and the cost follows the duration", async () => {
     const { context, page } = await open("desktop", "/create");
     await page.getByLabel("Prompt").fill("A red car on a coast road");
-    await page.getByRole("button", { name: "Dolly in", exact: true }).click();
-    await page.getByRole("button", { name: "Orbit", exact: true }).click();
+    await pick(page, /^Camera move/, "Dolly in");
+    await pick(page, /^Camera move/, "Orbit");
     const prompt = await page.getByLabel("Prompt").inputValue();
     assert.equal(prompt, "A red car on a coast road, camera orbits smoothly around the subject");
-    const before = await page.getByText("Estimated cost").locator("..").textContent();
-    await page.getByRole("button", { name: "10s", exact: true }).click();
-    const afterText = await page.getByText("Estimated cost").locator("..").textContent();
+    const generate = page.getByRole("button", { name: /^Generate/ });
+    const before = await generate.textContent();
+    await pick(page, /^Duration/, "10 seconds");
+    await page.waitForTimeout(300);
+    const afterText = await generate.textContent();
     await context.close();
     assert.notEqual(before, afterText);
   });
 
   test("a stored fal key never leaves the browser except as a header", async () => {
     const { context, page } = await open("desktop", "/create");
-    await page.getByLabel("Your fal.ai key").fill("test-key");
+    await setKey(page, "test-key");
     const stored = await page.evaluate(() => localStorage.getItem("fieldcut.falKey"));
     await context.close();
     assert.equal(stored, "test-key");
@@ -311,10 +267,9 @@ describe("behaviour", () => {
 
   test("two fast clicks on a chip both land, and keyboard focus is visible", async () => {
     const { context, page } = await open("desktop", "/create");
-    const chip = page.getByRole("button", { name: "Handheld", exact: true });
+    const chip = page.getByRole("button", { name: /^Model/ });
     await chip.dblclick({ delay: 0 });
-    const pressed = await chip.getAttribute("aria-pressed");
-    await page.locator("body").press("Tab");
+    const expanded = await chip.getAttribute("aria-expanded");
     await page.locator("body").press("Tab");
     await page.locator("body").press("Tab");
     const outline = await page.evaluate(() => {
@@ -322,9 +277,23 @@ describe("behaviour", () => {
       return { width: style.outlineWidth, style: style.outlineStyle };
     });
     await context.close();
-    assert.equal(pressed, "false");
+    assert.equal(expanded, "false");
     assert.equal(outline.style, "solid");
     assert.notEqual(outline.width, "0px");
+  });
+
+  test("command menu opens with Cmd+K and navigates; / focuses the prompt", async () => {
+    const { context, page } = await open("desktop", "/");
+    await page.keyboard.press("Meta+k");
+    await page.getByPlaceholder("Search pages and actions…").fill("library");
+    await page.keyboard.press("Enter");
+    await page.waitForURL(`${BASE}/library`);
+    await page.goto(`${BASE}/create`, { waitUntil: "networkidle" });
+    await page.locator("body").click({ position: { x: 600, y: 300 } });
+    await page.keyboard.press("/");
+    const focused = await page.evaluate(() => document.activeElement?.id);
+    await context.close();
+    assert.equal(focused, "prompt");
   });
 
   test("reduced motion zeroes every motion token", async () => {

@@ -2,5 +2,6 @@
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": { "includes": ["src/**", "tests/**"] },
   "formatter": { "indentStyle": "space", "lineWidth": 110 },
+  "css": { "parser": { "tailwindDirectives": true } },
   "linter": { "rules": { "recommended": true } }
 }

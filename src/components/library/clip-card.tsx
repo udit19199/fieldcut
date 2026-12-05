@@ -3,10 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Clip, ClipSource } from "@/lib/contract";
-import { formatDuration, formatSize } from "../format";
-import { IconTrash } from "../icons";
-import { Picture } from "../picture";
-import { button } from "../ui";
+import { formatDuration, timeAgo } from "../format";
+import { IconScissors, IconTrash } from "../icons";
+import { ScrubMedia } from "../media/scrub-media";
 
 const SOURCE_LABELS: Record<ClipSource, string> = {
   upload: "Uploaded",
@@ -14,65 +13,74 @@ const SOURCE_LABELS: Record<ClipSource, string> = {
   sample: "Sample",
 };
 
+export const FRAME = "media-frame relative block aspect-video w-full overflow-hidden rounded-xl bg-raised";
+
 export function ClipCard({
   clip,
+  now,
+  fresh,
   onView,
   onRemove,
 }: {
   clip: Clip;
+  now: number;
+  fresh: boolean;
   onView(clip: Clip): void;
   onRemove(id: string): void;
 }) {
   const [confirming, setConfirming] = useState(false);
   const isImage = clip.blob.type.startsWith("image/");
-  const thumb = (
-    <>
-      {clip.posterUrl && <Picture src={clip.posterUrl} alt="" className="size-full object-cover" />}
-      {!isImage && (
-        <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-xs tabular-nums">
-          {formatDuration(clip.durationS)}
-        </span>
-      )}
-    </>
-  );
-  const frame = "media-frame relative block aspect-video w-full overflow-hidden rounded-2xl bg-surface";
+  const title = clip.prompt ?? clip.name;
+  const meta = [SOURCE_LABELS[clip.source], clip.model, timeAgo(clip.createdAt, now)]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
-    <article className="flex flex-col gap-3">
-      {isImage ? (
-        <button type="button" className={`press-soft ${frame}`} onClick={() => onView(clip)}>
-          {thumb}
-          <span className="sr-only">View {clip.name}</span>
-        </button>
-      ) : (
-        <Link href={`/edit?clip=${clip.id}`} className={`press-soft ${frame}`}>
-          {thumb}
-          <span className="sr-only">Open {clip.name} in the editor</span>
-        </Link>
-      )}
-      <div className="flex items-center justify-between gap-3 px-1">
-        <div className="min-w-0">
-          <h3 className="truncate text-sm font-medium">{clip.name}</h3>
-          <p className="truncate text-xs text-muted tabular-nums">
-            {SOURCE_LABELS[clip.source]} · {clip.width}×{clip.height} · {formatSize(clip.blob.size)}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {!isImage && (
-            <Link href={`/edit?clip=${clip.id}`} className={button("secondary", "sm")}>
-              Edit
+    <article className={`group flex flex-col gap-2.5 ${fresh ? "fade-in" : ""}`}>
+      <div className={`press-soft ${FRAME}`}>
+        <ScrubMedia
+          poster={clip.posterUrl}
+          source={() => URL.createObjectURL(clip.blob)}
+          sizes="(max-width: 768px) 100vw, 320px"
+        >
+          {isImage ? (
+            <button type="button" className="absolute inset-0 cursor-zoom-in" onClick={() => onView(clip)}>
+              <span className="sr-only">View {clip.name}</span>
+            </button>
+          ) : (
+            <Link href={`/edit?clip=${clip.id}`} className="absolute inset-0">
+              <span className="sr-only">Open {clip.name} in the editor</span>
             </Link>
           )}
-          <button
-            type="button"
-            aria-label={confirming ? `Confirm removing ${clip.name}` : `Remove ${clip.name}`}
-            className={`${button(confirming ? "secondary" : "ghost", "sm")} ${confirming ? "text-danger" : ""}`}
-            onBlur={() => setConfirming(false)}
-            onClick={() => (confirming ? onRemove(clip.id) : setConfirming(true))}
-          >
-            {confirming ? "Remove?" : <IconTrash size={18} />}
-          </button>
+          {!isImage && (
+            <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/60 px-1.5 py-0.5 font-mono text-[11px] leading-none text-white tnum">
+              {formatDuration(clip.durationS)}
+            </span>
+          )}
+          {!isImage && (
+            <span className="pointer-events-none absolute top-2 right-2 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-1 text-meta font-medium text-white opacity-0 backdrop-blur-sm transition-opacity duration-(--duration-exit) group-hover:opacity-100">
+              <IconScissors size={14} />
+              Open in editor
+            </span>
+          )}
+        </ScrubMedia>
+      </div>
+      <div className="flex items-start gap-2 px-0.5">
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-label font-medium" title={title}>
+            {title}
+          </h3>
+          <p className="truncate text-meta text-faint tnum">{meta}</p>
         </div>
+        <button
+          type="button"
+          aria-label={confirming ? `Confirm removing ${clip.name}` : `Remove ${clip.name}`}
+          className={`press hit flex h-7 shrink-0 items-center justify-center rounded-md text-meta font-medium ${confirming ? "bg-danger/15 px-2 text-danger" : "w-7 text-faint hover:bg-hover hover:text-text"}`}
+          onBlur={() => setConfirming(false)}
+          onClick={() => (confirming ? onRemove(clip.id) : setConfirming(true))}
+        >
+          {confirming ? "Remove" : <IconTrash size={16} />}
+        </button>
       </div>
     </article>
   );

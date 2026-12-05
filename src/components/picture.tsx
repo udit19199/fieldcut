@@ -1,3 +1,35 @@
-export function Picture({ src, alt, className }: { src: string; alt: string; className: string }) {
-  return <img src={src} alt={alt} className={className} />;
+import Image from "next/image";
+
+const local = (src: string) => src.startsWith("blob:") || src.startsWith("data:");
+
+export function Picture({
+  src,
+  alt,
+  className,
+  sizes = "(max-width: 768px) 100vw, 360px",
+  priority = false,
+}: {
+  src: string;
+  alt: string;
+  className: string;
+  sizes?: string;
+  priority?: boolean;
+}) {
+  return (
+    <Image
+      src={src}
+      alt={alt}
+      fill
+      sizes={sizes}
+      priority={priority}
+      unoptimized={local(src)}
+      className={className}
+    />
+  );
+}
+
+export function FullPicture({ src, alt, className }: { src: string; alt: string; className: string }) {
+  return (
+    <Image src={src} alt={alt} width={1280} height={720} unoptimized={local(src)} className={className} />
+  );
 }

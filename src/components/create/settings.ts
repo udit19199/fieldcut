@@ -1,0 +1,66 @@
+import type { GenInput, GenModel } from "@/lib/contract";
+import { MODELS } from "@/lib/models";
+import { createStore } from "../store";
+
+export type Settings = {
+  prompt: string;
+  modelId: string;
+  durationS: number;
+  aspect: string;
+  resolution: string;
+  presetId: string | null;
+};
+
+const STORE_KEY = "fieldcut.composer";
+
+export const settings = createStore<Settings>({
+  prompt: "",
+  modelId: MODELS[0]?.id ?? "",
+  durationS: 5,
+  aspect: "16:9",
+  resolution: "720p",
+  presetId: null,
+});
+
+export function restoreSettings(params: URLSearchParams) {
+  let saved: Partial<Settings> = {};
+  try {
+    saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}") as Partial<Settings>;
+  } catch {
+    saved = {};
+  }
+  const fromUrl: Partial<Settings> = {};
+  const model = params.get("model");
+  const duration = Number(params.get("duration"));
+  if (model && MODELS.some((entry) => entry.id === model)) fromUrl.modelId = model;
+  if (duration) fromUrl.durationS = duration;
+  if (params.get("aspect")) fromUrl.aspect = params.get("aspect") ?? undefined;
+  if (params.get("resolution")) fromUrl.resolution = params.get("resolution") ?? undefined;
+  settings.set((value) => ({ ...value, ...saved, ...fromUrl, prompt: value.prompt || saved.prompt || "" }));
+}
+
+export function saveSettings(value: Settings) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(value));
+  } catch {
+    return;
+  }
+}
+
+function choose<T>(options: T[], preferred: T, fallback: T): T {
+  return options.includes(preferred) ? preferred : (options[0] ?? fallback);
+}
+
+export function resolve(value: Settings): { model: GenModel; input: GenInput } {
+  const model = MODELS.find((entry) => entry.id === value.modelId) ?? (MODELS[0] as GenModel);
+  const image = model.kind === "text-to-image";
+  return {
+    model,
+    input: {
+      prompt: value.prompt.trim(),
+      durationS: image ? 0 : choose(model.durations, value.durationS, 0),
+      aspect: choose(model.aspects, value.aspect, "16:9"),
+      resolution: choose(model.resolutions, value.resolution, ""),
+    },
+  };
+}
