@@ -176,7 +176,11 @@ before(async () => {
     outfile: path.join(outDir, "bundle.js"),
   });
   server = await serve();
-  browser = await chromium.launch({ channel: "chrome", headless: true, args: ["--enable-unsafe-webgpu"] });
+  browser = await chromium.launch({
+    executablePath: "/Applications/Helium.app/Contents/MacOS/Helium",
+    headless: true,
+    args: ["--enable-unsafe-webgpu"],
+  });
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
   await page.goto(`http://127.0.0.1:${PORT}/`);
@@ -692,10 +696,7 @@ describe("export", () => {
     await ok("grade", { saturation: 150 });
     const file = path.join(outDir, "export-full.mp4");
     const r = await exportToFile(null, file);
-    const rendered = r.marks.find(([d]) => d >= 0.4)[1];
-    console.log(
-      `exportMp4 whole 8 s clip: ${r.ms} ms (FilmCraft render ${rendered} ms, WebCodecs encode ${r.ms - rendered} ms)`,
-    );
+    console.log(`exportMp4 whole 8 s clip: ${r.ms} ms`);
     assert.equal(r.type, "video/mp4");
     assert.ok(r.marks.length > 5);
     assert.equal(r.marks[r.marks.length - 1][0], 1);
@@ -790,5 +791,68 @@ describe("export", () => {
     const video = info.streams.find((s) => s.codec_type === "video");
     assert.equal(video.width, 360);
     assert.equal(video.height, 640);
+  });
+
+  it("exports the 19.5 s 720p advert after trim, keyframed zoom, grade and title within budget", async () => {
+    await page.evaluate(async () => {
+      const blob = await (await fetch("/samples/car-fragrance.mp4")).blob();
+      await window.editor.load({
+        id: "advert",
+        name: "car-fragrance.mp4",
+        blob,
+        durationS: 19.5,
+        width: 1280,
+        height: 720,
+        source: "sample",
+        createdAt: 0,
+      });
+    });
+    const clip = (await inspect()).video[0].id;
+    await ok("trim_clip", { clip, source_in_s: 1 });
+    await ok("zoom", { clip, zoom: 100, end_zoom: 115 });
+    await ok("grade", { clip, temperature: 30, tint: 8, contrast: 10, saturation: 110 });
+    await ok("add_text", { text: "Fresh Drive", start_s: 1, end_s: 4, position: "center" });
+    const reference = await pixels(2);
+    const file = path.join(outDir, "export-advert.mp4");
+    const r = await exportToFile(null, file);
+    console.log(`exportMp4 advert, four edits: ${r.ms} ms`);
+    assert.ok(r.ms < 45000, `export took ${r.ms} ms`);
+    const stalls = r.marks.slice(1).map(([, t], i) => t - r.marks[i][1]);
+    assert.ok(Math.max(...stalls) < 3000, `progress stalled for ${Math.max(...stalls)} ms`);
+    assert.equal(r.marks[r.marks.length - 1][0], 1);
+    const info = probe(file);
+    const video = info.streams.find((x) => x.codec_type === "video");
+    const audio = info.streams.find((x) => x.codec_type === "audio");
+    assert.equal(video.codec_name, "h264");
+    assert.equal(audio.codec_name, "aac");
+    assert.equal(video.width, 1280);
+    assert.equal(video.height, 720);
+    assert.equal(video.r_frame_rate, "30/1");
+    near(Number(info.format.duration), 18.53, 0.15, "ffprobe duration");
+    near(Number(video.nb_frames), 556, 2, "frames");
+    const raw = spawnSync(
+      "ffmpeg",
+      [
+        "-v",
+        "error",
+        "-ss",
+        "2",
+        "-i",
+        file,
+        "-frames:v",
+        "1",
+        "-vf",
+        "scale=64:36",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgba",
+        "-",
+      ],
+      { encoding: "buffer" },
+    );
+    assert.equal(raw.status, 0);
+    const exported = { data: Array.from(raw.stdout) };
+    assert.ok(meanDiff(reference, exported) < 4, `graded look matches: ${meanDiff(reference, exported)}`);
   });
 });

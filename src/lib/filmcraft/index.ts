@@ -1,6 +1,6 @@
 import type { Clip, Editor, TimelineState, ToolResult } from "../contract";
 import { Engine, errorText, sleep } from "./engine";
-import { encodeMp4, frame, renderSource } from "./media";
+import { exportMp4, frame } from "./media";
 import { handlers, toolSpecs } from "./tools";
 import type { Args, FilmcraftApi, FilmcraftWindow } from "./types";
 
@@ -96,10 +96,7 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
 
     frame: (seconds) => exclusive(() => frame(engine, seconds)),
 
-    exportMp4: async (range, onProgress) => {
-      const source = await exclusive(() => renderSource(engine, range, onProgress));
-      return encodeMp4(source, onProgress);
-    },
+    exportMp4: (range, onProgress) => exclusive(() => exportMp4(engine, range, onProgress)),
 
     snapshot: () =>
       exclusive(async () => {

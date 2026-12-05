@@ -15,14 +15,17 @@ export type FilmcraftWindow = Window & {
 
 export type RawParam = { keyframes: number; value: string };
 
-export type RawEffect = { effect: string; params: Record<string, RawParam> };
+export type RawEffect = { effect: string; enabled: boolean; params: Record<string, RawParam> };
 
 export type RawItem = {
   clip: number;
   item: number;
   name: string;
+  enabled: boolean;
   start: number;
   end: number;
+  startFrame: number;
+  endFrame: number;
   sourceIn: number;
   sourceOut: number;
   speed: number;
@@ -53,7 +56,7 @@ export type Job = {
   finished: boolean;
   progress: number;
   status: string;
-  result?: { frames?: number };
+  result?: { frames?: number; path?: string };
 };
 
 export type Args = Record<string, unknown>;
