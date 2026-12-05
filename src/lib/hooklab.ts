@@ -107,7 +107,7 @@ export async function runLab(run: LabRun): Promise<LabResult> {
 async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   const { editor, signal, projects } = run;
   const shots = run.shots ?? (await describeFootage(run));
-  const footage = `Footage that exists (it can only be re-cut, nothing new can be shot):\n${shots}`;
+  const footage = `Footage that exists (it can only be re-cut, nothing new can be shot, and no voice-over, music or sound can be added, so every idea must work through picture and on-screen text alone):\n${shots}`;
 
   const written = await askHooks(
     {
