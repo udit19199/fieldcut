@@ -1,0 +1,83 @@
+export type ClipSource = "upload" | "generated" | "sample";
+
+export type Clip = {
+  id: string;
+  name: string;
+  blob: Blob;
+  durationS: number;
+  width: number;
+  height: number;
+  source: ClipSource;
+  prompt?: string;
+  model?: string;
+  posterUrl?: string;
+  createdAt: number;
+};
+
+export type JsonSchema = {
+  type: "object";
+  properties: Record<string, unknown>;
+  required?: string[];
+  additionalProperties?: boolean;
+};
+
+export type ToolSpec = { name: string; description: string; parameters: JsonSchema };
+
+export type ToolResult = { ok: true; result: unknown } | { ok: false; error: string };
+
+export type TimelineClip = {
+  id: number;
+  track: string;
+  name: string;
+  startS: number;
+  endS: number;
+  sourceInS: number;
+  speed: number;
+};
+
+export type TimelineState = {
+  durationS: number;
+  fps: number;
+  width: number;
+  height: number;
+  video: TimelineClip[];
+  audio: TimelineClip[];
+  titles: { id: number; text: string; startS: number; endS: number }[];
+};
+
+export interface Editor {
+  tools: ToolSpec[];
+  load(clip: Clip): Promise<TimelineState>;
+  inspect(): Promise<TimelineState>;
+  run(name: string, args: Record<string, unknown>): Promise<ToolResult>;
+  frame(seconds: number): Promise<Blob>;
+  exportMp4(range: { startS: number; endS: number } | null, onProgress: (done: number) => void): Promise<Blob>;
+  snapshot(): Promise<Uint8Array>;
+  restore(project: Uint8Array): Promise<TimelineState>;
+  undo(): Promise<TimelineState>;
+}
+
+export type ModelId = "gemma-4-31b-it" | "qwen/qwen3.8-27b";
+
+export type ChatMessage =
+  | { role: "system"; content: string }
+  | { role: "user"; content: string | ChatPart[] }
+  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
+  | { role: "tool"; tool_call_id: string; content: string };
+
+export type ChatPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+
+export type ToolCall = { id: string; type: "function"; function: { name: string; arguments: string } };
+
+export type LlmRequest = { model: ModelId; messages: ChatMessage[]; tools: ToolSpec[]; userKey?: string };
+
+export type LlmResponse = { message: Extract<ChatMessage, { role: "assistant" }>; model: ModelId };
+
+export type Hook = { picture: string; on_screen_text: string; speech: string; sound: string };
+
+export type HookRequest =
+  | { tool: "write_hooks"; brief: string; count: 1 | 2 | 3; language: "english" | "hinglish" | "hindi" }
+  | { tool: "rank_hooks"; hooks: Hook[]; context?: string }
+  | { tool: "compare_hooks"; hook_a: Hook; hook_b: Hook; context?: string };
+
+export type HookResponse = { ranker: "attentiongrab" | "open-model"; result: unknown };
