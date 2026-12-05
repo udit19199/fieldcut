@@ -7,3 +7,4 @@ spike
 .vercel
 *.tsbuildinfo
 next-env.d.ts
+tests/.out
