@@ -3,23 +3,86 @@
   "brief": "Tarnwick Drive Clip is a slim vent-clip car freshener with a slow-release cedar and citrus scent that lasts 60 days. It is for everyday commuters aged 25 to 45 who want the car to feel calm after a long day. Offer: buy one clip, get a second free, with free delivery on the first order.",
   "durationSeconds": 19.53,
   "shots": [
-    { "start": 0.0, "end": 3.5, "description": "Wide, slow establishing shot of a mountain highway at golden hour (weak opening)." },
-    { "start": 3.5, "end": 6.0, "description": "Silhouette of a woman in a dim room standing at a window." },
-    { "start": 6.0, "end": 8.5, "description": "Close-up of a glossy red car body panel and tail light." },
-    { "start": 8.5, "end": 11.5, "description": "Over-the-shoulder view of two people reading a paper map in a car on a dirt road." },
-    { "start": 11.5, "end": 14.0, "description": "Car side mirror reflecting a sunset road." },
-    { "start": 14.0, "end": 16.5, "description": "Strongest shot: young woman smiling straight to camera in a library." },
-    { "start": 16.5, "end": 19.5, "description": "Woman closing her eyes and smelling a bouquet of flowers." }
+    {
+      "start": 0.0,
+      "end": 3.5,
+      "description": "Wide, slow establishing shot of a mountain highway at golden hour."
+    },
+    {
+      "start": 3.5,
+      "end": 6.0,
+      "description": "Silhouette of a woman in a dim room standing at a window."
+    },
+    {
+      "start": 6.0,
+      "end": 8.5,
+      "description": "Close-up of a glossy red car body panel and tail light."
+    },
+    {
+      "start": 8.5,
+      "end": 11.5,
+      "description": "Over-the-shoulder view of two people reading a paper map in a car on a dirt road."
+    },
+    {
+      "start": 11.5,
+      "end": 14.0,
+      "description": "Car side mirror reflecting a sunset road."
+    },
+    {
+      "start": 14.0,
+      "end": 16.5,
+      "description": "Young woman smiling straight to camera in a library."
+    },
+    {
+      "start": 16.5,
+      "end": 19.5,
+      "description": "Woman closing her eyes and smelling a bouquet of flowers."
+    }
   ],
   "sources": {
     "video": [
-      { "pageUrl": "https://mixkit.co/free-stock-video/scenic-highway-with-mountains-and-open-sky-100341/", "author": "Mixkit (contributor @mixkit)", "license": "Mixkit Stock Video Free License", "usedInShot": 1 },
-      { "pageUrl": "https://mixkit.co/free-stock-video/silhouette-of-woman-opening-a-window-924/", "author": "franklandgrave", "license": "Mixkit Stock Video Free License", "usedInShot": 2 },
-      { "pageUrl": "https://mixkit.co/free-stock-video/close-up-of-red-sports-car-63/", "author": "marcolopez", "license": "Mixkit Stock Video Free License", "usedInShot": 3 },
-      { "pageUrl": "https://mixkit.co/free-stock-video/couple-following-the-map-behind-the-wheel-2722/", "author": "edgarfernandez", "license": "Mixkit Stock Video Free License", "usedInShot": 4 },
-      { "pageUrl": "https://mixkit.co/free-stock-video/sunset-through-a-car-side-mirror-100228/", "author": "Mixkit (contributor @mixkit)", "license": "Mixkit Stock Video Free License", "usedInShot": 5 },
-      { "pageUrl": "https://mixkit.co/free-stock-video/girl-smiling-portrait-in-the-library-4756/", "author": "photooles", "license": "Mixkit Stock Video Free License", "usedInShot": 6 },
-      { "pageUrl": "https://mixkit.co/free-stock-video/girl-in-love-smells-a-bouquet-of-flowers-42596/", "author": "Mixkit (contributor @mixkit)", "license": "Mixkit Stock Video Free License", "usedInShot": 7 }
+      {
+        "pageUrl": "https://mixkit.co/free-stock-video/scenic-highway-with-mountains-and-open-sky-100341/",
+        "author": "Mixkit (contributor @mixkit)",
+        "license": "Mixkit Stock Video Free License",
+        "usedInShot": 1
+      },
+      {
+        "pageUrl": "https://mixkit.co/free-stock-video/silhouette-of-woman-opening-a-window-924/",
+        "author": "franklandgrave",
+        "license": "Mixkit Stock Video Free License",
+        "usedInShot": 2
+      },
+      {
+        "pageUrl": "https://mixkit.co/free-stock-video/close-up-of-red-sports-car-63/",
+        "author": "marcolopez",
+        "license": "Mixkit Stock Video Free License",
+        "usedInShot": 3
+      },
+      {
+        "pageUrl": "https://mixkit.co/free-stock-video/couple-following-the-map-behind-the-wheel-2722/",
+        "author": "edgarfernandez",
+        "license": "Mixkit Stock Video Free License",
+        "usedInShot": 4
+      },
+      {
+        "pageUrl": "https://mixkit.co/free-stock-video/sunset-through-a-car-side-mirror-100228/",
+        "author": "Mixkit (contributor @mixkit)",
+        "license": "Mixkit Stock Video Free License",
+        "usedInShot": 5
+      },
+      {
+        "pageUrl": "https://mixkit.co/free-stock-video/girl-smiling-portrait-in-the-library-4756/",
+        "author": "photooles",
+        "license": "Mixkit Stock Video Free License",
+        "usedInShot": 6
+      },
+      {
+        "pageUrl": "https://mixkit.co/free-stock-video/girl-in-love-smells-a-bouquet-of-flowers-42596/",
+        "author": "Mixkit (contributor @mixkit)",
+        "license": "Mixkit Stock Video Free License",
+        "usedInShot": 7
+      }
     ],
     "music": {
       "title": "Serene View",
