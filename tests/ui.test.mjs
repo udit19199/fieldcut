@@ -65,7 +65,7 @@ async function open(kind, url, options = {}) {
 
 before(async () => {
   await mkdir(SHOTS, { recursive: true });
-  browser = await chromium.launch({ channel: "chrome", headless: true });
+  browser = await chromium.launch({ executablePath: "/Applications/Helium.app/Contents/MacOS/Helium", headless: true });
 });
 
 after(async () => {
