@@ -3,7 +3,9 @@ import type { LlmRequest, LlmResponse, ModelId, ToolCall } from "@/lib/contract"
 import { env } from "./env";
 import { HttpError, postJson } from "./http";
 
-type Reply = { choices: { message: { content: string | null; tool_calls?: ToolCall[] } }[] };
+type Reply = {
+  choices: { message: { content: string | null; tool_calls?: ToolCall[]; reasoning_content?: string } }[];
+};
 
 async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<LlmResponse> {
   const base = env("OPENCODE_BASE_URL") ?? "https://opencode.ai/inference/go/openai/v1";
@@ -30,6 +32,7 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
       role: "assistant",
       content: message.content,
       ...(message.tool_calls?.length ? { tool_calls: message.tool_calls } : {}),
+      ...(message.reasoning_content ? { reasoning_content: message.reasoning_content } : {}),
     },
     model,
   };

@@ -64,13 +64,18 @@ export function useEditSession(): EditSession {
     const frame = frameRef.current;
     if (!frame) return;
     let live = true;
-    createEditor(frame).then((editor) => {
-      if (!live) return;
-      editorRef.current = editor;
-      setStatus("ready");
-    });
+    createEditor(frame).then(
+      (editor) => {
+        if (!live) return;
+        editorRef.current = editor;
+        setStatus("ready");
+      },
+      (error: unknown) =>
+        setItems([{ kind: "error", id: "editor", text: `The editor did not start: ${String(error)}` }]),
+    );
     return () => {
       live = false;
+      abortRef.current?.abort();
     };
   }, []);
 
@@ -85,6 +90,7 @@ export function useEditSession(): EditSession {
       setStatus(busy);
       try {
         await job(editor, abort.signal);
+        setTimeline(await editor.inspect());
       } catch (error) {
         if (!abort.signal.aborted) {
           push({
@@ -93,9 +99,9 @@ export function useEditSession(): EditSession {
             text: error instanceof Error ? error.message : String(error),
           });
         }
+      } finally {
+        setStatus("ready");
       }
-      setTimeline(await editor.inspect());
-      setStatus("ready");
     },
     [push],
   );
@@ -123,6 +129,10 @@ export function useEditSession(): EditSession {
       work("busy", async (editor) => {
         sessionRef.current = crypto.randomUUID();
         projectsRef.current.clear();
+        setOriginalUrl((url) => {
+          if (url) URL.revokeObjectURL(url);
+          return null;
+        });
         shotsRef.current = null;
         setItems([]);
         setVariants([]);
@@ -148,6 +158,7 @@ export function useEditSession(): EditSession {
     (text: string) => {
       push({ kind: "user", id: crypto.randomUUID(), text });
       work("busy", async (editor, signal) => {
+        setExportUrl(null);
         await runAgent({
           editor,
           instruction: text,
@@ -169,6 +180,14 @@ export function useEditSession(): EditSession {
       work("busy", async (editor, signal) => {
         setRankedBy(null);
         setRationale(null);
+        projectsRef.current.clear();
+        setVariants((old) => {
+          for (const variant of old) {
+            if (variant.videoUrl) URL.revokeObjectURL(variant.videoUrl);
+            if (variant.posterUrl) URL.revokeObjectURL(variant.posterUrl);
+          }
+          return [];
+        });
         const result = await runLab({
           editor,
           model,
@@ -177,9 +196,9 @@ export function useEditSession(): EditSession {
           brief,
           shots: shotsRef.current,
           signal,
+          projects: projectsRef.current,
           update: setVariants,
         });
-        projectsRef.current = result.projects;
         setRankedBy(result.rankedBy);
         setRationale(result.rationale);
       }),
@@ -190,7 +209,9 @@ export function useEditSession(): EditSession {
     (id: string) =>
       work("busy", async (editor) => {
         const project = projectsRef.current.get(id);
-        if (project) await editor.restore(project);
+        if (!project) return;
+        setExportUrl(null);
+        await editor.restore(project);
       }),
     [work],
   );
@@ -199,9 +220,12 @@ export function useEditSession(): EditSession {
     () =>
       work("exporting", async (editor) => {
         setExportProgress(0);
-        const video = await editor.exportMp4(null, setExportProgress);
-        setExportUrl(URL.createObjectURL(video));
-        setExportProgress(null);
+        const video = await editor.exportMp4(null, setExportProgress).finally(() => setExportProgress(null));
+        const next = URL.createObjectURL(video);
+        setExportUrl((url) => {
+          if (url) URL.revokeObjectURL(url);
+          return next;
+        });
       }),
     [work],
   );
@@ -221,7 +245,11 @@ export function useEditSession(): EditSession {
     },
     send,
     stop: () => abortRef.current?.abort(),
-    undo: () => work("busy", async (editor) => void (await editor.undo())),
+    undo: () =>
+      work("busy", async (editor) => {
+        setExportUrl(null);
+        await editor.undo();
+      }),
     loadClip,
     brief,
     setBrief,

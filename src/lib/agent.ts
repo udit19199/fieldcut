@@ -102,6 +102,17 @@ export function describeTimeline(state: TimelineState): string {
   return `Timeline ${state.durationS.toFixed(2)}s, ${state.width}x${state.height}, ${state.fps} fps. Video clips: ${clips || "none"}. Titles: ${titles || "none"}.`;
 }
 
+function parseArgs(text: string): Record<string, unknown> | null {
+  try {
+    const value: unknown = JSON.parse(text || "{}");
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
   const { editor, emit, signal } = run;
   const finishTool = run.finishTool ?? FINISH;
@@ -114,16 +125,20 @@ export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
     },
   ];
   let stepCount = 0;
+  let nudged = false;
 
   for (let turn = 1; turn <= run.maxTurns; turn++) {
     const reply = await callModel(
       { model: run.model, session: run.session, messages, tools, userKey: run.userKey || undefined },
       signal,
     );
-    messages.push(reply.message);
+    messages.push({ ...reply.message, content: reply.message.content ?? "" });
     const calls = reply.message.tool_calls ?? [];
     if (calls.length === 0) {
-      if (reply.message.content) emit({ type: "say", text: reply.message.content, model: reply.model });
+      const text = reply.message.content ?? "";
+      if (text) emit({ type: "say", text, model: reply.model });
+      if (nudged || stepCount === 0) return { summary: text, finish: null, turns: turn };
+      nudged = true;
       messages.push({
         role: "user",
         content: "Continue with tool calls, or call finish if the edit is done.",
@@ -135,10 +150,19 @@ export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
     for (const call of calls) {
       signal.throwIfAborted();
       const name = call.function.name;
-      const args = JSON.parse(call.function.arguments || "{}") as Record<string, unknown>;
+      const args = parseArgs(call.function.arguments);
+      if (!args) {
+        messages.push({
+          role: "tool",
+          tool_call_id: call.id,
+          content: "ERROR: the arguments were not a JSON object. Send the call again with valid JSON.",
+        });
+        continue;
+      }
 
       if (name === PLAN.name) {
-        emit({ type: "plan", items: args.steps as string[] });
+        const steps = Array.isArray(args.steps) ? args.steps.filter((step) => typeof step === "string") : [];
+        if (steps.length > 0) emit({ type: "plan", items: steps });
         messages.push({ role: "tool", tool_call_id: call.id, content: "Plan noted." });
         continue;
       }
@@ -160,7 +184,25 @@ export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
 
       if (name === LOOK.name) {
         const seconds = Number(args.seconds);
-        const url = await frameDataUrl(await editor.frame(seconds), 640);
+        const url = Number.isFinite(seconds)
+          ? await editor
+              .frame(seconds)
+              .then((blob) => frameDataUrl(blob, 640))
+              .catch((error: unknown) => new Error(String(error)))
+          : new Error("seconds must be a number");
+        if (url instanceof Error) {
+          messages.push({ role: "tool", tool_call_id: call.id, content: `ERROR: ${url.message}` });
+          emit({
+            type: "step",
+            step: {
+              ...step,
+              status: "error",
+              ms: Math.round(performance.now() - started),
+              result: url.message,
+            },
+          });
+          continue;
+        }
         looks.push(
           { type: "text", text: `Frame at ${seconds}s:` },
           { type: "image_url", image_url: { url } },

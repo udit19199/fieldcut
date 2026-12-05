@@ -20,13 +20,13 @@ export type LabRun = {
   brief: string;
   shots: string | null;
   signal: AbortSignal;
+  projects: Map<string, Uint8Array>;
   update(variants: HookVariant[]): void;
 };
 
 export type LabResult = {
   variants: HookVariant[];
-  projects: Map<string, Uint8Array>;
-  rankedBy: HookResponse["ranker"];
+  rankedBy: HookResponse["ranker"] | null;
   rationale: string;
 };
 
@@ -62,7 +62,9 @@ async function askHooks(request: HookRequest, signal: AbortSignal): Promise<Hook
   return body;
 }
 
-export async function describeFootage(run: Omit<LabRun, "update" | "brief" | "shots">): Promise<string> {
+export async function describeFootage(
+  run: Omit<LabRun, "update" | "brief" | "shots" | "projects">,
+): Promise<string> {
   const { durationS } = await run.editor.inspect();
   const count = Math.min(10, Math.max(4, Math.round(durationS / 2)));
   const parts: ChatPart[] = [];
@@ -94,16 +96,29 @@ function hookText(hook: Hook | string): string {
 }
 
 export async function runLab(run: LabRun): Promise<LabResult> {
-  const { editor, signal } = run;
-  const base = await editor.snapshot();
+  const base = await run.editor.snapshot();
+  try {
+    return await cutAndRank(run, base);
+  } finally {
+    await run.editor.restore(base);
+  }
+}
+
+async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
+  const { editor, signal, projects } = run;
   const shots = run.shots ?? (await describeFootage(run));
   const footage = `Footage that exists (it can only be re-cut, nothing new can be shot):\n${shots}`;
 
   const written = await askHooks(
-    { tool: "write_hooks", brief: `${run.brief}\n\n${footage}`, count: 3, language: "english" },
+    {
+      tool: "write_hooks",
+      brief: `${run.brief}\n\n${footage}`.slice(0, 8000),
+      count: 3,
+      language: "english",
+    },
     signal,
   );
-  const ideas = (written.result as HookWriteResult).hooks;
+  const ideas = (written.result as HookWriteResult).hooks?.slice(0, 3);
   if (!ideas?.length)
     throw new Error("No opening ideas came back. Add the product, audience and offer to the brief.");
 
@@ -118,7 +133,6 @@ export async function runLab(run: LabRun): Promise<LabResult> {
     posterUrl: null,
     steps: [],
   }));
-  const projects = new Map<string, Uint8Array>();
   const patch = (index: number, change: Partial<HookVariant>) => {
     variants[index] = { ...(variants[index] as HookVariant), ...change };
     run.update([...variants]);
@@ -143,41 +157,59 @@ export async function runLab(run: LabRun): Promise<LabResult> {
       signal,
       emit: collect,
       finishTool: DESCRIBE,
-    }).catch((error: unknown) => {
-      if (signal.aborted) throw error;
-      return null;
     });
-    if (!outcome?.finish) {
+    const hook = asHook(outcome.finish);
+    if (!hook) {
       patch(index, { status: "failed" });
       continue;
     }
-    const { picture, on_screen_text, speech, sound } = outcome.finish as Hook;
     projects.set(variant.id, await editor.snapshot());
     const { durationS } = await editor.inspect();
     const video = await editor.exportMp4({ startS: 0, endS: Math.min(PREVIEW_SECONDS, durationS) }, () => {});
     patch(index, {
       status: "ready",
-      hook: { picture, on_screen_text, speech, sound },
+      hook,
       videoUrl: URL.createObjectURL(video),
       posterUrl: URL.createObjectURL(await editor.frame(1)),
     });
   }
-  await editor.restore(base);
 
   const ready = variants.filter((variant) => variant.hook);
   if (ready.length < 2) throw new Error("Fewer than two openings could be cut, so there is nothing to rank.");
   const ranked = await askHooks(
-    { tool: "rank_hooks", hooks: ready.map((variant) => variant.hook as Hook), context: run.brief },
+    {
+      tool: "rank_hooks",
+      hooks: ready.map((variant) => variant.hook as Hook),
+      context: run.brief.slice(0, 2000),
+    },
     signal,
-  );
+  ).catch((error: unknown) => {
+    if (signal.aborted) throw error;
+    return error instanceof Error ? error : new Error(String(error));
+  });
+  if (ranked instanceof Error) {
+    return { variants: [...variants], rankedBy: null, rationale: `Ranking failed: ${ranked.message}` };
+  }
   const result = ranked.result as HookRankResult;
-  for (const [place, standing] of result.leaderboard.entries()) {
-    const winner = ready[standing.index - 1] as HookVariant;
-    patch(variants.indexOf(winner), { status: "ranked", rank: place + 1 });
+  const order = [...result.leaderboard].sort((a, b) => b.wins - b.losses - (a.wins - a.losses));
+  for (const [place, standing] of order.entries()) {
+    const winner = ready[standing.index - 1];
+    if (winner) patch(variants.indexOf(winner), { status: "ranked", rank: place + 1 });
   }
   const rationale = result.comparisons
     .filter((comparison) => comparison.winner !== "inconclusive")
     .map((comparison) => comparison.reasoning)
     .join(" ");
-  return { variants: [...variants], projects, rankedBy: ranked.ranker, rationale };
+  return { variants: [...variants], rankedBy: ranked.ranker, rationale };
+}
+
+function asHook(finish: Record<string, unknown> | null): Hook | null {
+  if (!finish) return null;
+  const { picture, on_screen_text, speech, sound } = finish;
+  return typeof picture === "string" &&
+    typeof on_screen_text === "string" &&
+    typeof speech === "string" &&
+    typeof sound === "string"
+    ? { picture, on_screen_text, speech, sound }
+    : null;
 }

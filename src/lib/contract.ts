@@ -86,7 +86,7 @@ export type ModelId = "deepseek-v4.1-flash" | "glm-5.3-flash" | "kimi-k3.1-pro";
 export type ChatMessage =
   | { role: "system"; content: string }
   | { role: "user"; content: string | ChatPart[] }
-  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[] }
+  | { role: "assistant"; content: string | null; tool_calls?: ToolCall[]; reasoning_content?: string }
   | { role: "tool"; tool_call_id: string; content: string };
 
 export type ChatPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };

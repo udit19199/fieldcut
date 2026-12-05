@@ -1,7 +1,11 @@
 const counts = new Map<string, number>();
 
 export function visitorIp(req: Request): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const header =
+    req.headers.get("x-vercel-forwarded-for") ??
+    req.headers.get("x-real-ip") ??
+    req.headers.get("x-forwarded-for");
+  return header?.split(",")[0]?.trim() || "unknown";
 }
 
 export function takeDaily(bucket: string, ip: string, limit: number): boolean {
