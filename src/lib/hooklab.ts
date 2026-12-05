@@ -153,7 +153,7 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
       userKey: run.userKey,
       context: `${footage}\nThe advert brief: ${run.brief}`,
       instruction: `Re-cut this advert so that its first ${HOOK_SECONDS} seconds become this opening: ${variant.idea}\nUse only the footage that exists: move the best-matching shot to the start, trim it, punch in, and add the on-screen text. Keep every other shot after it and keep the total length at or under the original. Then describe the opening you actually made.`,
-      maxTurns: 12,
+      maxTurns: 22,
       signal,
       emit: collect,
       finishTool: DESCRIBE,
@@ -205,11 +205,11 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
 
 function asHook(finish: Record<string, unknown> | null): Hook | null {
   if (!finish) return null;
-  const { picture, on_screen_text, speech, sound } = finish;
-  return typeof picture === "string" &&
-    typeof on_screen_text === "string" &&
-    typeof speech === "string" &&
-    typeof sound === "string"
-    ? { picture, on_screen_text, speech, sound }
-    : null;
+  const text = (value: unknown) => (typeof value === "string" && value ? value : "none");
+  return {
+    picture: text(finish.picture ?? finish.summary),
+    on_screen_text: text(finish.on_screen_text),
+    speech: text(finish.speech),
+    sound: text(finish.sound),
+  };
 }

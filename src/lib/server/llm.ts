@@ -13,7 +13,8 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
     `${base}/chat/completions`,
     { authorization: `Bearer ${key}`, "user-agent": "fieldcut/0.1", "x-opencode-session": req.session },
     {
-      model,
+      model:
+        env("MODEL_OVERRIDES")?.split(",")[CHAT_MODELS.findIndex((entry) => entry.id === model)] ?? model,
       messages: req.messages,
       ...(req.tools.length
         ? {
