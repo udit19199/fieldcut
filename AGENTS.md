@@ -11,6 +11,12 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - Checks before a commit: `pnpm typecheck`, `pnpm lint`, `pnpm test`.
 - No comments, no defensive code, no `any`. Commit by named path. No `Co-Authored-By` lines.
 
+## Interface work
+- Polish: load `emil-design-eng` or `craft-design-engineering` when styling or reviewing a component's interaction, motion, type or colour.
+- Jank: load `animation-performance` when an animation drops frames.
+- Audit: load `web-design-guidelines` when reviewing UI for accessibility, forms or focus.
+- React: load `vercel-react-best-practices` for data fetching or bundle size, `vercel-composition-patterns` when a component's props multiply.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
