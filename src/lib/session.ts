@@ -2,9 +2,22 @@
 
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { type AgentEvent, runAgent } from "./agent";
-import type { ChatItem, Clip, Editor, HookVariant, ModelId, TimelineState } from "./contract";
+import type { AgentStep, ChatItem, Clip, Editor, HookVariant, ModelId, TimelineState } from "./contract";
 import { createEditor } from "./filmcraft";
-import { runLab } from "./hooklab";
+import { type LabResult, runLab } from "./hooklab";
+
+type Range = { startS: number; endS: number } | null;
+
+export type SessionLink = {
+  editor(): Editor | null;
+  busy(): boolean;
+  act<T>(busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<T>): Promise<T>;
+  track(step: AgentStep): void;
+  openClip(editor: Editor, clip: Clip): Promise<void>;
+  cutHooks(editor: Editor, signal: AbortSignal, brief: string): Promise<LabResult>;
+  variant(id: string): Uint8Array | undefined;
+  exportRange(editor: Editor, range: Range, onProgress: (done: number) => void): Promise<Blob>;
+};
 
 export type EditSession = {
   frameRef: RefObject<HTMLIFrameElement | null>;
@@ -31,6 +44,7 @@ export type EditSession = {
   exportUrl: string | null;
   exportProgress: number | null;
   exportMp4(): void;
+  link: SessionLink;
 };
 
 type SampleFacts = { brief: string; shots: { start: number; end: number; description: string }[] };
@@ -45,6 +59,7 @@ export function useEditSession(): EditSession {
   const shotsRef = useRef<string | null>(null);
   const sessionRef = useRef("");
   const historyRef = useRef<Uint8Array[]>([]);
+  const busyRef = useRef(false);
 
   const [status, setStatus] = useState<EditSession["status"]>("loading");
   const [clip, setClip] = useState<Clip | null>(null);
@@ -88,6 +103,7 @@ export function useEditSession(): EditSession {
       if (!editor) return;
       const abort = new AbortController();
       abortRef.current = abort;
+      busyRef.current = true;
       setStatus(busy);
       try {
         await job(editor, abort.signal);
@@ -101,10 +117,32 @@ export function useEditSession(): EditSession {
           });
         }
       } finally {
+        busyRef.current = false;
         setStatus("ready");
       }
     },
     [push],
+  );
+
+  const act = useCallback(
+    async <T>(busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<T>) => {
+      const editor = editorRef.current;
+      if (!editor) throw new Error("The editor has not started yet.");
+      const abort = new AbortController();
+      abortRef.current = abort;
+      busyRef.current = true;
+      setStatus(busy);
+      if (busy === "busy") setExportUrl(null);
+      try {
+        const result = await job(editor, abort.signal);
+        setTimeline(await editor.inspect());
+        return result;
+      } finally {
+        busyRef.current = false;
+        setStatus("ready");
+      }
+    },
+    [],
   );
 
   const onEvent = useCallback((event: AgentEvent) => {
@@ -131,35 +169,36 @@ export function useEditSession(): EditSession {
     }
   }, []);
 
+  const openClip = useCallback(async (editor: Editor, next: Clip) => {
+    sessionRef.current = crypto.randomUUID();
+    projectsRef.current.clear();
+    historyRef.current = [];
+    setOriginalUrl((url) => {
+      if (url) URL.revokeObjectURL(url);
+      return null;
+    });
+    shotsRef.current = null;
+    setItems([]);
+    setVariants([]);
+    setRankedBy(null);
+    setRationale(null);
+    setExportUrl(null);
+    setBrief("");
+    if (next.source === "sample") {
+      const facts = (await (await fetch(`/samples/${next.id}.json`)).json()) as SampleFacts;
+      setBrief(facts.brief);
+      shotsRef.current = facts.shots
+        .map((shot) => `${shot.start}-${shot.end} s: ${shot.description}`)
+        .join("\n");
+    }
+    await editor.load(next);
+    setClip(next);
+    setOriginalUrl(URL.createObjectURL(next.blob));
+  }, []);
+
   const loadClip = useCallback(
-    (next: Clip) =>
-      work("busy", async (editor) => {
-        sessionRef.current = crypto.randomUUID();
-        projectsRef.current.clear();
-        historyRef.current = [];
-        setOriginalUrl((url) => {
-          if (url) URL.revokeObjectURL(url);
-          return null;
-        });
-        shotsRef.current = null;
-        setItems([]);
-        setVariants([]);
-        setRankedBy(null);
-        setRationale(null);
-        setExportUrl(null);
-        setBrief("");
-        if (next.source === "sample") {
-          const facts = (await (await fetch(`/samples/${next.id}.json`)).json()) as SampleFacts;
-          setBrief(facts.brief);
-          shotsRef.current = facts.shots
-            .map((shot) => `${shot.start}-${shot.end} s: ${shot.description}`)
-            .join("\n");
-        }
-        await editor.load(next);
-        setClip(next);
-        setOriginalUrl(URL.createObjectURL(next.blob));
-      }),
-    [work],
+    (next: Clip) => work("busy", (editor) => openClip(editor, next)),
+    [work, openClip],
   );
 
   const send = useCallback(
@@ -184,34 +223,42 @@ export function useEditSession(): EditSession {
     [model, userKey, onEvent, push, work],
   );
 
+  const lab = useCallback(
+    async (editor: Editor, signal: AbortSignal, labBrief: string) => {
+      setRankedBy(null);
+      setRationale(null);
+      projectsRef.current.clear();
+      setVariants((old) => {
+        for (const variant of old) {
+          if (variant.videoUrl) URL.revokeObjectURL(variant.videoUrl);
+          if (variant.posterUrl) URL.revokeObjectURL(variant.posterUrl);
+        }
+        return [];
+      });
+      const result = await runLab({
+        editor,
+        model,
+        session: sessionRef.current,
+        userKey,
+        brief: labBrief,
+        shots: shotsRef.current,
+        signal,
+        projects: projectsRef.current,
+        update: setVariants,
+      });
+      setRankedBy(result.rankedBy);
+      setRationale(result.rationale);
+      return result;
+    },
+    [model, userKey],
+  );
+
   const cutHooks = useCallback(
     () =>
       work("busy", async (editor, signal) => {
-        setRankedBy(null);
-        setRationale(null);
-        projectsRef.current.clear();
-        setVariants((old) => {
-          for (const variant of old) {
-            if (variant.videoUrl) URL.revokeObjectURL(variant.videoUrl);
-            if (variant.posterUrl) URL.revokeObjectURL(variant.posterUrl);
-          }
-          return [];
-        });
-        const result = await runLab({
-          editor,
-          model,
-          session: sessionRef.current,
-          userKey,
-          brief,
-          shots: shotsRef.current,
-          signal,
-          projects: projectsRef.current,
-          update: setVariants,
-        });
-        setRankedBy(result.rankedBy);
-        setRationale(result.rationale);
+        await lab(editor, signal, brief);
       }),
-    [brief, model, userKey, work],
+    [brief, lab, work],
   );
 
   const applyVariant = useCallback(
@@ -225,18 +272,31 @@ export function useEditSession(): EditSession {
     [work],
   );
 
+  const exportRange = useCallback(
+    async (editor: Editor, range: Range, onProgress: (done: number) => void) => {
+      setExportProgress(0);
+      const video = await editor
+        .exportMp4(range, (done) => {
+          setExportProgress(done);
+          onProgress(done);
+        })
+        .finally(() => setExportProgress(null));
+      const next = URL.createObjectURL(video);
+      setExportUrl((url) => {
+        if (url) URL.revokeObjectURL(url);
+        return next;
+      });
+      return video;
+    },
+    [],
+  );
+
   const exportMp4 = useCallback(
     () =>
       work("exporting", async (editor) => {
-        setExportProgress(0);
-        const video = await editor.exportMp4(null, setExportProgress).finally(() => setExportProgress(null));
-        const next = URL.createObjectURL(video);
-        setExportUrl((url) => {
-          if (url) URL.revokeObjectURL(url);
-          return next;
-        });
+        await exportRange(editor, null, () => undefined);
       }),
-    [work],
+    [work, exportRange],
   );
 
   return {
@@ -273,5 +333,15 @@ export function useEditSession(): EditSession {
     exportUrl,
     exportProgress,
     exportMp4,
+    link: {
+      editor: () => editorRef.current,
+      busy: () => busyRef.current,
+      act,
+      track: (step) => onEvent({ type: "step", step }),
+      openClip,
+      cutHooks: lab,
+      variant: (id) => projectsRef.current.get(id),
+      exportRange,
+    },
   };
 }

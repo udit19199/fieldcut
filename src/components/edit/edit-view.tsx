@@ -8,6 +8,7 @@ import { type Command, useCommands } from "../shell/commands";
 import { warmth } from "../shell/warm";
 import { useStore } from "../store";
 import { ChatPanel } from "./chat-panel";
+import { ConnectAgent } from "./connect-agent";
 import { BootCard, StageSkeleton, useBoot } from "./editor-boot";
 import { EmptyEditor } from "./empty-editor";
 import { ExportPanel } from "./export-status";
@@ -218,6 +219,7 @@ export function EditView({ session }: { session: EditSession }) {
           >
             <IconSidebar size={16} />
           </button>
+          <ConnectAgent session={session} />
         </header>
         <div className="flex h-9 shrink-0 items-center gap-2 border-b border-line px-3 text-meta">
           <span
