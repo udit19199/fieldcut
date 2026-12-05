@@ -63,6 +63,7 @@ Rules:
 - Call set_plan first, then make the edits one tool call at a time.
 - When a tool returns an error, read it, correct the arguments and try a different call. Never repeat a failing call unchanged.
 - After edits that change the picture (text, zoom, grade, aspect, reorder), call check_frame at a time inside the change and judge the picture. Fix what is wrong.
+- Work fast: put several tool calls in one reply when the later ones do not need ids or results from the earlier ones (for example a grade, a title and a frame check together).
 - Do only what was asked. When it is done, call finish.`;
 
 export async function callModel(request: LlmRequest, signal: AbortSignal): Promise<LlmResponse> {

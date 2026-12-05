@@ -44,6 +44,7 @@ export function useEditSession(): EditSession {
   const projectsRef = useRef(new Map<string, Uint8Array>());
   const shotsRef = useRef<string | null>(null);
   const sessionRef = useRef("");
+  const historyRef = useRef<Uint8Array[]>([]);
 
   const [status, setStatus] = useState<EditSession["status"]>("loading");
   const [clip, setClip] = useState<Clip | null>(null);
@@ -135,6 +136,7 @@ export function useEditSession(): EditSession {
       work("busy", async (editor) => {
         sessionRef.current = crypto.randomUUID();
         projectsRef.current.clear();
+        historyRef.current = [];
         setOriginalUrl((url) => {
           if (url) URL.revokeObjectURL(url);
           return null;
@@ -165,6 +167,7 @@ export function useEditSession(): EditSession {
       push({ kind: "user", id: crypto.randomUUID(), text });
       work("busy", async (editor, signal) => {
         setExportUrl(null);
+        historyRef.current.push(await editor.snapshot());
         await runAgent({
           editor,
           instruction: text,
@@ -254,7 +257,9 @@ export function useEditSession(): EditSession {
     undo: () =>
       work("busy", async (editor) => {
         setExportUrl(null);
-        await editor.undo();
+        const before = historyRef.current.pop();
+        if (before) await editor.restore(before);
+        else await editor.undo();
       }),
     loadClip,
     brief,
