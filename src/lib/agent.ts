@@ -13,7 +13,7 @@ import type {
 export type AgentEvent =
   | { type: "plan"; items: string[] }
   | { type: "step"; step: AgentStep }
-  | { type: "say"; text: string; model: ModelId };
+  | { type: "say"; text: string; model: ModelId; servedBy: string };
 
 export type AgentRun = {
   editor: Editor;
@@ -136,7 +136,7 @@ export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
     const calls = reply.message.tool_calls ?? [];
     if (calls.length === 0) {
       const text = reply.message.content ?? "";
-      if (text) emit({ type: "say", text, model: reply.model });
+      if (text) emit({ type: "say", text, model: reply.model, servedBy: reply.servedBy });
       if (nudged || stepCount === 0) return { summary: text, finish: null, turns: turn };
       nudged = true;
       messages.push({
@@ -168,7 +168,7 @@ export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
       }
       if (name === finishTool.name) {
         const summary = typeof args.summary === "string" ? args.summary : "Done.";
-        emit({ type: "say", text: summary, model: reply.model });
+        emit({ type: "say", text: summary, model: reply.model, servedBy: reply.servedBy });
         return { summary, finish: args, turns: turn };
       }
 
@@ -178,6 +178,7 @@ export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
         args,
         status: "running",
         model: reply.model,
+        servedBy: reply.servedBy,
       };
       emit({ type: "step", step });
       const started = performance.now();

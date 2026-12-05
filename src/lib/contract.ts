@@ -101,7 +101,11 @@ export type LlmRequest = {
   userKey?: string;
 };
 
-export type LlmResponse = { message: Extract<ChatMessage, { role: "assistant" }>; model: ModelId };
+export type LlmResponse = {
+  message: Extract<ChatMessage, { role: "assistant" }>;
+  model: ModelId;
+  servedBy: string;
+};
 
 export type Hook = { picture: string; on_screen_text: string; speech: string; sound: string };
 
@@ -178,13 +182,14 @@ export type AgentStep = {
   ms?: number;
   frameUrl?: string;
   model: ModelId;
+  servedBy: string;
 };
 
 export type ChatItem =
   | { kind: "user"; id: string; text: string }
   | { kind: "plan"; id: string; items: string[] }
   | { kind: "step"; id: string; step: AgentStep }
-  | { kind: "assistant"; id: string; text: string; model: ModelId }
+  | { kind: "assistant"; id: string; text: string; model: ModelId; servedBy: string }
   | { kind: "error"; id: string; text: string };
 
 export type HookVariant = {

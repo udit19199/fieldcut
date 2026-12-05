@@ -112,7 +112,13 @@ export function useEditSession(): EditSession {
     } else if (event.type === "say") {
       setItems((list) => [
         ...list,
-        { kind: "assistant", id: crypto.randomUUID(), text: event.text, model: event.model },
+        {
+          kind: "assistant",
+          id: crypto.randomUUID(),
+          text: event.text,
+          model: event.model,
+          servedBy: event.servedBy,
+        },
       ]);
     } else {
       setItems((list) => {

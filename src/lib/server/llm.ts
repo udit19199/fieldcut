@@ -4,6 +4,7 @@ import { env } from "./env";
 import { HttpError, postJson } from "./http";
 
 type Reply = {
+  model?: string;
   choices: { message: { content: string | null; tool_calls?: ToolCall[]; reasoning_content?: string } }[];
 };
 
@@ -36,6 +37,7 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
       ...(message.reasoning_content ? { reasoning_content: message.reasoning_content } : {}),
     },
     model,
+    servedBy: reply.model ?? model,
   };
 }
 
