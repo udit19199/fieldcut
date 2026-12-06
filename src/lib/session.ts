@@ -101,7 +101,11 @@ export function useEditSession(): EditSession {
     briefRef.current = next;
     setBriefState(next);
   }, []);
-  const [ready] = useState(() => Promise.withResolvers<void>());
+  const [ready] = useState(() => {
+    const gate = Promise.withResolvers<void>();
+    gate.promise.catch(() => undefined);
+    return gate;
+  });
   const [agent] = useState(() => createAgentLink(() => selfRef.current as EditSession));
 
   const frameRef = useCallback(
@@ -116,9 +120,10 @@ export function useEditSession(): EditSession {
           agent.resume();
         },
         (failure: unknown) => {
-          const text = `The editor did not start: ${String(failure)}`;
+          const text = `The editor did not start: ${failure instanceof Error ? failure.message : String(failure)}`;
           setItems([{ kind: "error", id: "editor", text }]);
           setError(text);
+          ready.reject(new Error(`${text}. Reload the page to try again.`));
         },
       );
       return () => {
