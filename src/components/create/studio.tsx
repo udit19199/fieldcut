@@ -1,7 +1,9 @@
 "use client";
 
+import { IntentLink } from "../intent-link";
 import { Feed } from "../media/feed";
-import { useStore } from "../store";
+import { useHydrated, useStore } from "../store";
+import { useFalKey } from "./composer";
 import { Dock } from "./dock";
 import { settings } from "./settings";
 import { isActive, jobs } from "./use-generation";
@@ -14,6 +16,9 @@ const STARTERS = [
 ];
 
 function Empty() {
+  const hydrated = useHydrated();
+  const falKey = useFalKey();
+  const keyless = hydrated && !falKey;
   return (
     <div className="flex min-h-[calc(100dvh-280px)] flex-col items-center justify-center gap-5 py-12 text-center">
       <h2 className="text-h2">Describe a shot</h2>
@@ -33,6 +38,14 @@ function Empty() {
           </li>
         ))}
       </ul>
+      {keyless && (
+        <IntentLink
+          href="/edit?sample=car-fragrance"
+          className="text-meta text-soft underline decoration-line-strong underline-offset-4 hover:text-text"
+        >
+          No fal key? Edit a sample clip instead
+        </IntentLink>
+      )}
     </div>
   );
 }

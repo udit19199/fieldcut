@@ -50,10 +50,12 @@ const MODEL_OPTIONS: Option<string>[] = [...MODELS]
 const keySaved = createStore(0);
 const readKey = () => localStorage.getItem(FAL_KEY) ?? "";
 
+export const useFalKey = () => useSyncExternalStore(keySaved.subscribe, readKey, () => "");
+
 export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   const value = useStore(settings);
   const pending = useStore(jobs).some((job) => job.phase === "submitting");
-  const falKey = useSyncExternalStore(keySaved.subscribe, readKey, () => "");
+  const falKey = useFalKey();
   const [problem, setProblem] = useState<string | null>(null);
   const [image, setImage] = useState<Clip | null>(null);
   const [picking, setPicking] = useState(false);

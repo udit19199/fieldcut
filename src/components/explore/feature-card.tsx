@@ -46,17 +46,17 @@ export function FeatureCard() {
         />
       </div>
       <div className="flex flex-col justify-center gap-3 px-4 pt-5 pb-4 md:px-7 md:py-6">
-        <h1 className="text-h1">One advert, three openings</h1>
+        <h1 className="text-h1">Edit video by typing</h1>
         <p className="max-w-[44ch] text-soft">
-          An open model cuts three openings for this advert and ranks them.
+          An open model edits this advert in FilmCraft, one visible step at a time.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <IntentLink href="/edit?sample=car-fragrance&lab=1" className={button("primary")}>
-            Cut 3 hooks
+          <IntentLink href="/edit?sample=car-fragrance" className={button("primary")}>
+            Edit the sample
             <IconArrowRight />
           </IntentLink>
-          <IntentLink href="/edit?sample=car-fragrance" className={button("secondary")}>
-            Open in editor
+          <IntentLink href="/edit?sample=car-fragrance&lab=1" className={button("secondary")}>
+            Cut 3 hooks
           </IntentLink>
         </div>
       </div>
