@@ -114,9 +114,7 @@ function VariantCard({
         <div className="flex min-w-0 flex-1 flex-col gap-1.5 py-1 pr-2">
           <div className="flex h-5 items-center gap-2">
             {variant.rank !== null && (
-              <span className={`${tag} ${top ? "border-transparent bg-text text-bg" : ""}`}>
-                {String(variant.rank).padStart(2, "0")}
-              </span>
+              <span className={`${tag(top)}`}>{String(variant.rank).padStart(2, "0")}</span>
             )}
             <h3 className="min-w-0 flex-1 truncate text-meta font-medium">{variant.label}</h3>
             {variant.status === "cutting" && <span className="shrink-0 text-tag text-muted">Cutting</span>}
@@ -305,11 +303,10 @@ export function HookLab({
             </label>
             <textarea
               id="brief"
-              rows={3}
               value={session.brief}
               onChange={(event) => session.setBrief(event.target.value)}
               placeholder="What is the advert for, who is it for, and what is the offer?"
-              className={`${field} resize-y`}
+              className={`${field} field-sizing-content max-h-44 min-h-24 resize-none`}
             />
             <button
               type="button"

@@ -178,7 +178,7 @@ export function ChatPanel({
                   key={example}
                   type="button"
                   disabled={disabled || working}
-                  className={`${chip(false)} h-auto min-h-8 py-1.5 text-left text-soft`}
+                  className={`${chip(false)} h-auto min-h-8 max-w-full shrink py-1.5 text-left text-soft`}
                   onClick={() => session.send(example)}
                 >
                   {example}

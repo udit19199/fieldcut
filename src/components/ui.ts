@@ -33,5 +33,7 @@ export const kbd =
 
 export const FRAME = "media-frame relative block aspect-video w-full overflow-hidden rounded-lg bg-raised";
 
-export const tag =
-  "inline-flex h-5 items-center rounded-sm border border-line bg-bg px-1.5 text-tag text-soft tnum";
+export function tag(strong = false): string {
+  const tone = strong ? "border-transparent bg-text text-bg" : "border-line bg-bg/85 text-soft";
+  return `inline-flex h-5 items-center rounded-sm border px-1.5 text-tag tnum ${tone}`;
+}

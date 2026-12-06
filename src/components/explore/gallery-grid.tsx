@@ -42,9 +42,7 @@ const BeforeToggle = island<BeforeToggleProps>(
 
 function Length({ seconds }: { seconds: number }) {
   return (
-    <span className={`pointer-events-none absolute bottom-2 left-2 ${tag} bg-bg/85`}>
-      {formatDuration(seconds)}
-    </span>
+    <span className={`pointer-events-none absolute bottom-2 left-2 ${tag()}`}>{formatDuration(seconds)}</span>
   );
 }
 

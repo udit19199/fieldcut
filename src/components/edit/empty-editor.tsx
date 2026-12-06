@@ -99,7 +99,7 @@ export function EmptyEditor({
                   {clip.posterUrl && (
                     <Picture src={clip.posterUrl} alt="" sizes="160px" className="object-cover" />
                   )}
-                  <span className={`absolute bottom-1.5 left-1.5 ${tag} bg-bg/85`}>
+                  <span className={`absolute bottom-1.5 left-1.5 ${tag()}`}>
                     {formatDuration(clip.durationS)}
                   </span>
                   <span className="sr-only">Open {clip.name}</span>

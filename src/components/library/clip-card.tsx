@@ -62,7 +62,7 @@ export function ClipCard({
             </CardGridItem>
           )}
           {!isImage && (
-            <span className={`pointer-events-none absolute bottom-2 left-2 ${tag} bg-bg/85`}>
+            <span className={`pointer-events-none absolute bottom-2 left-2 ${tag()}`}>
               {formatDuration(clip.durationS)}
             </span>
           )}

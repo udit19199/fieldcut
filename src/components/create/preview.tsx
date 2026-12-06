@@ -51,11 +51,11 @@ export function PendingTile({ job }: { job: Job }) {
         {active ? (
           <>
             <Placeholder aspect={input.aspect} />
-            <span className={`absolute top-3 left-3 gap-1.5 ${tag}`}>
+            <span className={`absolute top-3 left-3 gap-1.5 ${tag()}`}>
               <span className="spinner size-2.5" />
               {PHASE_TEXT[job.phase]}
             </span>
-            <span className={`absolute right-3 bottom-3 ${tag}`}>{formatDuration(elapsed)}</span>
+            <span className={`absolute right-3 bottom-3 ${tag()}`}>{formatDuration(elapsed)}</span>
             <span className="indeterminate absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" />
             <CardGridItem
               value={`${job.id}:cancel`}
