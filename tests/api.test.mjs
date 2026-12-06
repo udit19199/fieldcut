@@ -10,7 +10,6 @@ const fixture = (name) => JSON.parse(readFileSync(`${root}tests/fixtures/hooks/$
 const FIXTURES = {
   write_hooks: fixture("write_hooks"),
   rank_hooks: fixture("rank_hooks"),
-  compare_hooks: fixture("compare_hooks"),
 };
 
 const seen = { opencode: [], mcp: [], fal: [] };
@@ -285,10 +284,14 @@ const hookA = {
   sound: "Record scratch",
 };
 const hookB = "Close-up of a vent clip snapping on, text: 30 days of fresh scent";
+const ranked = {
+  leaderboard: [{ index: 1, wins: 1, ties: 0, losses: 0, inconclusive: 0 }],
+  comparisons: [{ a: 1, b: 2, winner: "A", reasoning: "Stronger picture." }],
+};
 
-test("hooks: real tools/list fixture lists the three tools used", () => {
+test("hooks: real tools/list fixture lists the two tools used", () => {
   const names = fixture("tools-list").result.tools.map((t) => t.name);
-  for (const name of ["write_hooks", "rank_hooks", "compare_hooks"]) assert.ok(names.includes(name));
+  for (const name of ["write_hooks", "rank_hooks"]) assert.ok(names.includes(name));
 });
 
 test("hooks: a conclusive rank is returned as attentiongrab with the right MCP call", async () => {
@@ -331,20 +334,6 @@ test("hooks: rank fixture (all inconclusive) falls back to the open model", asyn
   assert.match(seen.opencode[0].body.messages[1].content, /Hooks:/);
 });
 
-test("hooks: compare fixture falls back, a conclusive compare does not", async () => {
-  upstream.opencode = () => [
-    200,
-    { choices: [{ message: { content: '{"winner":"B","reasoning":"Proof wins."}' } }] },
-  ];
-  upstream.mcp = replay;
-  const fallback = await (await hookCall({ tool: "compare_hooks", hook_a: hookA, hook_b: hookB })).json();
-  assert.equal(fallback.ranker, "open-model");
-  assert.equal(fallback.result.winner, "B");
-  upstream.mcp = () => [200, mcpReply({ winner: "A", reasoning: "Sharper." })];
-  const direct = await (await hookCall({ tool: "compare_hooks", hook_a: hookA, hook_b: hookB })).json();
-  assert.deepEqual(direct, { ranker: "attentiongrab", result: { winner: "A", reasoning: "Sharper." } });
-});
-
 test("hooks: write_hooks error fixture falls back, a drafted reply passes through", async () => {
   upstream.mcp = replay;
   const open = { status: "drafted", creative_direction: "Show the clip", hooks: [hookA] };
@@ -378,27 +367,24 @@ test("hooks: an open-model reply in the wrong shape is a clear 502", async () =>
 
 test("hooks: an MCP HTTP failure falls back", async () => {
   upstream.mcp = () => [500, { error: "down" }];
-  upstream.opencode = () => [
-    200,
-    { choices: [{ message: { content: '{"winner":"tie","reasoning":"Equal."}' } }] },
-  ];
-  const json = await (await hookCall({ tool: "compare_hooks", hook_a: hookA, hook_b: hookB })).json();
+  upstream.opencode = () => [200, { choices: [{ message: { content: JSON.stringify(ranked) } }] }];
+  const json = await (await hookCall({ tool: "rank_hooks", hooks: [hookA, hookB] })).json();
   assert.equal(json.ranker, "open-model");
 });
 
 test("hooks: a tool that is not a known AttentionGrab tool is refused before any upstream call", async () => {
   seen.mcp.length = 0;
   seen.opencode.length = 0;
-  for (const tool of ["delete_account", "toString", "__proto__", undefined]) {
+  for (const tool of ["compare_hooks", "delete_account", "toString", "__proto__", undefined]) {
     assert.equal((await hookCall({ tool, brief: "x" })).status, 400);
   }
   assert.equal(seen.mcp.length + seen.opencode.length, 0);
 });
 
 test("hooks: 20 per IP per day", async () => {
-  upstream.mcp = () => [200, mcpReply({ winner: "A", reasoning: "x" })];
+  upstream.mcp = () => [200, mcpReply(ranked)];
   const ip = newIp();
-  const body = { tool: "compare_hooks", hook_a: hookA, hook_b: hookB };
+  const body = { tool: "rank_hooks", hooks: [hookA, hookB] };
   for (let i = 0; i < 20; i++) assert.equal((await hookCall(body, ip)).status, 200);
   const blocked = await hookCall(body, ip);
   assert.equal(blocked.status, 429);

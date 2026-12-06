@@ -47,7 +47,6 @@ const RESULT_SCHEMAS: Record<HookTool, ObjectSchema> = {
     },
     comparisons: { type: "array", items: object({ a: count, b: count, winner, reasoning: text }) },
   }),
-  compare_hooks: object({ winner, reasoning: text }),
 };
 
 export const isHookTool = (tool: string): tool is HookTool => Object.hasOwn(RESULT_SCHEMAS, tool);
@@ -63,14 +62,6 @@ function prompt(req: HookRequest): string {
       'Reply as {"status":"drafted","creative_direction":"one short paragraph","hooks":[{"picture":"","on_screen_text":"","speech":"","sound":""}]}.',
     ].join("\n");
   }
-  if (req.tool === "compare_hooks") {
-    return [
-      `Hook A: ${JSON.stringify(req.hook_a)}`,
-      `Hook B: ${JSON.stringify(req.hook_b)}`,
-      req.context ? `Context: ${req.context}` : "",
-      'Pick the hook that holds a viewer better. Reply as {"winner":"A" or "B" or "tie","reasoning":"two sentences"}.',
-    ].join("\n");
-  }
   return [
     `Hooks: ${JSON.stringify(req.hooks)}`,
     "Hooks are numbered from 1 in the order given.",
@@ -81,9 +72,7 @@ function prompt(req: HookRequest): string {
 }
 
 function conclusive(result: HookResult): boolean {
-  if ("comparisons" in result) return result.comparisons.some((c) => c.winner !== "inconclusive");
-  if ("winner" in result) return result.winner !== "inconclusive";
-  return true;
+  return !("comparisons" in result) || result.comparisons.some((c) => c.winner !== "inconclusive");
 }
 
 async function viaAttentionGrab({ tool, ...args }: HookRequest): Promise<HookResult> {
