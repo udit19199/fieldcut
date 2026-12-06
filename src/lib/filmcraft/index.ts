@@ -1,8 +1,8 @@
-import type { Clip, Editor, TimelineState, ToolResult } from "../contract";
+import type { Clip, Editor, JsonObject, TimelineState, ToolResult } from "../contract";
 import { Engine, sleep } from "./engine";
 import { exportMp4, frame } from "./media";
-import { handlers, toolSpecs } from "./tools";
-import type { Args, FilmcraftApi } from "./types";
+import { parseCall, runCall, toolSpecs } from "./tools";
+import type { FilmcraftApi } from "./types";
 import { tidyWorkspace } from "./workspace";
 
 const STARTUP_TIMEOUT_MS = 180000;
@@ -48,17 +48,13 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
     return engine.state();
   };
 
-  const runTool = async (name: string, args: Args): Promise<ToolResult> => {
-    if (name === "undo") return { ok: true, result: await undoLast() };
-    const handler = handlers[name];
-    if (handler === undefined) {
-      return {
-        ok: false,
-        error: `unknown tool "${name}"; the tools are: ${Object.keys(handlers).join(", ")}, undo`,
-      };
-    }
+  const runTool = async (name: string, args: JsonObject): Promise<ToolResult> => {
+    const parsed = parseCall(name, args);
+    if (!parsed.ok) return parsed;
+    const { call } = parsed;
+    if (call.tool === "undo") return { ok: true, result: await undoLast() };
     const before = await engine.undoDepth();
-    const failure = await handler(engine, args).then(
+    const failure = await runCall(engine, call).then(
       () => null,
       (error: Error) => error,
     );

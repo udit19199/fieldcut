@@ -1,12 +1,14 @@
 import { FAL_KEY } from "@/components/create/use-generation";
 import { fetchApi, postApi } from "./agent";
-import type { Clip, FalStatusResponse, FalSubmitResponse } from "./contract";
+import type { Clip, FalStatusResponse, FalSubmitResponse, JsonObject } from "./contract";
 import { clipFromFile, saveClip } from "./library";
 import type { GenPlan, JobView } from "./mcp-tools";
 
 type Job = JobView & { clip?: Clip; done: Promise<void> };
 
-type Settle = { result?: Record<string, unknown>; url?: string; clip?: Clip };
+type Settle = { result: JsonObject; url?: string; clip?: Clip };
+
+export type JobsWait = { jobs: JobView[]; all_terminal: boolean; poll_after_seconds: number };
 
 const POLL_MS = 2000;
 const GENERATION_LIMIT_MS = 900_000;
@@ -25,11 +27,8 @@ export class Jobs {
       (settle) => {
         Object.assign(job, settle, { status: "completed", progress: 1 });
       },
-      (error: unknown) => {
-        Object.assign(job, {
-          status: "failed",
-          error: error instanceof Error ? error.message : String(error),
-        });
+      (error: Error) => {
+        Object.assign(job, { status: "failed", error: error.message });
       },
     );
     this.jobs.set(job_id, job);
@@ -47,7 +46,7 @@ export class Jobs {
     return view;
   }
 
-  async wait(ids: string[], timeoutS: number): Promise<Record<string, unknown>> {
+  async wait(ids: string[], timeoutS: number): Promise<JobsWait> {
     const known = ids.flatMap((id) => this.jobs.get(id)?.done ?? []);
     await Promise.race([Promise.all(known), sleep(timeoutS * 1000)]);
     const jobs = ids.map(

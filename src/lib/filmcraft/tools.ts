@@ -1,5 +1,5 @@
-import type { ToolSpec } from "../contract";
-import { num, oneOf, optBool, optNum, optOneOf, optStr, str } from "./args";
+import { GRADE_PARAMS, type JsonObject, type JsonSchema, type ToolSpec } from "../contract";
+import { checkArgs } from "./args";
 import {
   audioOf,
   type Engine,
@@ -12,9 +12,7 @@ import {
   vecValue,
   videoClips,
 } from "./engine";
-import { type Args, type RawItem, type RawSequence, TICKS_PER_SECOND } from "./types";
-
-export type Handler = (e: Engine, a: Args) => Promise<void>;
+import { type Point, type RawItem, type RawSequence, TICKS_PER_SECOND } from "./types";
 
 const PRESETS = [
   "Teal Shadows, Warm Skin",
@@ -36,18 +34,54 @@ const PRESETS = [
   "Boost Vibrance",
 ] as const;
 
-const ASPECTS = { "16:9": [16, 9], "9:16": [9, 16], "1:1": [1, 1], "4:5": [4, 5] } as const;
+const ASPECTS = {
+  "16:9": { w: 16, h: 9 },
+  "9:16": { w: 9, h: 16 },
+  "1:1": { w: 1, h: 1 },
+  "4:5": { w: 4, h: 5 },
+};
 
 const POSITIONS = ["top", "center", "bottom"] as const;
 
 const MUTE_DB = -96;
 
-const clip = {
+type ClipArg = { clip: number };
+
+export type EditorArgs = {
+  get_timeline: Record<string, never>;
+  split_at: { seconds: number };
+  trim_clip: ClipArg & { source_in_s?: number; source_out_s?: number };
+  delete_clip: ClipArg;
+  move_clip: ClipArg & { to_index: number };
+  set_speed: ClipArg & { speed: number };
+  zoom: ClipArg & { zoom: number; end_zoom?: number; focus_x?: number; focus_y?: number };
+  grade: { clip?: number; preset?: (typeof PRESETS)[number] } & {
+    [P in (typeof GRADE_PARAMS)[number]]?: number;
+  };
+  add_text: {
+    text: string;
+    start_s: number;
+    end_s: number;
+    position?: (typeof POSITIONS)[number];
+    size?: number;
+    color?: string;
+  };
+  fade: ClipArg & { type: "in" | "out" | "cross_dissolve"; seconds?: number };
+  set_volume: ClipArg & { volume_percent?: number; mute?: boolean };
+  set_aspect: { aspect: keyof typeof ASPECTS };
+  undo: Record<string, never>;
+};
+
+export type EditorTool = keyof EditorArgs;
+
+export type EditorCall = { [K in EditorTool]: { tool: K; args: EditorArgs[K] } }[EditorTool];
+
+const clip: JsonSchema = {
   type: "number",
   description: "Clip id from get_timeline. Use the id in the video list; the clip's own audio follows it.",
 };
 
-export const toolSpecs: ToolSpec[] = [
+export const toolSpecs: ToolSpec<EditorTool>[] = [
   {
     name: "get_timeline",
     description:
@@ -161,7 +195,7 @@ export const toolSpecs: ToolSpec[] = [
     parameters: {
       type: "object",
       properties: {
-        text: { type: "string" },
+        text: { type: "string", minLength: 1 },
         start_s: { type: "number", description: "Timeline time in seconds when the title appears." },
         end_s: { type: "number", description: "Timeline time in seconds when the title disappears." },
         position: {
@@ -244,12 +278,12 @@ const clearAnimation = async (e: Engine, item: RawItem, effect: string, param: s
   }
 };
 
-export const handlers: Record<string, Handler> = {
+const handlers: { [K in Exclude<EditorTool, "undo">]: (e: Engine, a: EditorArgs[K]) => Promise<void> } = {
   get_timeline: async () => undefined,
 
   split_at: async (e, a) => {
     const s = await e.sequence();
-    const at = toTicks(snap(num(a, "seconds"), frameRate(s)));
+    const at = toTicks(snap(a.seconds, frameRate(s)));
     const spanning = [...s.video, ...s.audio]
       .flatMap((t) => t.items)
       .filter((i) => !isTitle(i) && i.start < at && at < i.end);
@@ -263,12 +297,12 @@ export const handlers: Record<string, Handler> = {
 
   trim_clip: async (e, a) => {
     const s = await e.sequence();
-    const item = videoItem(s, num(a, "clip"));
+    const item = videoItem(s, a.clip);
     const fps = frameRate(s);
     const curIn = secondsOf(item.sourceIn);
     const curOut = secondsOf(item.sourceOut);
-    const newIn = optNum(a, "source_in_s") ?? curIn;
-    const newOut = optNum(a, "source_out_s") ?? curOut;
+    const newIn = a.source_in_s ?? curIn;
+    const newOut = a.source_out_s ?? curOut;
     const media = await e.mediaDurationS(item.item, fps);
     if (newIn < 0) throw new Error("source_in_s cannot be below 0");
     if (newOut > media + 0.5 / fps)
@@ -294,20 +328,19 @@ export const handlers: Record<string, Handler> = {
   },
 
   delete_clip: async (e, a) => {
-    const found = locate(await e.sequence(), num(a, "clip"));
+    const found = locate(await e.sequence(), a.clip);
     await e.call("timeline.delete", { clips: [found.item.clip], ripple: found.kind !== "title" });
   },
 
   move_clip: async (e, a) => {
     const s = await e.sequence();
-    const item = videoItem(s, num(a, "clip"));
+    const item = videoItem(s, a.clip);
     const track = locate(s, item.clip).track;
     const order = track.items.filter((i) => !isTitle(i)).sort((x, y) => x.start - y.start);
     const from = order.findIndex((i) => i.clip === item.clip);
-    const to = num(a, "to_index");
-    const target = Number.isInteger(to) ? order[to] : undefined;
-    if (target === undefined)
-      throw new Error(`to_index must be a whole number from 0 to ${order.length - 1}`);
+    const to = a.to_index;
+    const target = order[to];
+    if (target === undefined) throw new Error(`to_index must be from 0 to ${order.length - 1}`);
     if (to === from) throw new Error(`clip ${item.clip} is already at index ${to}`);
     const time = secondsOf(to < from ? target.start : target.end);
     await e.call("timeline.move", {
@@ -319,8 +352,8 @@ export const handlers: Record<string, Handler> = {
 
   set_speed: async (e, a) => {
     const s = await e.sequence();
-    const item = videoItem(s, num(a, "clip"));
-    const speed = num(a, "speed");
+    const item = videoItem(s, a.clip);
+    const { speed } = a;
     if (speed <= 0) throw new Error('"speed" must be above 0');
     await e.call("clip.speedDuration", {
       clips: [item.clip],
@@ -332,17 +365,17 @@ export const handlers: Record<string, Handler> = {
 
   zoom: async (e, a) => {
     const s = await e.sequence();
-    const item = videoItem(s, num(a, "clip"));
-    const start = num(a, "zoom");
-    const end = optNum(a, "end_zoom");
-    const fx = clamp(optNum(a, "focus_x") ?? 0.5, 0, 1);
-    const fy = clamp(optNum(a, "focus_y") ?? 0.5, 0, 1);
+    const item = videoItem(s, a.clip);
+    const start = a.zoom;
+    const end = a.end_zoom;
+    const fx = clamp(a.focus_x ?? 0.5, 0, 1);
+    const fy = clamp(a.focus_y ?? 0.5, 0, 1);
     if (start <= 0 || (end !== undefined && end <= 0)) throw new Error("zoom values must be above 0");
     const anchor = vecValue(effectParam(item, "motion", "anchor"));
     if (anchor === undefined) throw new Error(`clip ${item.clip} has no motion settings`);
     const { width, height } = s.settings;
     const base = fillScale(s, item);
-    const place = (percent: number): { scale: number; position: [number, number] } => {
+    const place = (percent: number): { scale: number; position: Point } => {
       const scale = (base * percent) / 100;
       const w = (anchor.x * 2 * scale) / 100;
       const h = (anchor.y * 2 * scale) / 100;
@@ -385,15 +418,12 @@ export const handlers: Record<string, Handler> = {
 
   grade: async (e, a) => {
     const s = await e.sequence();
-    const target = optNum(a, "clip");
-    const ids = target === undefined ? videoClips(s).map((i) => i.clip) : [videoItem(s, target).clip];
-    const preset = optOneOf(a, "preset", PRESETS);
-    const values = (["exposure", "contrast", "saturation", "temperature", "tint"] as const).flatMap(
-      (name) => {
-        const v = optNum(a, name);
-        return v === undefined ? [] : [[name, v] as const];
-      },
-    );
+    const ids = a.clip === undefined ? videoClips(s).map((i) => i.clip) : [videoItem(s, a.clip).clip];
+    const { preset } = a;
+    const values = GRADE_PARAMS.flatMap((param) => {
+      const value = a[param];
+      return value === undefined ? [] : [{ param, value }];
+    });
     if (preset === undefined && values.length === 0) {
       throw new Error("give a preset or at least one of exposure, contrast, saturation, temperature, tint");
     }
@@ -404,7 +434,7 @@ export const handlers: Record<string, Handler> = {
       if (!videoItem(after, id).effects.some((x) => x.effect === "lumetri")) {
         await e.call("effects.apply", { clips: [id], effect: "lumetri" });
       }
-      for (const [param, value] of values) {
+      for (const { param, value } of values) {
         await e.call("effects.setParam", { clip: id, effect: "lumetri", param, value });
       }
     }
@@ -412,20 +442,18 @@ export const handlers: Record<string, Handler> = {
 
   add_text: async (e, a) => {
     const s = await e.sequence();
-    const text = str(a, "text");
-    const start = num(a, "start_s");
-    const end = num(a, "end_s");
+    const { text, start_s: start, end_s: end } = a;
     const duration = secondsOf(s.duration);
     if (start < 0 || end <= start || end > duration + 0.001) {
       throw new Error(
         `start_s and end_s must satisfy 0 <= start_s < end_s <= ${duration} (the timeline length)`,
       );
     }
-    const color = optStr(a, "color") ?? "#ffffff";
+    const color = a.color ?? "#ffffff";
     if (!/^#[0-9a-fA-F]{6}$/.test(color)) throw new Error('"color" must be a hex colour like #ffffff');
-    const position = optOneOf(a, "position", POSITIONS) ?? "bottom";
+    const position = a.position ?? "bottom";
     const { width, height } = s.settings;
-    const size = Math.round((height * (optNum(a, "size") ?? 10)) / 100);
+    const size = Math.round((height * (a.size ?? 10)) / 100);
     const y = { top: height * 0.06 + size * 0.8, center: height / 2 + size * 0.3, bottom: height * 0.93 }[
       position
     ];
@@ -446,9 +474,9 @@ export const handlers: Record<string, Handler> = {
 
   fade: async (e, a) => {
     const s = await e.sequence();
-    const item = videoItem(s, num(a, "clip"));
-    const kind = oneOf(a, "type", ["in", "out", "cross_dissolve"]);
-    const length = optNum(a, "seconds") ?? 0.5;
+    const item = videoItem(s, a.clip);
+    const kind = a.type;
+    const length = a.seconds ?? 0.5;
     const clipLength = secondsOf(item.end - item.start);
     if (length <= 0 || length >= clipLength) {
       throw new Error(`"seconds" must be above 0 and below the clip length (${clipLength}s)`);
@@ -512,12 +540,11 @@ export const handlers: Record<string, Handler> = {
 
   set_volume: async (e, a) => {
     const s = await e.sequence();
-    const found = locate(s, num(a, "clip"));
+    const found = locate(s, a.clip);
     const audio =
       found.kind === "audio" ? found.item : found.kind === "video" ? audioOf(s, found.item) : undefined;
     if (audio === undefined) throw new Error(`clip ${found.item.clip} has no audio`);
-    const percent = optNum(a, "volume_percent");
-    const mute = optBool(a, "mute");
+    const { volume_percent: percent, mute } = a;
     if (percent === undefined && mute === undefined) throw new Error("give volume_percent or mute");
     if (percent !== undefined && (percent < 0 || percent > 400))
       throw new Error('"volume_percent" must be from 0 to 400');
@@ -528,7 +555,7 @@ export const handlers: Record<string, Handler> = {
 
   set_aspect: async (e, a) => {
     const s = await e.sequence();
-    const [w, h] = ASPECTS[oneOf(a, "aspect", Object.keys(ASPECTS) as (keyof typeof ASPECTS)[])];
+    const { w, h } = ASPECTS[a.aspect];
     const long = Math.max(s.settings.width, s.settings.height);
     const unit = long / Math.max(w, h);
     const even = (n: number): number => Math.round(n / 2) * 2;
@@ -537,3 +564,24 @@ export const handlers: Record<string, Handler> = {
     await e.call("clip.fillFrame", { clips });
   },
 };
+
+export const runCall = <K extends Exclude<EditorTool, "undo">>(
+  e: Engine,
+  call: { tool: K; args: EditorArgs[K] },
+): Promise<void> => handlers[call.tool](e, call.args);
+
+export function parseCall(
+  name: string,
+  args: JsonObject,
+): { ok: true; call: EditorCall } | { ok: false; error: string } {
+  const spec = toolSpecs.find((entry) => entry.name === name);
+  if (spec === undefined) {
+    return {
+      ok: false,
+      error: `unknown tool "${name}"; the tools are: ${toolSpecs.map((entry) => entry.name).join(", ")}`,
+    };
+  }
+  const problem = checkArgs(spec.parameters, args);
+  if (problem) return { ok: false, error: problem };
+  return { ok: true, call: { tool: spec.name, args } as EditorCall };
+}

@@ -1,37 +1,74 @@
-import type { Args } from "./types";
+import type { JsonObject, JsonSchema, JsonValue, ObjectSchema } from "../contract";
 
-const present = (a: Args, k: string): boolean => a[k] !== undefined && a[k] !== null;
+export const isObject = (value: JsonValue | undefined): value is JsonObject =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-export const num = (a: Args, k: string): number => {
-  const v = a[k];
-  const n = typeof v === "string" && v.trim() !== "" ? Number(v) : v;
-  if (typeof n !== "number" || !Number.isFinite(n)) throw new Error(`"${k}" must be a number`);
-  return n;
-};
+function typeOk(type: JsonSchema["type"], value: JsonValue): boolean {
+  if (type === "number") return typeof value === "number" && Number.isFinite(value);
+  if (type === "integer") return Number.isInteger(value);
+  if (type === "array") return Array.isArray(value);
+  if (type === "object") return isObject(value);
+  return type === undefined || typeof value === type;
+}
 
-export const optNum = (a: Args, k: string): number | undefined => (present(a, k) ? num(a, k) : undefined);
+type Measure = { size: number; low?: number; high?: number; unit: string };
 
-export const str = (a: Args, k: string): string => {
-  const v = a[k];
-  if (typeof v !== "string" || v === "") throw new Error(`"${k}" must be a non-empty string`);
-  return v;
-};
+function measure(schema: JsonSchema, value: JsonValue): Measure | null {
+  if (typeof value === "number") return { size: value, low: schema.minimum, high: schema.maximum, unit: "" };
+  if (Array.isArray(value)) {
+    return { size: value.length, low: schema.minItems, high: schema.maxItems, unit: " items" };
+  }
+  if (typeof value === "string") {
+    return { size: value.length, low: schema.minLength, high: schema.maxLength, unit: " characters" };
+  }
+  return null;
+}
 
-export const optStr = (a: Args, k: string): string | undefined => (present(a, k) ? str(a, k) : undefined);
+function bounds(schema: JsonSchema, value: JsonValue, path: string): string | null {
+  const m = measure(schema, value);
+  if (m?.low !== undefined && m.size < m.low) return `${path} must be at least ${m.low}${m.unit}`;
+  if (m?.high !== undefined && m.size > m.high) return `${path} must be at most ${m.high}${m.unit}`;
+  return null;
+}
 
-export const optBool = (a: Args, k: string): boolean | undefined => {
-  if (!present(a, k)) return undefined;
-  const v = a[k];
-  if (typeof v !== "boolean") throw new Error(`"${k}" must be true or false`);
-  return v;
-};
+function check(schema: JsonSchema, value: JsonValue, path: string): string | null {
+  if (!typeOk(schema.type, value))
+    return `${path} must be ${schema.type === "integer" ? "an" : "a"} ${schema.type}`;
+  if (schema.enum && !schema.enum.some((option) => option === value)) {
+    return `${path} must be one of ${schema.enum.join(", ")}`;
+  }
+  const outside = bounds(schema, value, path);
+  if (outside) return outside;
+  if (Array.isArray(value) && schema.items) {
+    for (const [index, item] of value.entries()) {
+      const problem = check(schema.items, item, `${path}[${index}]`);
+      if (problem) return problem;
+    }
+  }
+  if (!isObject(value) || !schema.properties) return null;
+  const accepted = Object.keys(schema.properties);
+  const unknown = Object.keys(value).find((key) => !accepted.includes(key));
+  if (unknown && schema.additionalProperties === false) {
+    return `unknown argument ${path}.${unknown}; accepted: ${accepted.join(", ") || "none"}`;
+  }
+  const missing = schema.required?.find((key) => value[key] === undefined);
+  if (missing) return `missing required argument ${path}.${missing}`;
+  for (const [key, child] of Object.entries(schema.properties)) {
+    const field = value[key];
+    if (field === undefined) continue;
+    const problem = check(child, field, `${path}.${key}`);
+    if (problem) return problem;
+  }
+  return null;
+}
 
-export const oneOf = <T extends string>(a: Args, k: string, options: readonly T[]): T => {
-  const v = str(a, k);
-  const hit = options.find((o) => o === v);
-  if (hit === undefined) throw new Error(`"${k}" must be one of: ${options.join(", ")}`);
-  return hit;
-};
+export const checkArgs = (schema: ObjectSchema, args: JsonObject, path = "arguments"): string | null =>
+  check(schema, args, path);
 
-export const optOneOf = <T extends string>(a: Args, k: string, options: readonly T[]): T | undefined =>
-  present(a, k) ? oneOf(a, k, options) : undefined;
+export function checked<T>(
+  schema: ObjectSchema,
+  args: JsonObject,
+): { ok: true; args: T } | { ok: false; error: string } {
+  const problem = check(schema, args, "arguments");
+  return problem ? { ok: false, error: problem } : { ok: true, args: args as T };
+}

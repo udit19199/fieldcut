@@ -1,6 +1,6 @@
-import type { FalSubmitRequest, GenModel, JsonSchema } from "./contract";
-import { toolSpecs } from "./filmcraft/tools";
-import { MODELS, priceUsd } from "./models";
+import type { FalSubmitRequest, GenModel, JsonObject, JsonSchema, ObjectSchema } from "./contract";
+import { type EditorTool, toolSpecs } from "./filmcraft/tools";
+import { MODELS, modelOf, priceUsd } from "./models";
 import { CAMERA_PRESETS, withPreset } from "./presets";
 
 type ToolAnnotations = {
@@ -15,16 +15,59 @@ export type McpTool = {
   name: string;
   title: string;
   description: string;
-  inputSchema: JsonSchema;
+  inputSchema: ObjectSchema;
   annotations: ToolAnnotations;
   where: "server" | "tab";
   timeoutS: number;
 };
 
-export type RelayCommand = { id: string; tool: string; args: Record<string, unknown>; client: string };
+type Revision = { expected_revision?: number };
+
+type None = Record<string, never>;
+
+export type TabArgs = {
+  editor_status: None;
+  sequence_inspect: None;
+  undo: Revision;
+  command_batch: Revision & { steps: { tool: EditorTool; args: JsonObject }[]; stop_on_error?: boolean };
+  render_frame: { seconds: number };
+  export_video: { start_s?: number; end_s?: number };
+  jobs_wait: { jobs: string[]; timeout_seconds?: number };
+  cut_hooks: { brief?: string };
+  apply_hook: { id: "hook-1" | "hook-2" | "hook-3" };
+  generate_video: {
+    model: string;
+    prompt: string;
+    duration_s: number;
+    aspect_ratio: string;
+    resolution: string;
+    preset_id?: string;
+  };
+  generate_image: { model: string; prompt: string; aspect_ratio: string };
+  media_to_editor: { job_id: string };
+};
+
+export type ServerArgs = {
+  open_editor: { instruction?: string; sample?: "car-fragrance" };
+  models_explore: { type?: "video" | "image" };
+  estimate_cost: { model: string; duration_s: number; resolution: string };
+  list_presets: { catalog: "camera_moves" };
+};
+
+export type EditCall = { tool: `${typeof EDIT_PREFIX}${string}`; args: Revision & JsonObject };
+
+export type TabCall = { [K in keyof TabArgs]: { tool: K; args: TabArgs[K] } }[keyof TabArgs] | EditCall;
+
+export type ServerCall = { [K in keyof ServerArgs]: { tool: K; args: ServerArgs[K] } }[keyof ServerArgs];
+
+export type McpCall = TabCall | ServerCall;
+
+export type GenerateCall = Extract<TabCall, { tool: "generate_video" | "generate_image" }>;
+
+export type RelayCommand = TabCall & { id: string; client: string };
 
 export type RelayOutcome =
-  | { ok: true; result: Record<string, unknown>; image?: { data: string; mimeType: string } }
+  | { ok: true; result: JsonObject; image?: { data: string; mimeType: string } }
   | { ok: false; error: string };
 
 export type RelayPoll = { command: RelayCommand | null; client: string | null };
@@ -36,10 +79,12 @@ export type JobView = {
   progress: number;
   url?: string;
   error?: string;
-  result?: Record<string, unknown>;
+  result?: JsonObject;
 };
 
 export const EDIT_PREFIX = "edit_";
+
+export const isEdit = (call: TabCall): call is EditCall => call.tool.startsWith(EDIT_PREFIX);
 
 const HIDDEN_EDITOR_TOOLS = ["get_timeline", "undo"];
 
@@ -55,7 +100,7 @@ const titleOf = (name: string): string => {
 function tool(
   name: string,
   description: string,
-  properties: Record<string, unknown>,
+  properties: Record<string, JsonSchema>,
   required: string[],
   hints: Hints,
   where: McpTool["where"] = "tab",
@@ -79,7 +124,7 @@ function tool(
   };
 }
 
-const REVISION = {
+const REVISION: JsonSchema = {
   type: "integer",
   description:
     "Optional. The revision you last saw. When the timeline has changed since, the call fails with a conflict and changes nothing.",
@@ -107,7 +152,12 @@ const editTools: McpTool[] = EDITOR_TOOLS.map((spec) =>
     EDIT_PREFIX + spec.name,
     asMcp(`${spec.description} ${EDIT_RESULT}`),
     {
-      ...(JSON.parse(asMcp(JSON.stringify(spec.parameters.properties))) as JsonSchema["properties"]),
+      ...Object.fromEntries(
+        Object.entries(spec.parameters.properties).map(([name, schema]) => [
+          name,
+          schema.description === undefined ? schema : { ...schema, description: asMcp(schema.description) },
+        ]),
+      ),
       expected_revision: REVISION,
     },
     spec.parameters.required ?? [],
@@ -298,20 +348,31 @@ export const MCP_TOOLS: McpTool[] = [
 
 export type GenPlan = { request: FalSubmitRequest; model: GenModel; costUsd: number };
 
-export function planGeneration(tool: string, args: Record<string, unknown>): GenPlan | string {
-  const model = MODELS.find((entry) => entry.id === args.model) as GenModel;
-  const image = tool === "generate_image";
-  const aspect = String(args.aspect_ratio);
-  if (!model.aspects.includes(aspect))
-    return `${model.id} takes aspect_ratio ${model.aspects.join(", ")}, not ${aspect}.`;
-  const durationS = image ? 0 : Number(args.duration_s);
-  const resolution = image ? (model.resolutions[0] ?? "") : String(args.resolution);
-  if (!image && !model.durations.includes(durationS))
-    return `${model.id} takes duration_s ${model.durations[0]} to ${model.durations.at(-1)}, not ${durationS}.`;
-  if (!model.resolutions.includes(resolution))
-    return `${model.id} takes resolution ${model.resolutions.join(", ")}, not ${resolution}.`;
-  const preset = CAMERA_PRESETS.find((entry) => entry.id === args.preset_id) ?? null;
-  const prompt = withPreset(String(args.prompt), null, preset);
-  const input = { prompt, durationS, aspect, resolution };
-  return { request: { modelId: model.id, input }, model, costUsd: priceUsd(model, input) };
+export function planGeneration({
+  tool,
+  args,
+}: GenerateCall): { ok: true; plan: GenPlan } | { ok: false; error: string } {
+  const model = modelOf(args.model);
+  const aspect = args.aspect_ratio;
+  const video = tool === "generate_video" ? args : null;
+  const durationS = video?.duration_s ?? 0;
+  const resolution = video?.resolution ?? model.resolutions[0] ?? "";
+  const refuse = (error: string) => ({ ok: false as const, error });
+  if (!model.aspects.includes(aspect)) {
+    return refuse(`${model.id} takes aspect_ratio ${model.aspects.join(", ")}, not ${aspect}.`);
+  }
+  if (video && !model.durations.includes(durationS)) {
+    return refuse(
+      `${model.id} takes duration_s ${model.durations[0]} to ${model.durations.at(-1)}, not ${durationS}.`,
+    );
+  }
+  if (!model.resolutions.includes(resolution)) {
+    return refuse(`${model.id} takes resolution ${model.resolutions.join(", ")}, not ${resolution}.`);
+  }
+  const preset = CAMERA_PRESETS.find((entry) => entry.id === video?.preset_id) ?? null;
+  const input = { prompt: withPreset(args.prompt, null, preset), durationS, aspect, resolution };
+  return {
+    ok: true,
+    plan: { request: { modelId: model.id, input }, model, costUsd: priceUsd(model, input) },
+  };
 }

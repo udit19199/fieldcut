@@ -46,8 +46,6 @@ export type Job = {
   result?: { frames: number; path: string };
 };
 
-export type Args = Record<string, unknown>;
-
 export type DockNode = { Tabs: { panels: string[] } } | { Split: { first: DockNode; second: DockNode } };
 
 export type DockLayout = { root: DockNode; floating: { panels: string[] }[] };

@@ -14,16 +14,35 @@ export type Clip = {
   createdAt: number;
 };
 
+export type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
+
+export type JsonObject = { [key: string]: JsonValue | undefined };
+
 export type JsonSchema = {
-  type: "object";
-  properties: Record<string, unknown>;
+  type?: "object" | "array" | "string" | "number" | "integer" | "boolean";
+  description?: string;
+  enum?: string[];
+  properties?: Record<string, JsonSchema>;
   required?: string[];
   additionalProperties?: boolean;
+  items?: JsonSchema;
+  minimum?: number;
+  maximum?: number;
+  minItems?: number;
+  maxItems?: number;
+  minLength?: number;
+  maxLength?: number;
 };
 
-export type ToolSpec = { name: string; description: string; parameters: JsonSchema };
+export type ObjectSchema = JsonSchema & { type: "object"; properties: Record<string, JsonSchema> };
 
-export type ToolResult = { ok: true; result: unknown } | { ok: false; error: string };
+export type ToolSpec<Name extends string = string> = {
+  name: Name;
+  description: string;
+  parameters: ObjectSchema;
+};
+
+export type ToolResult = { ok: true; result: TimelineState } | { ok: false; error: string };
 
 export type TimelineClip = {
   id: number;
@@ -74,7 +93,7 @@ export interface Editor {
   tools: ToolSpec[];
   load(clip: Clip): Promise<TimelineState>;
   inspect(): Promise<TimelineState>;
-  run(name: string, args: Record<string, unknown>): Promise<ToolResult>;
+  run(name: string, args: JsonObject): Promise<ToolResult>;
   frame(seconds: number): Promise<Blob>;
   exportMp4(
     range: { startS: number; endS: number } | null,
@@ -189,7 +208,7 @@ export type FalStatusResponse = {
 export type AgentStep = {
   id: string;
   tool: string;
-  args: Record<string, unknown>;
+  args: JsonObject;
   status: "running" | "ok" | "error";
   result?: string;
   ms?: number;

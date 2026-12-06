@@ -8,7 +8,7 @@ const WAN_ASPECTS = ["16:9", "9:16", "1:1", "4:3", "3:4"];
 
 const WAN_RATES = { "480p": 0.05, "720p": 0.1, "1080p": 0.2 };
 
-const IMAGE_SIZES: Record<string, { width: number; height: number }> = {
+const IMAGE_SIZES: Record<string, Size> = {
   "1:1": { width: 1024, height: 1024 },
   "16:9": { width: 1344, height: 768 },
   "9:16": { width: 768, height: 1344 },
@@ -79,6 +79,12 @@ export const MODELS: GenModel[] = [
   },
 ];
 
+export function modelOf(id: string): GenModel {
+  const model = MODELS.find((entry) => entry.id === id);
+  if (!model) throw new Error(`Unknown model ${id}`);
+  return model;
+}
+
 const RATES: Record<string, Record<string, number>> = {
   "pixverse-v6-t2v": { "360p": 0.025, "540p": 0.035, "720p": 0.045, "1080p": 0.09 },
   "wan-3-t2v": WAN_RATES,
@@ -91,7 +97,22 @@ export function priceUsd(model: GenModel, input: GenInput): number {
   return rate * input.durationS;
 }
 
-export function falInput(model: GenModel, input: GenInput): Record<string, unknown> {
+type Size = { width: number; height: number };
+
+type FalInput =
+  | {
+      prompt: string;
+      aspect_ratio: string;
+      resolution: string;
+      duration: number;
+      generate_audio_switch: false;
+    }
+  | { prompt: string; aspect_ratio: string; resolution: string; duration: number; start_image_url?: string }
+  | { prompt: string; aspect_ratio: string; duration: string; generate_audio: false }
+  | { prompt: string; start_image_url?: string; duration: string; generate_audio: false }
+  | { prompt: string; image_size?: Size };
+
+export function falInput(model: GenModel, input: GenInput): FalInput {
   const { prompt, durationS, aspect, resolution, imageUrl } = input;
   switch (model.id) {
     case "pixverse-v6-t2v":

@@ -3,17 +3,21 @@ import type {
   ChatMessage,
   ChatPart,
   Editor,
+  JsonValue,
   LlmRequest,
   LlmResponse,
   ModelId,
   TimelineState,
   ToolSpec,
 } from "./contract";
+import { checked, isObject } from "./filmcraft/args";
 
 export type AgentEvent =
   | { type: "plan"; items: string[] }
   | { type: "step"; step: AgentStep }
   | { type: "say"; text: string; model: ModelId; servedBy: string };
+
+export type Finish = { summary: string };
 
 export type AgentRun = {
   editor: Editor;
@@ -28,7 +32,7 @@ export type AgentRun = {
   finishTool?: ToolSpec;
 };
 
-export type AgentOutcome = { summary: string; finish: Record<string, unknown> | null; turns: number };
+export type AgentOutcome<F extends Finish> = { summary: string; finish: F | null; turns: number };
 
 const PLAN: ToolSpec = {
   name: "set_plan",
@@ -109,18 +113,15 @@ export function describeTimeline(state: TimelineState): string {
   return `Timeline ${state.durationS.toFixed(2)}s, ${state.width}x${state.height}, ${state.fps} fps. Video clips: ${clips || "none"}. Titles: ${titles || "none"}.`;
 }
 
-function parseArgs(text: string): Record<string, unknown> | null {
+function parseArgs(text: string): JsonValue | undefined {
   try {
-    const value: unknown = JSON.parse(text || "{}");
-    return typeof value === "object" && value !== null && !Array.isArray(value)
-      ? (value as Record<string, unknown>)
-      : null;
+    return JSON.parse(text || "{}", (_key, value: JsonValue) => (value === null ? undefined : value));
   } catch {
-    return null;
+    return undefined;
   }
 }
 
-export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
+export async function runAgent<F extends Finish = Finish>(run: AgentRun): Promise<AgentOutcome<F>> {
   const { editor, emit, signal } = run;
   const finishTool = run.finishTool ?? FINISH;
   const tools = [PLAN, ...editor.tools, LOOK, finishTool];
@@ -158,7 +159,7 @@ export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
       signal.throwIfAborted();
       const name = call.function.name;
       const args = parseArgs(call.function.arguments);
-      if (!args) {
+      if (!isObject(args)) {
         messages.push({
           role: "tool",
           tool_call_id: call.id,
@@ -168,15 +169,21 @@ export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
       }
 
       if (name === PLAN.name) {
-        const steps = Array.isArray(args.steps) ? args.steps.filter((step) => typeof step === "string") : [];
-        if (steps.length > 0) emit({ type: "plan", items: steps });
-        messages.push({ role: "tool", tool_call_id: call.id, content: "Plan noted." });
+        const plan = checked<{ steps: string[] }>(PLAN.parameters, args);
+        if (plan.ok) emit({ type: "plan", items: plan.args.steps });
+        const content = plan.ok ? "Plan noted." : `ERROR: ${plan.error}`;
+        messages.push({ role: "tool", tool_call_id: call.id, content });
         continue;
       }
       if (name === finishTool.name) {
-        const summary = typeof args.summary === "string" ? args.summary : "Done.";
+        const finish = checked<F>(finishTool.parameters, args);
+        if (!finish.ok) {
+          messages.push({ role: "tool", tool_call_id: call.id, content: `ERROR: ${finish.error}` });
+          continue;
+        }
+        const { summary } = finish.args;
         emit({ type: "say", text: summary, model: reply.model, servedBy: reply.servedBy });
-        return { summary, finish: args, turns: turn };
+        return { summary, finish: finish.args, turns: turn };
       }
 
       const step: AgentStep = {
@@ -191,13 +198,14 @@ export async function runAgent(run: AgentRun): Promise<AgentOutcome> {
       const started = performance.now();
 
       if (name === LOOK.name) {
-        const seconds = Number(args.seconds);
-        const url = Number.isFinite(seconds)
+        const look = checked<{ seconds: number }>(LOOK.parameters, args);
+        const seconds = look.ok ? look.args.seconds : 0;
+        const url = look.ok
           ? await editor
               .frame(seconds)
               .then((blob) => frameDataUrl(blob, 640))
-              .catch((error: unknown) => new Error(String(error)))
-          : new Error("seconds must be a number");
+              .catch((error: Error) => error)
+          : new Error(look.error);
         if (url instanceof Error) {
           messages.push({ role: "tool", tool_call_id: call.id, content: `ERROR: ${url.message}` });
           emit({

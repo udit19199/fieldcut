@@ -263,6 +263,8 @@ describe("editor basics", () => {
     assert.match(await fails("make_it_pop"), /unknown tool/);
     assert.match(await fails("delete_clip", { clip: 9999 }), /no clip with id 9999/);
     assert.match(await fails("split_at", { seconds: "abc" }), /must be a number/);
+    assert.match(await fails("split_at", { seconds: 1, at: 2 }), /unknown argument arguments\.at/);
+    assert.match(await fails("split_at", {}), /missing required argument arguments\.seconds/);
   });
 });
 
