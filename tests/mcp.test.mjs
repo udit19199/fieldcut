@@ -6,7 +6,7 @@ import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { browserOptions } from "./browser.mjs";
 
-const BASE = "http://localhost:3210";
+const BASE = process.env.FIELDCUT_URL ?? "http://localhost:3210";
 const CLIENT = "fieldcut-test";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const toolsFile = path.join(root, "tests", ".out", "mcp-editor-tools.mjs");
@@ -160,7 +160,7 @@ test("the bare /mcp URL lists tools and tells the agent how to connect", async (
   assert.ok(list.body.result.tools.length > 20);
   const status = await call("editor_status", {}, "/mcp");
   assert.equal(status.isError, true);
-  assert.match(text(status), /Open http:\/\/localhost:3210\/edit, click Connect an agent/);
+  assert.ok(text(status).includes(`Open ${BASE}/edit, click Connect an agent`));
 });
 
 test("an unknown session says at once that no editor tab is connected", async () => {

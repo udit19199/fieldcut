@@ -1,7 +1,7 @@
 import type { JsonObject } from "@/lib/contract";
 import { checkArgs } from "@/lib/filmcraft/args";
 import { EDITOR_TOOLS, MCP_TOOLS, type McpCall, type McpTool } from "@/lib/mcp-tools";
-import { declaredTooLarge, foreignOrigin, parseJson } from "./http";
+import { declaredTooLarge, foreignOrigin, parseJson, publicOrigin } from "./http";
 import { type CallToolResult, callTool } from "./mcp-calls";
 import { relay, SESSION_PATTERN } from "./relay";
 
@@ -98,7 +98,7 @@ async function dispatch(request: RpcRequest, session: string | null, origin: str
 }
 
 export async function handleMcp(req: Request, session: string | null): Promise<Response> {
-  const origin = new URL(req.url).origin;
+  const origin = publicOrigin(req);
   if (foreignOrigin(req)) return rpcError(null, -32600, "Origin not allowed", 403);
   if (session !== null && !SESSION_PATTERN.test(session)) {
     return rpcError(null, -32600, "This is not a Fieldcut editor link.", 404);
