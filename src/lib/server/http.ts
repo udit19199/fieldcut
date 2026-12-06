@@ -25,7 +25,9 @@ export async function readJson<T>(req: Request, maxBytes: number): Promise<T> {
 }
 
 export async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
-  const res = await fetch(url, init);
+  const res = await fetch(url, init).catch((error: Error) => {
+    throw new HttpError(502, error.message);
+  });
   if (!res.ok) throw new HttpError(res.status, (await res.text()).slice(0, 500));
   return (await res.json()) as T;
 }

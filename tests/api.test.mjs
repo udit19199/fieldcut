@@ -46,8 +46,9 @@ before(async () => {
     const body = text ? JSON.parse(text) : null;
     const entry = { method: req.method, url: req.url, headers: req.headers, body };
     seen[area].push(entry);
-    const [status, json] = await upstream[area](entry);
-    send(res, status, json);
+    const reply = await upstream[area](entry);
+    if (!reply) return res.socket.destroy();
+    send(res, reply[0], reply[1]);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -147,6 +148,17 @@ test("fallback: a 429 is answered by another model", async () => {
   assert.equal(json.model, "glm-5.3-flash");
   assert.equal(json.message.content, "from the other model");
   assert.equal(seen.opencode.length, 2);
+});
+
+test("fallback: an empty choices list and a dropped connection are answered by another model", async () => {
+  upstream.opencode = (entry) =>
+    entry.body.model === "deepseek-v4.1-flash" ? [200, { choices: [] }] : say("from glm");
+  const empty = await (await llmCall(llmBody("deepseek-v4.1-flash"))).json();
+  assert.equal(empty.model, "glm-5.3-flash");
+  upstream.opencode = (entry) => (entry.body.model === "glm-5.3-flash" ? null : say("from deepseek"));
+  const dropped = await (await llmCall(llmBody("glm-5.3-flash"))).json();
+  assert.equal(dropped.model, "deepseek-v4.1-flash");
+  assert.equal(dropped.message.content, "from deepseek");
 });
 
 test("errors: both models failing returns the upstream status as JSON", async () => {

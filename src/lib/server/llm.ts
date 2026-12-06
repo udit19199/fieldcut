@@ -4,7 +4,7 @@ import { fetchJson, HttpError } from "./http";
 
 type Reply = {
   model?: string;
-  choices: [{ message: { content: string | null; tool_calls?: ToolCall[]; reasoning_content?: string } }];
+  choices: { message: { content: string | null; tool_calls?: ToolCall[]; reasoning_content?: string } }[];
 };
 
 async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<LlmResponse> {
@@ -29,7 +29,9 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
         : undefined,
     }),
   });
-  const { content, tool_calls, reasoning_content } = reply.choices[0].message;
+  const choice = reply.choices[0];
+  if (!choice) throw new HttpError(502, `${model} returned no choice.`);
+  const { content, tool_calls, reasoning_content } = choice.message;
   return {
     message: {
       role: "assistant",
