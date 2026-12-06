@@ -498,16 +498,14 @@ describe("judge fixes", () => {
 
   test("hook lab: an open-model ranking says AttentionGrab did not answer", async () => {
     await writeFixture();
-    const source = await readFile(path.join(FIXTURE_DIR, "page.tsx"), "utf8");
-    await writeFile(
-      path.join(FIXTURE_DIR, "page.tsx"),
-      source.replace(
-        'rankedBy: state === "hooks" ? "attentiongrab" : null',
-        'rankedBy: state === "hooks" ? "open-model" : null',
-      ),
-    );
-    const { context, page } = await open("desktop", "/shot-fixture?state=hooks&tab=hooks");
-    const line = await page.getByText("Ranked by an open model. AttentionGrab did not answer.").count();
+    const { context, page } = await open("desktop", "/shot-fixture?state=hooks&tab=hooks&ranker=open-model");
+    const line = await page
+      .getByText("Ranked by an open model. AttentionGrab did not answer.")
+      .waitFor({ timeout: 30000 })
+      .then(
+        () => 1,
+        () => 0,
+      );
     await context.close();
     assert.equal(line, 1);
   });
@@ -515,7 +513,13 @@ describe("judge fixes", () => {
   test("hook lab: the hint says about 3 minutes", async () => {
     await writeFixture();
     const { context, page } = await open("desktop", "/shot-fixture?state=chat&tab=hooks");
-    const hint = await page.getByText("Takes about 3 minutes. The editor is busy while it runs.").count();
+    const hint = await page
+      .getByText("Takes about 3 minutes. The editor is busy while it runs.")
+      .waitFor({ timeout: 30000 })
+      .then(
+        () => 1,
+        () => 0,
+      );
     await context.close();
     assert.equal(hint, 1);
   });

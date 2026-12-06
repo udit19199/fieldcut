@@ -44,7 +44,8 @@ const cutting: HookVariant[] = [
 ];
 
 function Fixture() {
-  const state = useSearchParams().get("state") ?? "chat";
+  const params = useSearchParams();
+  const state = params.get("state") ?? "chat";
   const lab = state.startsWith("hooks");
   const session: EditSession = {
     frameRef: () => () => undefined,
@@ -63,7 +64,7 @@ function Fixture() {
     brief: "Tarnwick Drive Clip is a slim vent-clip car freshener with a slow-release cedar and citrus scent that lasts 60 days.",
     setBrief() {},
     variants: state === "hooks-cutting" ? cutting : lab ? ranked : [],
-    rankedBy: state === "hooks" ? "attentiongrab" : null,
+    rankedBy: state === "hooks" ? (params.get("ranker") === "open-model" ? "open-model" : "attentiongrab") : null,
     rationale: state === "hooks" ? "The question hook makes the viewer answer in their head in the first second." : state === "hooks-unranked" ? "Ranking failed: AttentionGrab returned 503 and the open model did not answer." : null,
     applyVariant() {},
     originalUrl: video,
