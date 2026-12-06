@@ -88,12 +88,13 @@ type Edit = () => Promise<null>;
 
 const withEdits = async <T>(e: Engine, edits: Edit[], task: () => Promise<T>): Promise<T> => {
   const depth = await e.undoDepth();
-  try {
+  const apply = async (): Promise<T> => {
     for (const edit of edits) await edit();
-    return await task();
-  } finally {
+    return task();
+  };
+  return apply().finally(async () => {
     for (let n = await e.undoDepth(); n > depth; n--) await e.call("edit.undo", {});
-  }
+  });
 };
 
 const numberedPaths = (job: Job, count: number): string[] => {

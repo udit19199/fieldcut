@@ -94,11 +94,7 @@ function hookText(hook: Hook): string {
 
 export async function runLab(run: LabRun): Promise<LabResult> {
   const base = await run.editor.snapshot();
-  try {
-    return await cutAndRank(run, base);
-  } finally {
-    await run.editor.restore(base);
-  }
+  return cutAndRank(run, base).finally(() => run.editor.restore(base));
 }
 
 async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {

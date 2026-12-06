@@ -184,12 +184,10 @@ export function useEditSession(): EditSession {
           setError(text);
         }
       }
-      try {
-        await settle(editor, busy);
-      } finally {
+      await settle(editor, busy).finally(() => {
         busyRef.current = false;
         setStatus("ready");
-      }
+      });
     },
     [push, settle],
   );
@@ -206,14 +204,15 @@ export function useEditSession(): EditSession {
         setExportUrl(null);
         historyRef.current = [];
       }
-      try {
-        const result = await job(editor, abort.signal);
-        await settle(editor, busy);
-        return result;
-      } finally {
-        busyRef.current = false;
-        setStatus("ready");
-      }
+      return job(editor, abort.signal)
+        .then(async (result) => {
+          await settle(editor, busy);
+          return result;
+        })
+        .finally(() => {
+          busyRef.current = false;
+          setStatus("ready");
+        });
     },
     [settle],
   );

@@ -64,36 +64,33 @@ function seek(video: HTMLVideoElement, seconds: number): Promise<void> {
   });
 }
 
-export async function clipFromFile(file: File, source: ClipSource): Promise<Clip> {
-  const url = URL.createObjectURL(file);
-  try {
-    const base = { id: crypto.randomUUID(), name: file.name, blob: file, source, createdAt: Date.now() };
-    if (file.type.startsWith("image/")) {
-      const image = await loadImage(url);
-      const posterUrl = scaled(image, image.naturalWidth, image.naturalHeight, POSTER_EDGE);
-      return { ...base, durationS: 0, width: image.naturalWidth, height: image.naturalHeight, posterUrl };
-    }
-    const video = await loadVideo(url);
-    await seek(video, Math.min(0.5, video.duration / 2));
-    const posterUrl = scaled(video, video.videoWidth, video.videoHeight, POSTER_EDGE);
-    return {
-      ...base,
-      durationS: video.duration,
-      width: video.videoWidth,
-      height: video.videoHeight,
-      posterUrl,
-    };
-  } finally {
-    URL.revokeObjectURL(url);
+async function readClip(file: File, source: ClipSource, url: string): Promise<Clip> {
+  const base = { id: crypto.randomUUID(), name: file.name, blob: file, source, createdAt: Date.now() };
+  if (file.type.startsWith("image/")) {
+    const image = await loadImage(url);
+    const posterUrl = scaled(image, image.naturalWidth, image.naturalHeight, POSTER_EDGE);
+    return { ...base, durationS: 0, width: image.naturalWidth, height: image.naturalHeight, posterUrl };
   }
+  const video = await loadVideo(url);
+  await seek(video, Math.min(0.5, video.duration / 2));
+  const posterUrl = scaled(video, video.videoWidth, video.videoHeight, POSTER_EDGE);
+  return {
+    ...base,
+    durationS: video.duration,
+    width: video.videoWidth,
+    height: video.videoHeight,
+    posterUrl,
+  };
 }
 
-export async function imageDataUrl(blob: Blob): Promise<string> {
+export function clipFromFile(file: File, source: ClipSource): Promise<Clip> {
+  const url = URL.createObjectURL(file);
+  return readClip(file, source, url).finally(() => URL.revokeObjectURL(url));
+}
+
+export function imageDataUrl(blob: Blob): Promise<string> {
   const url = URL.createObjectURL(blob);
-  try {
-    const image = await loadImage(url);
-    return scaled(image, image.naturalWidth, image.naturalHeight, START_IMAGE_EDGE);
-  } finally {
-    URL.revokeObjectURL(url);
-  }
+  return loadImage(url)
+    .then((image) => scaled(image, image.naturalWidth, image.naturalHeight, START_IMAGE_EDGE))
+    .finally(() => URL.revokeObjectURL(url));
 }
