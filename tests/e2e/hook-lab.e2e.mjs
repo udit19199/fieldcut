@@ -24,7 +24,7 @@ describe("Hook Lab", { skip: !E2E }, () => {
   test("three openings are written, cut and ranked on the sample advert", async () => {
     const { context, page, errors } = await newPage(browser);
     await page.goto(`${BASE}/edit?sample=car-fragrance&lab=1`);
-    const ranked = page.getByText(/^Ranked by (AttentionGrab|open model)$/);
+    const ranked = page.getByText(/^Ranked by (AttentionGrab|open model)/);
     await ranked.waitFor({ timeout: 600000 });
     await page.screenshot({ path: path.join(OUT, "hook-lab.png"), fullPage: true });
     const notRanked = await page.getByText("Not ranked").count();

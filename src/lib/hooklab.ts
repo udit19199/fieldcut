@@ -156,8 +156,11 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
       signal,
       emit: collect,
       finishTool: DESCRIBE,
+    }).catch((error: Error) => {
+      if (signal.aborted) throw error;
+      return null;
     });
-    if (!outcome.finish) {
+    if (!outcome?.finish) {
       patch(variant.id, () => ({ status: "failed" }));
       continue;
     }
