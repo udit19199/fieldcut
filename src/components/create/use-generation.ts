@@ -108,8 +108,6 @@ async function run(job: Job) {
     }
     const query = new URLSearchParams({ modelId: request.modelId, requestId });
     for (;;) {
-      if (Date.now() - job.startedAt > DEADLINE_MS)
-        throw new Error("fal did not finish within 10 minutes. Retry to send it again.");
       await wait(POLL_MS, abort.signal);
       abort.signal.throwIfAborted();
       const response = await fetch(`/api/fal?${query}`, { headers, signal: abort.signal });
@@ -117,6 +115,8 @@ async function run(job: Job) {
       const status = (await response.json()) as FalStatusResponse;
       if (status.status === "failed") throw new Error(status.error ?? "The model could not make this.");
       if (status.status !== "done") {
+        if (Date.now() - job.startedAt > DEADLINE_MS)
+          throw new Error("fal did not finish within 10 minutes. Retry to send it again.");
         patch(job.id, { phase: status.status });
         continue;
       }
