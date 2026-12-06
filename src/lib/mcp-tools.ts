@@ -86,7 +86,7 @@ function tool(
   required: string[],
   hints: Hints,
   where: McpTool["where"] = "tab",
-  timeoutS = 60,
+  timeoutS = 18,
 ): McpTool {
   const title = titleOf(name);
   return {

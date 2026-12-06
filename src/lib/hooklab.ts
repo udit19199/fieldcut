@@ -137,6 +137,7 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   };
   run.update(variants);
 
+  let failure = "";
   for (const variant of variants) {
     await editor.restore(base);
     const collect = (event: AgentEvent) => {
@@ -158,6 +159,7 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
       finishTool: DESCRIBE,
     }).catch((error: Error) => {
       if (signal.aborted) throw error;
+      failure = error.message;
       return null;
     });
     if (!outcome?.finish) {
@@ -178,7 +180,8 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   }
 
   const ready = variants.flatMap(({ id, label, hook }) => (hook ? [{ id, label, hook }] : []));
-  if (ready.length < 2) throw new Error("Fewer than two openings could be cut, so there is nothing to rank.");
+  if (ready.length < 2)
+    throw new Error(`Fewer than two openings could be cut, so there is nothing to rank. ${failure}`.trim());
   const ranked = await askHooks(
     { tool: "rank_hooks", hooks: ready.map(({ hook }) => hook), context: run.brief.slice(0, 2000) },
     signal,

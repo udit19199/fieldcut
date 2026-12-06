@@ -190,7 +190,7 @@ export function dismissJob(id: string) {
     fetch(`/api/fal?${query}`, {
       method: "PUT",
       headers: { "x-fal-key": localStorage.getItem(FAL_KEY) ?? "" },
-    });
+    }).catch(() => undefined);
   }
   controls.get(id)?.abort();
   drop(id);
