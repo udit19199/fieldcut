@@ -6,7 +6,7 @@ import type { ChatItem } from "@/lib/contract";
 import type { EditSession } from "@/lib/session";
 import { ChipMenu, Popover } from "../create/chip-group";
 import { shortModel } from "../format";
-import { IconCheck, IconKey, IconRefresh, IconSend, IconStop, IconX } from "../icons";
+import { IconCheck, IconKey, IconRefresh, IconSend, IconStop, IconUndo, IconX } from "../icons";
 import { Modal } from "../modal";
 import { FullPicture } from "../picture";
 import { button, chip, field } from "../ui";
@@ -109,6 +109,13 @@ const Item = memo(function Item({
       return <Plan entries={item.items} ticked={ticked} running={running} />;
     case "step":
       return <StepRow step={item.step} onZoom={onZoom} />;
+    case "undone":
+      return (
+        <p className="enter flex items-center gap-2 px-1 text-meta text-faint">
+          <IconUndo size={14} />
+          <span className="min-w-0 break-words">Undone: {item.text}</span>
+        </p>
+      );
     case "error":
       return (
         <div className="enter flex flex-col gap-2 rounded-xl bg-danger/10 px-3 py-2.5">
@@ -133,8 +140,21 @@ const Item = memo(function Item({
   }
 });
 
-function Composer({ session, disabled }: { session: EditSession; disabled: boolean }) {
+function Composer({
+  session,
+  disabled,
+  draft,
+}: {
+  session: EditSession;
+  disabled: boolean;
+  draft: string | null;
+}) {
   const [text, setText] = useState("");
+  const box = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (draft) setText(draft);
+  }, [draft]);
   const busy = session.status === "busy";
   const exporting = session.status === "exporting";
   const ready = text.trim().length > 0 && !disabled && !exporting;
@@ -145,12 +165,14 @@ function Composer({ session, disabled }: { session: EditSession; disabled: boole
     if (!value || disabled || busy || exporting) return;
     session.send(value);
     setText("");
+    box.current?.focus();
   }
 
   return (
     <form onSubmit={submit} className="shrink-0 p-3 pt-0">
       <div className="flex flex-col gap-1 rounded-2xl bg-raised p-1.5 shadow-[inset_0_0_0_1px_var(--color-line-2)] focus-within:shadow-[inset_0_0_0_1px_var(--color-line-strong)] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent">
         <textarea
+          ref={box}
           aria-label="Instruction"
           data-prompt
           rows={1}
@@ -234,10 +256,12 @@ export function ChatPanel({
   session,
   hidden,
   opening,
+  draft,
 }: {
   session: EditSession;
   hidden: boolean;
   opening: string | null;
+  draft: string | null;
 }) {
   const log = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<string | null>(null);
@@ -301,7 +325,7 @@ export function ChatPanel({
           );
         })}
       </div>
-      <Composer session={session} disabled={disabled} />
+      <Composer session={session} disabled={disabled} draft={draft} />
       <Modal open={zoom !== null} onClose={() => setZoom(null)} label="Checked frame">
         {zoom && (
           <figure className="flex flex-col gap-2">

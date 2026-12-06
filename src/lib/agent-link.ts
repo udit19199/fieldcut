@@ -8,7 +8,7 @@ import type { EditSession } from "./session";
 
 export type AgentLink = {
   token: string;
-  online: boolean;
+  relay: "connecting" | "online" | "offline";
   client: string | null;
   lastCallAt: number | null;
   reset(): void;
@@ -56,7 +56,7 @@ async function serve(session: EditSession, book: LinkBook, command: RelayCommand
 
 export function useAgentLink(session: EditSession): AgentLink {
   const [token, setToken] = useState("");
-  const [online, setOnline] = useState(false);
+  const [relay, setRelay] = useState<AgentLink["relay"]>("connecting");
   const [client, setClient] = useState<string | null>(null);
   const [lastCallAt, setLastCallAt] = useState<number | null>(null);
   const latest = useRef(session);
@@ -92,7 +92,7 @@ export function useAgentLink(session: EditSession): AgentLink {
         try {
           const asked = Date.now();
           const response = await fetch(`${base}/next?wait=20`, { signal: abort.signal, cache: "no-store" });
-          setOnline(response.ok);
+          setRelay(response.ok ? "online" : "offline");
           if (!response.ok) {
             await sleep(RETRY_MS);
             continue;
@@ -114,7 +114,7 @@ export function useAgentLink(session: EditSession): AgentLink {
           });
         } catch {
           if (abort.signal.aborted) return;
-          setOnline(false);
+          setRelay("offline");
           await sleep(RETRY_MS);
         }
       }
@@ -125,8 +125,9 @@ export function useAgentLink(session: EditSession): AgentLink {
   const reset = useCallback(() => {
     setClient(null);
     setLastCallAt(null);
+    setRelay("connecting");
     setToken(mintToken());
   }, []);
 
-  return { token, online, client, lastCallAt, reset };
+  return { token, relay, client, lastCallAt, reset };
 }

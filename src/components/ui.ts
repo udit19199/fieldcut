@@ -2,7 +2,8 @@ type Variant = "primary" | "secondary" | "ghost";
 type Size = "md" | "sm" | "xs";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-accent text-accent-ink hover:bg-[#d6fa80]",
+  primary:
+    "bg-accent text-accent-ink hover:bg-[#d6fa80] disabled:bg-raised disabled:text-text disabled:shadow-[inset_0_0_0_1px_var(--color-line-2)] disabled:hover:bg-raised",
   secondary: "bg-raised text-text shadow-[inset_0_0_0_1px_var(--color-line-2)] hover:bg-hover",
   ghost: "text-muted hover:bg-hover hover:text-text",
 };

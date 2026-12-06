@@ -41,10 +41,10 @@ export const StepRow = memo(function StepRow({
       {frameUrl && (
         <button
           type="button"
-          className="press media-frame relative aspect-video w-16 shrink-0 overflow-hidden rounded-md bg-black"
+          className="press media-frame relative aspect-video w-28 shrink-0 overflow-hidden rounded-md bg-black"
           onClick={() => onZoom(frameUrl)}
         >
-          <Picture src={frameUrl} alt="" sizes="64px" className="object-cover" />
+          <Picture src={frameUrl} alt="" sizes="112px" className="object-cover" />
           <span className="sr-only">Open the checked frame</span>
         </button>
       )}

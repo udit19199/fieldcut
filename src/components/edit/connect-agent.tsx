@@ -8,8 +8,6 @@ import { timeAgo } from "../format";
 import { IconCheck, IconPlug, IconRefresh } from "../icons";
 import { button, label } from "../ui";
 
-const FIRST_POLL_MS = 22000;
-
 function CopyLine({ name, text }: { name: string; text: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -43,29 +41,23 @@ export function ConnectAgent({ session }: { session: EditSession }) {
   const link = useAgentLink(session);
   const [now, setNow] = useState(() => Date.now());
   const [origin, setOrigin] = useState("");
-  const [settled, setSettled] = useState(false);
 
   useEffect(() => setOrigin(window.location.origin), []);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15000);
-    const first = setTimeout(() => setSettled(true), FIRST_POLL_MS);
-    return () => {
-      clearInterval(timer);
-      clearTimeout(first);
-    };
+    return () => clearInterval(timer);
   }, []);
 
   const url = `${origin}/mcp/${link.token}`;
   const connected = link.client !== null;
-  const tone = connected ? "bg-success" : link.online ? "bg-accent" : "bg-faint";
+  const offline = link.relay === "offline";
+  const tone = connected ? "bg-success" : offline ? "bg-danger" : "bg-accent";
   const state = connected
     ? `${link.client} connected${link.lastCallAt ? ` · last call ${timeAgo(link.lastCallAt, now)}` : ""}`
-    : link.online
-      ? "Waiting for an agent to connect"
-      : settled
-        ? "Link offline. Retrying…"
-        : "Opening the link…";
+    : offline
+      ? "Link offline. Retrying…"
+      : "Waiting for an agent";
 
   return (
     <div className="ml-auto">

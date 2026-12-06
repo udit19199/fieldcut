@@ -2,7 +2,7 @@ import { describeTimeline, frameDataUrl } from "./agent";
 import { falKey, generate, Jobs } from "./agent-jobs";
 import type { Editor, TimelineState } from "./contract";
 import type { LabResult } from "./hooklab";
-import { EDIT_PREFIX, planGeneration, type RelayCommand, type RelayOutcome } from "./mcp-tools";
+import { asMcp, EDIT_PREFIX, planGeneration, type RelayCommand, type RelayOutcome } from "./mcp-tools";
 import type { EditSession } from "./session";
 
 export type LinkBook = {
@@ -38,7 +38,7 @@ function edited(book: LinkBook, timeline: TimelineState): RelayOutcome {
   return { ok: true, result: { ok: true, revision: book.revision, timeline, verified: verified(book) } };
 }
 
-const fail = (error: string): RelayOutcome => ({ ok: false, error });
+const fail = (error: string): RelayOutcome => ({ ok: false, error: asMcp(error) });
 
 function conflict(book: LinkBook, args: Args): RelayOutcome | null {
   if (args.expected_revision === undefined || args.expected_revision === book.revision) return null;
@@ -57,6 +57,7 @@ function hookResult(result: LabResult): Record<string, unknown> {
       label: variant.label,
       status: variant.status,
       rank: variant.rank,
+      standing: variant.standing ?? null,
       idea: variant.idea,
       ...variant.hook,
     })),
@@ -74,14 +75,17 @@ async function batch(editor: Editor, book: LinkBook, args: Args): Promise<RelayO
   for (const [index, step] of steps.entries()) {
     const outcome = await editor.run(step.tool, step.args);
     results.push(
-      outcome.ok ? { tool: step.tool, ok: true } : { tool: step.tool, ok: false, error: outcome.error },
+      outcome.ok
+        ? { tool: step.tool, ok: true }
+        : { tool: step.tool, ok: false, error: asMcp(outcome.error) },
     );
     if (!outcome.ok && stop) {
       await editor.restore(before);
       book.undo = [];
-      return fail(
-        `Step ${index + 1} (${step.tool}) failed: ${outcome.error}. The batch was rolled back and the timeline is as before; undo history from before the batch was reset.`,
-      );
+      return {
+        ok: false,
+        error: `Step ${index + 1} (${step.tool}) failed: ${asMcp(outcome.error)}. The batch was rolled back and the timeline is as before; undo history from before the batch was reset.`,
+      };
     }
   }
   const completed = results.filter((result) => result.ok).length;

@@ -133,6 +133,7 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
     posterUrl: null,
     steps: [],
   }));
+  projects.clear();
   const patch = (index: number, change: Partial<HookVariant>) => {
     variants[index] = { ...(variants[index] as HookVariant), ...change };
     run.update([...variants]);
@@ -194,7 +195,13 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   const order = [...result.leaderboard].sort((a, b) => b.wins - b.losses - (a.wins - a.losses));
   for (const [place, standing] of order.entries()) {
     const winner = ready[standing.index - 1];
-    if (winner) patch(variants.indexOf(winner), { status: "ranked", rank: place + 1 });
+    if (!winner) continue;
+    const { wins, ties, losses, inconclusive } = standing;
+    patch(variants.indexOf(winner), {
+      status: "ranked",
+      rank: place + 1,
+      standing: { wins, ties, losses, inconclusive },
+    });
   }
   const rationale = result.comparisons
     .filter((comparison) => comparison.winner !== "inconclusive")

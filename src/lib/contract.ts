@@ -190,7 +190,8 @@ export type ChatItem =
   | { kind: "plan"; id: string; items: string[] }
   | { kind: "step"; id: string; step: AgentStep }
   | { kind: "assistant"; id: string; text: string; model: ModelId; servedBy: string }
-  | { kind: "error"; id: string; text: string };
+  | { kind: "error"; id: string; text: string }
+  | { kind: "undone"; id: string; text: string };
 
 export type HookVariant = {
   id: string;
@@ -202,6 +203,7 @@ export type HookVariant = {
   videoUrl: string | null;
   posterUrl: string | null;
   steps: AgentStep[];
+  standing?: { wins: number; ties: number; losses: number; inconclusive?: number };
 };
 
 export type GalleryItem = {

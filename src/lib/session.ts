@@ -8,6 +8,8 @@ import { type LabResult, runLab } from "./hooklab";
 
 type Range = { startS: number; endS: number } | null;
 
+export type Preview = { url: string; seconds: number };
+
 export type SessionLink = {
   editor(): Editor | null;
   busy(): boolean;
@@ -16,6 +18,7 @@ export type SessionLink = {
   openClip(editor: Editor, clip: Clip): Promise<void>;
   cutHooks(editor: Editor, signal: AbortSignal, brief: string): Promise<LabResult>;
   variant(id: string): Uint8Array | undefined;
+  keepVariant(id: string, project: Uint8Array): void;
   exportRange(editor: Editor, range: Range, onProgress: (done: number) => void): Promise<Blob>;
 };
 
@@ -39,8 +42,9 @@ export type EditSession = {
   rankedBy: "attentiongrab" | "open-model" | null;
   rationale: string | null;
   cutHooks(): void;
-  applyVariant(id: string): void;
+  applyVariant(id: string, label: string): void;
   originalUrl: string | null;
+  preview: Preview | null;
   exportUrl: string | null;
   exportProgress: number | null;
   exportMp4(): void;
@@ -51,6 +55,11 @@ type SampleFacts = { brief: string; shots: { start: number; end: number; descrip
 
 const KEY_STORE = "fieldcut.opencode-key";
 
+const IDS = ["id", "clip", "fromClip", "toClip"];
+
+const shape = (timeline: TimelineState) =>
+  JSON.stringify(timeline, (key, value: unknown) => (IDS.includes(key) ? undefined : value));
+
 export function useEditSession(): EditSession {
   const frameRef = useRef<HTMLIFrameElement | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -58,7 +67,8 @@ export function useEditSession(): EditSession {
   const projectsRef = useRef(new Map<string, Uint8Array>());
   const shotsRef = useRef<string | null>(null);
   const sessionRef = useRef("");
-  const historyRef = useRef<Uint8Array[]>([]);
+  const historyRef = useRef<{ project: Uint8Array; text: string }[]>([]);
+  const loadedRef = useRef("");
   const busyRef = useRef(false);
 
   const [status, setStatus] = useState<EditSession["status"]>("loading");
@@ -72,6 +82,7 @@ export function useEditSession(): EditSession {
   const [rankedBy, setRankedBy] = useState<EditSession["rankedBy"]>(null);
   const [rationale, setRationale] = useState<string | null>(null);
   const [originalUrl, setOriginalUrl] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [exportUrl, setExportUrl] = useState<string | null>(null);
   const [exportProgress, setExportProgress] = useState<number | null>(null);
 
@@ -97,6 +108,26 @@ export function useEditSession(): EditSession {
 
   const push = useCallback((item: ChatItem) => setItems((list) => [...list, item]), []);
 
+  const showPreview = useCallback(async (editor: Editor, next: TimelineState) => {
+    const edited = shape(next) !== loadedRef.current;
+    const title = next.titles[0];
+    const seconds = title ? (title.startS + title.endS) / 2 : Math.min(1, next.durationS / 2);
+    const url = edited ? URL.createObjectURL(await editor.frame(seconds)) : null;
+    setPreview((old) => {
+      if (old) URL.revokeObjectURL(old.url);
+      return url ? { url, seconds } : null;
+    });
+  }, []);
+
+  const settle = useCallback(
+    async (editor: Editor, busy: "busy" | "exporting") => {
+      const next = await editor.inspect();
+      setTimeline(next);
+      if (busy === "busy") showPreview(editor, next).catch(() => setPreview(null));
+    },
+    [showPreview],
+  );
+
   const work = useCallback(
     async (busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<void>) => {
       const editor = editorRef.current;
@@ -107,7 +138,6 @@ export function useEditSession(): EditSession {
       setStatus(busy);
       try {
         await job(editor, abort.signal);
-        setTimeline(await editor.inspect());
       } catch (error) {
         if (!abort.signal.aborted) {
           push({
@@ -116,12 +146,15 @@ export function useEditSession(): EditSession {
             text: error instanceof Error ? error.message : String(error),
           });
         }
+      }
+      try {
+        await settle(editor, busy);
       } finally {
         busyRef.current = false;
         setStatus("ready");
       }
     },
-    [push],
+    [push, settle],
   );
 
   const act = useCallback(
@@ -132,17 +165,20 @@ export function useEditSession(): EditSession {
       abortRef.current = abort;
       busyRef.current = true;
       setStatus(busy);
-      if (busy === "busy") setExportUrl(null);
+      if (busy === "busy") {
+        setExportUrl(null);
+        historyRef.current = [];
+      }
       try {
         const result = await job(editor, abort.signal);
-        setTimeline(await editor.inspect());
+        await settle(editor, busy);
         return result;
       } finally {
         busyRef.current = false;
         setStatus("ready");
       }
     },
-    [],
+    [settle],
   );
 
   const onEvent = useCallback((event: AgentEvent) => {
@@ -191,7 +227,7 @@ export function useEditSession(): EditSession {
         .map((shot) => `${shot.start}-${shot.end} s: ${shot.description}`)
         .join("\n");
     }
-    await editor.load(next);
+    loadedRef.current = shape(await editor.load(next));
     setClip(next);
     setOriginalUrl(URL.createObjectURL(next.blob));
   }, []);
@@ -206,7 +242,8 @@ export function useEditSession(): EditSession {
       push({ kind: "user", id: crypto.randomUUID(), text });
       work("busy", async (editor, signal) => {
         setExportUrl(null);
-        historyRef.current.push(await editor.snapshot());
+        const was = shape(await editor.inspect());
+        historyRef.current.push({ project: await editor.snapshot(), text });
         await runAgent({
           editor,
           instruction: text,
@@ -217,6 +254,8 @@ export function useEditSession(): EditSession {
           maxTurns: 14,
           signal,
           emit: onEvent,
+        }).finally(async () => {
+          if (shape(await editor.inspect()) === was) historyRef.current.pop();
         });
       });
     },
@@ -227,7 +266,6 @@ export function useEditSession(): EditSession {
     async (editor: Editor, signal: AbortSignal, labBrief: string) => {
       setRankedBy(null);
       setRationale(null);
-      projectsRef.current.clear();
       setVariants((old) => {
         for (const variant of old) {
           if (variant.videoUrl) URL.revokeObjectURL(variant.videoUrl);
@@ -262,11 +300,12 @@ export function useEditSession(): EditSession {
   );
 
   const applyVariant = useCallback(
-    (id: string) =>
+    (id: string, label: string) =>
       work("busy", async (editor) => {
         const project = projectsRef.current.get(id);
-        if (!project) return;
+        if (!project) throw new Error(`${label} is no longer in this tab. Cut new hooks.`);
         setExportUrl(null);
+        historyRef.current.push({ project: await editor.snapshot(), text: `Use ${label}` });
         await editor.restore(project);
       }),
     [work],
@@ -318,8 +357,14 @@ export function useEditSession(): EditSession {
       work("busy", async (editor) => {
         setExportUrl(null);
         const before = historyRef.current.pop();
-        if (before) await editor.restore(before);
-        else await editor.undo();
+        const undone = (text: string) => push({ kind: "undone", id: crypto.randomUUID(), text });
+        if (before) {
+          await editor.restore(before.project);
+          undone(before.text);
+          return;
+        }
+        const was = shape(await editor.inspect());
+        if (shape(await editor.undo()) !== was) undone("the last edit");
       }),
     loadClip,
     brief,
@@ -330,6 +375,7 @@ export function useEditSession(): EditSession {
     cutHooks,
     applyVariant,
     originalUrl,
+    preview,
     exportUrl,
     exportProgress,
     exportMp4,
@@ -341,6 +387,7 @@ export function useEditSession(): EditSession {
       openClip,
       cutHooks: lab,
       variant: (id) => projectsRef.current.get(id),
+      keepVariant: (id, project) => projectsRef.current.set(id, project),
       exportRange,
     },
   };

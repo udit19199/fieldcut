@@ -267,6 +267,28 @@
   }
 }
 
+@keyframes drift {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 100% 100%;
+  }
+}
+
+@utility pending {
+  background:
+    radial-gradient(60% 60% at 30% 25%, rgb(200 245 96 / 0.09), transparent 70%),
+    radial-gradient(50% 50% at 75% 80%, rgb(255 255 255 / 0.05), transparent 70%), var(--color-raised);
+  background-size: 200% 200%;
+  animation: drift 5s var(--ease-in-out) infinite alternate;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    background-position: 50% 50%;
+  }
+}
+
 @utility indeterminate {
   &::before {
     content: "";

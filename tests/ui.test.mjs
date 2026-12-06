@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright-core";
@@ -8,7 +8,6 @@ import { browserOptions } from "./browser.mjs";
 const BASE = process.env.FIELDCUT_URL ?? "http://localhost:3210";
 const SHOTS = path.resolve("tests/.out/shots");
 const FIXTURE_DIR = path.resolve("src/app/shot-fixture");
-const GALLERY_DIR = path.resolve("src/app/shot-gallery");
 const VIEWPORTS = {
   desktop: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 },
   phone: { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
@@ -21,26 +20,67 @@ const PAGES = [
   ["about", "/about"],
 ];
 
-const GALLERY_FIXTURE = `"use client";
+const FIXES = path.resolve("tests/.out/fixes2");
 
-import { GalleryGrid } from "@/components/explore/gallery-grid";
-import type { GalleryItem } from "@/lib/contract";
+const LINK_FIXTURE = `const projects = new Map<string, Uint8Array>([["a", new Uint8Array([1])], ["b", new Uint8Array([2])], ["c", new Uint8Array([3])]]);
+const link = {
+  editor: () => null,
+  busy: () => false,
+  act: () => Promise.reject(new Error("fixture")),
+  track() {},
+  openClip: async () => {},
+  cutHooks: () => Promise.reject(new Error("fixture")),
+  variant: (id: string) => projects.get(id),
+  keepVariant: (id: string, project: Uint8Array) => {
+    projects.set(id, project);
+  },
+  exportRange: () => Promise.reject(new Error("fixture")),
+} as EditSession["link"];
 
-const items: GalleryItem[] = [
-  { id: "a", title: "Coast road at dusk", prompt: "A red car on a coast road", model: "PixVerse V6", src: "/samples/car-fragrance.mp4", poster: "/samples/car-fragrance.jpg", aspect: "16:9", durationS: 5 },
-  { id: "b", title: "Window light", prompt: "A woman at a window", model: "Kling v3 text to video", src: "/samples/car-fragrance.mp4", poster: "/samples/car-fragrance.jpg", aspect: "9:16", durationS: 8 },
-  { id: "c", title: "Library smile", prompt: "A smiling woman in a library", model: "Wan 3.0 text to video", src: "/samples/car-fragrance.mp4", poster: "/samples/car-fragrance.jpg", aspect: "1:1", durationS: 10 },
-  { id: "d", title: "Tail light", prompt: "Close-up of a red tail light", model: "PixVerse V6", src: "/samples/car-fragrance.mp4", poster: "/samples/car-fragrance.jpg", aspect: "16:9", durationS: 4 },
-];
+function Fixture() {`;
 
-export default function Page() {
-  return (
-    <div className="mx-auto max-w-[1680px] px-4 py-8 md:px-8">
-      <GalleryGrid items={items} />
-    </div>
-  );
+async function writeFixture() {
+  const source = await readFile(path.resolve("tests/fixtures/edit-fixture.tsx.txt"), "utf8");
+  const patched = source
+    .replace("rank: 2, videoUrl", "rank: 2, standing: { wins: 1, ties: 0, losses: 1 }, videoUrl")
+    .replace("rank: 1, videoUrl", "rank: 1, standing: { wins: 2, ties: 0, losses: 0 }, videoUrl")
+    .replace("rank: 3, videoUrl", "rank: 3, standing: { wins: 0, ties: 0, losses: 2 }, videoUrl")
+    .replace(
+      '{ kind: "error", id: "11", text: "The model took too long to answer." },',
+      '{ kind: "error", id: "11", text: "The model took too long to answer." },\n  { kind: "undone", id: "12", text: "Cut the first 2 seconds and add the title FRESH DRIVE" },',
+    )
+    .replace("function Fixture() {", LINK_FIXTURE)
+    .replace(
+      "    exportMp4() {},\n  };",
+      '    exportMp4() {},\n    preview: state === "edited" ? { url: frame, seconds: 1.5 } : null,\n    link,\n  };',
+    );
+  await mkdir(FIXTURE_DIR, { recursive: true });
+  await writeFile(path.join(FIXTURE_DIR, "page.tsx"), patched);
 }
-`;
+
+const galleryItem = (index) => {
+  const edit = index % 3 !== 2;
+  const aspects = ["16:9", "9:16", "1:1"];
+  return {
+    id: `g${index}`,
+    title: `Gallery clip ${index}`,
+    prompt: edit
+      ? [
+          "Cut the first 2 seconds and add the title FRESH DRIVE",
+          "Make it vertical for Reels with a warm grade",
+          "End on a fade to black",
+        ][index % 3]
+      : "A red car on a coast road at golden hour",
+    model: edit ? "glm-5.3-flash" : "PixVerse V6",
+    src: "/samples/car-fragrance.mp4",
+    poster: "/samples/car-fragrance.jpg",
+    aspect: aspects[index % 3],
+    durationS: 4 + index,
+    ...(edit ? { kind: "edit", before: "/samples/car-fragrance.mp4" } : { kind: "generated" }),
+  };
+};
+
+const galleryOf = (count) => Array.from({ length: count }, (_, index) => galleryItem(index));
 
 let browser;
 
@@ -67,13 +107,13 @@ async function open(kind, url, options = {}) {
 
 before(async () => {
   await mkdir(SHOTS, { recursive: true });
+  await mkdir(FIXES, { recursive: true });
   browser = await chromium.launch(browserOptions);
 });
 
 after(async () => {
   await browser?.close();
   await rm(FIXTURE_DIR, { recursive: true, force: true });
-  await rm(GALLERY_DIR, { recursive: true, force: true });
 });
 
 describe("pages", () => {
@@ -107,8 +147,7 @@ describe("edit layout", () => {
 
   for (const kind of Object.keys(VIEWPORTS)) {
     test(`edit with sample chat items and hook variants at ${kind}`, async () => {
-      await mkdir(FIXTURE_DIR, { recursive: true });
-      await copyFile(path.resolve("tests/fixtures/edit-fixture.tsx.txt"), path.join(FIXTURE_DIR, "page.tsx"));
+      await writeFixture();
       const { context, page, errors } = await open(kind, "/shot-fixture?state=chat");
       await page.waitForTimeout(2500);
       await page.screenshot({ path: path.join(SHOTS, `edit-sample-chat-${kind}.png`) });
@@ -116,6 +155,7 @@ describe("edit layout", () => {
       await page.goto(`${BASE}/shot-fixture?state=hooks&tab=hooks`, { waitUntil: "networkidle" });
       await page.waitForTimeout(800);
       const ranked = await page.getByText("Ranked by AttentionGrab").count();
+      const standing = await page.getByText("Won 2 of 2 comparisons").count();
       await page.screenshot({ path: path.join(SHOTS, `edit-sample-hooks-${kind}.png`) });
       await page.getByRole("button", { name: "Use this cut" }).last().scrollIntoViewIfNeeded();
       await page.waitForTimeout(400);
@@ -127,6 +167,7 @@ describe("edit layout", () => {
       assert.ok(overflow <= 0, `horizontal overflow of ${overflow}px`);
       assert.ok(served > 0, "the served model is shown");
       assert.equal(ranked, 1);
+      assert.equal(standing, 1);
       assert.deepEqual(
         errors.filter((error) => !error.includes("WebAssembly")),
         [],
@@ -136,21 +177,75 @@ describe("edit layout", () => {
 });
 
 describe("gallery and generation", () => {
-  for (const kind of Object.keys(VIEWPORTS)) {
-    test(`gallery grid at ${kind}`, async () => {
-      await mkdir(GALLERY_DIR, { recursive: true });
-      await writeFile(path.join(GALLERY_DIR, "page.tsx"), GALLERY_FIXTURE);
-      const { context, page, errors } = await open(kind, "/shot-gallery");
-      await page.waitForTimeout(1500);
-      await page.screenshot({ path: path.join(SHOTS, `gallery-${kind}.png`) });
-      const links = await page
-        .getByRole("link", { name: "Recreate" })
+  for (const [kind, count] of [
+    ["desktop", 0],
+    ["desktop", 3],
+    ["desktop", 6],
+    ["desktop", 12],
+    ["phone", 6],
+  ]) {
+    test(`explore gallery with ${count} items at ${kind}`, async () => {
+      const context = await browser.newContext(VIEWPORTS[kind]);
+      await context.route("**/samples/gallery.json", (route) => route.fulfill({ json: galleryOf(count) }));
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
+      await page.waitForTimeout(1200);
+      const heading = await page.getByRole("heading", { name: "From the gallery" }).count();
+      if (count > 0) await page.locator("#gallery").scrollIntoViewIfNeeded();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(FIXES, `gallery-${count}-${kind}.png`) });
+      const tries = await page
+        .getByRole("link", { name: "Try this edit" })
         .evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
+      const recreate = await page.getByRole("link", { name: "Recreate" }).count();
+      let label = null;
+      if (count > 0) {
+        const toggle = page.getByRole("button", { name: "See before" }).first();
+        await toggle.click();
+        await page.waitForTimeout(500);
+        label = await page.getByText("Showing before").count();
+        await page.screenshot({ path: path.join(FIXES, `gallery-${count}-${kind}-before.png`) });
+      }
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
       await context.close();
       assert.deepEqual(errors, []);
-      assert.equal(links[0], "/create?from=a");
+      assert.ok(overflow <= 0, `horizontal overflow of ${overflow}px`);
+      const edits = galleryOf(count).filter((item) => item.kind === "edit");
+      assert.equal(heading, count > 0 ? 1 : 0);
+      assert.deepEqual(
+        tries,
+        edits.map((item) => `/edit?gallery=${item.id}`),
+      );
+      assert.equal(recreate, count - edits.length);
+      if (count > 0) assert.equal(label, 1);
     });
   }
+
+  test("Try this edit opens the source clip with the instruction in the chat box, not sent", async () => {
+    const context = await browser.newContext(VIEWPORTS.desktop);
+    await context.route("**/api/relay/**", (route) =>
+      route.fulfill({ json: { command: null, client: null } }),
+    );
+    await context.route("**/samples/gallery.json", (route) => route.fulfill({ json: galleryOf(3) }));
+    let llm = 0;
+    await context.route("**/api/llm", (route) => {
+      llm += 1;
+      return route.abort();
+    });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/edit?gallery=g0`, { waitUntil: "networkidle", timeout: 120000 });
+    await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120000 });
+    await page.waitForTimeout(1500);
+    const value = await page.getByLabel("Instruction").inputValue();
+    await page.screenshot({ path: path.join(FIXES, "try-this-edit.png") });
+    await context.close();
+    assert.equal(value, galleryItem(0).prompt);
+    assert.equal(llm, 0);
+  });
 
   test("generate: pending tile appears at once, queues, runs, saves, opens in editor", async () => {
     const { context, page } = await open("desktop", "/create");
@@ -271,7 +366,10 @@ describe("judge fixes", () => {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await page.waitForTimeout(300);
       const m = await page.evaluate(() => ({
-        composer: document.querySelector("form[aria-label='Generate']").getBoundingClientRect(),
+        composer: document
+          .querySelector("form[aria-label='Generate']")
+          .closest(".fixed")
+          .getBoundingClientRect(),
         footer: document.querySelector("footer").getBoundingClientRect(),
         height: innerHeight,
       }));
@@ -319,31 +417,189 @@ describe("judge fixes", () => {
     assert.deepEqual(keys, ["k"]);
   });
 
-  test("hook lab: a finished run is saved and restored for the same clip, apply disabled", async () => {
-    await mkdir(FIXTURE_DIR, { recursive: true });
-    await copyFile(path.resolve("tests/fixtures/edit-fixture.tsx.txt"), path.join(FIXTURE_DIR, "page.tsx"));
+  test("hook lab: a finished run is saved with its timelines and can be applied after a reload", async () => {
+    await writeFixture();
     const { context, page } = await open("desktop", "/shot-fixture?state=hooks&tab=hooks");
     await page.getByText("Why", { exact: true }).waitFor();
+    const won = await page.getByText("Won 2 of 2 comparisons").count();
+    const lost = await page.getByText("Won 0 of 2 comparisons").count();
+    const line = await page.getByText("Pairwise comparison by AttentionGrab (Conviction Labs).").count();
+    await page.screenshot({ path: path.join(FIXES, "lab-standing.png") });
     await page.waitForTimeout(2500);
+    const stored = await page.evaluate(
+      () =>
+        new Promise((resolve) => {
+          const request = indexedDB.open("keyval-store");
+          request.onsuccess = () => {
+            const get = request.result.transaction("keyval").objectStore("keyval").get("hooklab:c");
+            get.onsuccess = () => resolve(get.result.variants.map((variant) => variant.project?.length ?? 0));
+          };
+        }),
+    );
     await page.goto(`${BASE}/shot-fixture?state=chat&tab=hooks`, { waitUntil: "networkidle" });
     await page.getByText(/Saved run from/).waitFor({ timeout: 8000 });
     const disabled = await page
       .getByRole("button", { name: "Use this cut" })
       .evaluateAll((nodes) => nodes.map((node) => node.disabled));
-    const reason = await page
-      .getByText("Cut again to apply: saved runs keep the previews, not the timeline.")
-      .count();
-    const standing = await page.getByText("First of 3").count();
-    await page.screenshot({ path: path.join(SHOTS, "fix-lab-saved.png") });
+    const note = await page.getByText(/Cut again to apply/).count();
+    const restoredWon = await page.getByText("Won 2 of 2 comparisons").count();
+    await page.screenshot({ path: path.join(FIXES, "lab-saved.png") });
+    await page.goto(`${BASE}/shot-fixture?state=hooks-cutting&tab=hooks`, { waitUntil: "networkidle" });
+    await page.waitForTimeout(800);
+    const cut = page.getByRole("button", { name: /^Cutting/ });
+    const look = await cut.evaluate((node) => ({
+      disabled: node.disabled,
+      background: getComputedStyle(node).backgroundColor,
+    }));
     await context.close();
-    assert.deepEqual(disabled, [true, true, true]);
-    assert.equal(reason, 1);
-    assert.equal(standing, 1);
+    assert.equal(won, 1);
+    assert.equal(lost, 1);
+    assert.equal(line, 1);
+    assert.deepEqual(stored, [1, 1, 1]);
+    assert.deepEqual(disabled, [false, false, false]);
+    assert.equal(note, 0);
+    assert.equal(restoredWon, 1);
+    assert.equal(look.disabled, true);
+    assert.notEqual(look.background, "rgb(200, 245, 96)");
   });
 
+  test("hook lab: an open-model ranking says AttentionGrab did not answer", async () => {
+    await writeFixture();
+    const source = await readFile(path.join(FIXTURE_DIR, "page.tsx"), "utf8");
+    await writeFile(
+      path.join(FIXTURE_DIR, "page.tsx"),
+      source.replace(
+        'rankedBy: state === "hooks" ? "attentiongrab" : null',
+        'rankedBy: state === "hooks" ? "open-model" : null',
+      ),
+    );
+    const { context, page } = await open("desktop", "/shot-fixture?state=hooks&tab=hooks");
+    await page.getByText("Why", { exact: true }).waitFor();
+    const line = await page
+      .getByText("Pairwise comparison by an open model. AttentionGrab did not answer.")
+      .count();
+    await context.close();
+    assert.equal(line, 1);
+  });
+
+  test("hook lab: the hint says about 3 minutes", async () => {
+    await writeFixture();
+    const { context, page } = await open("desktop", "/shot-fixture?state=chat&tab=hooks");
+    const hint = await page.getByText("Takes about 3 minutes. The editor is busy while it runs.").count();
+    await context.close();
+    assert.equal(hint, 1);
+  });
+
+  test("phone edit: the edited timeline shows in place of the original, with a toggle", async () => {
+    await writeFixture();
+    const { context, page } = await open("phone", "/shot-fixture?state=edited");
+    await page.waitForTimeout(1500);
+    const picture = await page.getByAltText("A frame of the edited timeline").count();
+    const label = await page.getByText("Edited", { exact: true }).count();
+    await page.screenshot({ path: path.join(FIXES, "phone-edited.png") });
+    await page.getByRole("button", { name: "Original" }).click();
+    await page.waitForTimeout(400);
+    const video = await page.locator("figure video").count();
+    await page.screenshot({ path: path.join(FIXES, "phone-original.png") });
+    await page.goto(`${BASE}/shot-fixture?state=chat`, { waitUntil: "networkidle" });
+    const untouched = await page.getByRole("button", { name: "Original" }).count();
+    await context.close();
+    assert.equal(picture, 1);
+    assert.ok(label >= 1);
+    assert.equal(video, 1);
+    assert.equal(untouched, 0);
+  });
+
+  test("chat: undo line, 112 px frame thumbnails that enlarge, focus stays after Send", async () => {
+    await writeFixture();
+    const { context, page } = await open("desktop", "/shot-fixture?state=chat");
+    await page.waitForTimeout(1200);
+    const undone = await page
+      .getByText("Undone: Cut the first 2 seconds and add the title FRESH DRIVE")
+      .count();
+    const thumb = page.getByRole("button", { name: "Open the checked frame" });
+    const width = (await thumb.boundingBox()).width;
+    await page.screenshot({ path: path.join(FIXES, "chat-undo-thumbs.png") });
+    await thumb.click();
+    const zoomed = await page.getByAltText("Frame the model checked").count();
+    await page.keyboard.press("Escape");
+    const box = page.getByLabel("Instruction");
+    await box.fill("Make it warmer");
+    await page.getByRole("button", { name: "Send" }).click();
+    const afterClick = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+    await box.fill("Make it cooler");
+    await box.press("Enter");
+    const afterEnter = await page.evaluate(() => document.activeElement?.getAttribute("aria-label"));
+    await context.close();
+    assert.equal(undone, 1);
+    assert.equal(width, 112);
+    assert.equal(zoomed, 1);
+    assert.equal(afterClick, "Instruction");
+    assert.equal(afterEnter, "Instruction");
+  });
+
+  test("export: the player label shows the exported clip's own length", async () => {
+    await writeFixture();
+    const { context, page } = await open("desktop", "/shot-fixture?state=export&tab=export");
+    await page.getByText("Export ready").waitFor();
+    await page.waitForTimeout(1500);
+    const real = await page.evaluate(() => Math.round(document.querySelectorAll("figure video")[1].duration));
+    const label = await page.getByText(/^After · /).textContent();
+    await page.screenshot({ path: path.join(FIXES, "export-length.png") });
+    await context.close();
+    assert.equal(label.trim(), `After · 0:${String(real).padStart(2, "0")}`);
+  });
+
+  test("connect an agent: waiting before any agent, offline only when the relay fails", async () => {
+    const { context, page } = await open("desktop", "/edit");
+    await page.getByRole("button", { name: "Connect an agent" }).click();
+    const waiting = await page.locator("[data-link-state]").textContent();
+    await page.screenshot({ path: path.join(FIXES, "agent-waiting.png") });
+    await page.keyboard.press("Escape");
+    await context.unroute("**/api/relay/**");
+    await context.route("**/api/relay/**", (route) => route.fulfill({ status: 503, body: "down" }));
+    await page.getByRole("button", { name: "Connect an agent" }).click();
+    await page.getByText("Link offline. Retrying…").waitFor({ timeout: 90000 });
+    await page.screenshot({ path: path.join(FIXES, "agent-offline.png") });
+    await context.close();
+    assert.equal(waiting, "Waiting for an agent");
+  });
+
+  for (const reducedMotion of ["no-preference", "reduce"]) {
+    test(`create: the pending tile has a designed placeholder (${reducedMotion})`, async () => {
+      const { context, page } = await open("desktop", "/create", { reducedMotion });
+      await page.route("**/api/fal**", (route) =>
+        route.request().method() === "POST"
+          ? route.fulfill({ json: { requestId: "req-1" } })
+          : route.fulfill({ json: { status: "queued" } }),
+      );
+      await page.evaluate(() => localStorage.setItem("fieldcut.falKey", "k"));
+      await page.reload({ waitUntil: "networkidle" });
+      await pick(page, /^Aspect/, "9:16");
+      await page.getByLabel("Prompt").fill("A night food stall in the rain\nsteam rising, handheld");
+      await page.getByRole("button", { name: /^Generate/ }).click();
+      await page.getByText("Queued").waitFor({ timeout: 10000 });
+      await page.waitForTimeout(1500);
+      const shape = await page.locator(".pending").evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        return { ratio: box.width / box.height, animation: getComputedStyle(node).animationName };
+      });
+      const title = await page
+        .getByRole("heading", { name: "A night food stall in the rain", exact: true })
+        .count();
+      const elapsed = await page.getByText(/^0:0[1-9]$/).count();
+      await page.screenshot({ path: path.join(FIXES, `create-pending-${reducedMotion}.png`) });
+      await page.getByRole("button", { name: "Cancel this generation" }).click();
+      await context.close();
+      assert.ok(Math.abs(shape.ratio - 9 / 16) < 0.02, String(shape.ratio));
+      assert.equal(shape.animation, reducedMotion === "reduce" ? "none" : "drift");
+      assert.equal(title, 1);
+      assert.ok(elapsed >= 1);
+    });
+  }
+
   test("export: determinate bar with the percentage while exporting", async () => {
-    await mkdir(FIXTURE_DIR, { recursive: true });
-    await copyFile(path.resolve("tests/fixtures/edit-fixture.tsx.txt"), path.join(FIXTURE_DIR, "page.tsx"));
+    await writeFixture();
     const { context, page } = await open("desktop", "/shot-fixture?state=exporting&tab=export");
     await page.waitForTimeout(800);
     const now = await page.getByRole("progressbar").getAttribute("aria-valuenow");

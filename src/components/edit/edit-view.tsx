@@ -13,6 +13,7 @@ import { EmptyEditor } from "./empty-editor";
 import { ExportPanel } from "./export-status";
 import { HookLab } from "./hook-lab";
 import { ResizeHandle, usePanel } from "./panel";
+import { PhonePreview } from "./phone-preview";
 import { useFrameFocus } from "./use-frame-focus";
 import { useParamLoader } from "./use-param-loader";
 
@@ -152,19 +153,7 @@ export function EditView({ session }: { session: EditSession }) {
             </div>
           )}
           {clip && session.originalUrl && (
-            <figure className="flex flex-col gap-1.5 px-3 pt-3 pb-2 lg:hidden">
-              <video
-                src={session.originalUrl}
-                className="media-frame aspect-video w-full rounded-xl bg-black object-contain"
-                controls
-                muted
-                playsInline
-                preload="metadata"
-              />
-              <figcaption className="text-meta text-faint">
-                The original clip. The timeline shows on wider screens.
-              </figcaption>
-            </figure>
+            <PhonePreview originalUrl={session.originalUrl} preview={session.preview} />
           )}
         </div>
       </section>
@@ -207,7 +196,12 @@ export function EditView({ session }: { session: EditSession }) {
           </div>
           <ConnectAgent session={session} />
         </header>
-        <ChatPanel session={session} hidden={tab !== "chat"} opening={loadingClip ? loader.name : null} />
+        <ChatPanel
+          session={session}
+          hidden={tab !== "chat"}
+          opening={loadingClip ? loader.name : null}
+          draft={loader.draft}
+        />
         <HookLab
           session={session}
           hidden={tab !== "hooks"}

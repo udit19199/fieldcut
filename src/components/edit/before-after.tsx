@@ -11,10 +11,11 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
   const after = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
-  const [length, setLength] = useState(0);
+  const [lengths, setLengths] = useState({ before: 0, after: 0 });
+  const length = lengths.after;
 
   function toggle() {
-    const [a, b] = [before.current, after.current];
+    const [a, b] = [after.current, before.current];
     if (!a || !b) return;
     if (a.paused) {
       b.currentTime = a.currentTime;
@@ -28,13 +29,13 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
 
   function scrub(seconds: number) {
     for (const video of [before.current, after.current]) {
-      if (video) video.currentTime = Math.min(seconds, video.duration);
+      if (video?.duration) video.currentTime = Math.min(seconds, video.duration);
     }
     setTime(seconds);
   }
 
   function measure() {
-    setLength(Math.max(before.current?.duration || 0, after.current?.duration || 0));
+    setLengths({ before: before.current?.duration || 0, after: after.current?.duration || 0 });
   }
 
   useEffect(measure, []);
@@ -51,12 +52,10 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
             playsInline
             preload="metadata"
             onLoadedMetadata={measure}
-            onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
-            onEnded={() => after.current?.pause()}
           />
-          <figcaption className="text-caps font-medium text-faint uppercase">Before</figcaption>
+          <figcaption className="text-caps font-medium text-faint uppercase tnum">
+            Before{lengths.before ? ` · ${formatDuration(lengths.before)}` : ""}
+          </figcaption>
         </figure>
         <figure className="flex flex-col-reverse gap-1.5">
           <video
@@ -67,8 +66,14 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
             playsInline
             preload="metadata"
             onLoadedMetadata={measure}
+            onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
+            onPlay={() => setPlaying(true)}
+            onPause={() => setPlaying(false)}
+            onEnded={() => before.current?.pause()}
           />
-          <figcaption className="text-caps font-medium text-faint uppercase">After</figcaption>
+          <figcaption className="text-caps font-medium text-faint uppercase tnum">
+            After{lengths.after ? ` · ${formatDuration(lengths.after)}` : ""}
+          </figcaption>
         </figure>
       </div>
       <div className="flex items-center gap-3">

@@ -94,11 +94,26 @@ const EDIT_RESULT =
 
 export const EDITOR_TOOLS = toolSpecs.filter((spec) => !HIDDEN_EDITOR_TOOLS.includes(spec.name));
 
+const MCP_NAMES: Record<string, string> = Object.fromEntries([
+  ["get_timeline", "sequence_inspect"],
+  ...EDITOR_TOOLS.filter((spec) => spec.name.includes("_")).map((spec) => [
+    spec.name,
+    EDIT_PREFIX + spec.name,
+  ]),
+]);
+
+const NAME_PATTERN = new RegExp(`\\b(${Object.keys(MCP_NAMES).join("|")})\\b`, "g");
+
+export const asMcp = (text: string): string => text.replace(NAME_PATTERN, (name) => MCP_NAMES[name] ?? name);
+
 const editTools: McpTool[] = EDITOR_TOOLS.map((spec) =>
   tool(
     EDIT_PREFIX + spec.name,
-    `${spec.description} ${EDIT_RESULT}`,
-    { ...spec.parameters.properties, expected_revision: REVISION },
+    asMcp(`${spec.description} ${EDIT_RESULT}`),
+    {
+      ...(JSON.parse(asMcp(JSON.stringify(spec.parameters.properties))) as JsonSchema["properties"]),
+      expected_revision: REVISION,
+    },
     spec.parameters.required ?? [],
     { destructive: spec.name === "delete_clip", idempotent: IDEMPOTENT.includes(spec.name) },
   ),
@@ -149,7 +164,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
   tool(
     "command_batch",
-    "Run several edits in order in one call. Each step is {tool, args} with an editor tool name without the edit_ prefix (split_at, add_text, grade...). With stop_on_error true (the default) the first failing step rolls the whole batch back and nothing changes. Returns {completed, failed, results, revision, timeline, verified}.",
+    "Run several edits in order in one call. Each step is {tool, args}, where tool is the name of an edit_ tool without its edit_ prefix (the enum lists them). With stop_on_error true (the default) the first failing step rolls the whole batch back and nothing changes. Returns {completed, failed, results, revision, timeline, verified}.",
     {
       steps: {
         type: "array",

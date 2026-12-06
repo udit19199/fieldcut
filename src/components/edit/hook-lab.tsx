@@ -33,7 +33,7 @@ function Preview({ variant }: { variant: HookVariant }) {
 
   return (
     <div
-      className={`media-frame relative aspect-video w-[44%] shrink-0 self-start overflow-hidden rounded-lg bg-black ${variant.status === "cutting" ? "shimmer" : ""}`}
+      className={`media-frame relative aspect-video w-[44%] shrink-0 self-start overflow-hidden rounded-lg ${variant.status === "cutting" ? "shimmer" : "bg-black"}`}
     >
       {variant.posterUrl && <Picture src={variant.posterUrl} alt="" sizes="180px" className="object-cover" />}
       {variant.videoUrl && (
@@ -79,34 +79,31 @@ function Progress({ variant }: { variant: HookVariant }) {
   );
 }
 
-const PLACES = ["First", "Second", "Third"];
-
-function standing(variant: HookVariant, total: number): string | null {
-  if (variant.rank === null || total < 2) return null;
-  if (variant.rank === total) return `Last of ${total}`;
-  return `${PLACES[variant.rank - 1] ?? `#${variant.rank}`} of ${total}`;
+function record(variant: HookVariant): string | null {
+  if (!variant.standing) return null;
+  const { wins, ties, losses, inconclusive = 0 } = variant.standing;
+  const tied = ties === 0 ? "" : `, tied ${ties}`;
+  const unclear = inconclusive === 0 ? "" : `, ${inconclusive} without a result`;
+  return `Won ${wins} of ${wins + ties + losses + inconclusive} comparisons${tied}${unclear}`;
 }
 
 function VariantCard({
   variant,
-  place,
   canUse,
   applied,
   onUse,
-  blockedBy,
 }: {
   variant: HookVariant;
-  place: string | null;
   canUse: boolean;
   applied: boolean;
   onUse(): void;
-  blockedBy: string | null;
 }) {
   const [open, setOpen] = useState(false);
   const usable = variant.status === "ready" || variant.status === "ranked";
   const top = variant.rank === 1;
   const { hook } = variant;
   const headline = hook?.on_screen_text || hook?.picture || variant.idea;
+  const won = record(variant);
   return (
     <article
       className={`flex flex-col gap-2.5 rounded-xl bg-surface p-2 transition-shadow duration-(--duration) ${top ? "shadow-[0_0_0_1px_var(--color-accent)]" : "shadow-[0_0_0_1px_var(--color-line-2)]"}`}
@@ -123,7 +120,6 @@ function VariantCard({
               </span>
             )}
             <h3 className="min-w-0 flex-1 truncate text-label font-medium">{variant.label}</h3>
-            {place && <span className="shrink-0 text-meta text-muted">{place}</span>}
             {variant.status === "cutting" && <span className="shrink-0 text-meta text-muted">Cutting</span>}
             {variant.status === "ready" && <span className="shrink-0 text-meta text-muted">Cut</span>}
             {variant.status === "failed" && <span className="shrink-0 text-meta text-danger">Failed</span>}
@@ -135,12 +131,13 @@ function VariantCard({
               className={`line-clamp-3 break-words ${hook ? "text-label" : "text-meta text-muted"}`}
               title={headline}
             >
-              {hook?.on_screen_text ? `“${headline}”` : headline}
+              {hook?.on_screen_text && !/^["“'‘]/.test(headline) ? `“${headline}”` : headline}
             </p>
           )}
           {variant.status === "failed" && (
             <p className="text-meta text-muted">This opening could not be cut.</p>
           )}
+          {won && <p className="text-meta text-muted tnum">{won}</p>}
         </div>
       </div>
       {hook && open && (
@@ -159,7 +156,6 @@ function VariantCard({
             <button
               type="button"
               disabled={!canUse || applied}
-              aria-describedby={blockedBy ?? undefined}
               onClick={onUse}
               className={`${button(top && !applied ? "primary" : "secondary", "sm")} flex-1`}
             >
@@ -239,9 +235,16 @@ function RankLine({ rankedBy, rationale }: { rankedBy: EditSession["rankedBy"]; 
   if (rankedBy) {
     return (
       <div className="flex flex-col gap-2">
-        <p className="text-label font-medium">
-          {rankedBy === "attentiongrab" ? "Ranked by AttentionGrab" : "Ranked by open model"}
-        </p>
+        <div className="flex flex-col gap-0.5">
+          <p className="text-label font-medium">
+            {rankedBy === "attentiongrab" ? "Ranked by AttentionGrab" : "Ranked by open model"}
+          </p>
+          <p className="text-meta text-muted">
+            {rankedBy === "attentiongrab"
+              ? "Pairwise comparison by AttentionGrab (Conviction Labs)."
+              : "Pairwise comparison by an open model. AttentionGrab did not answer."}
+          </p>
+        </div>
         {rationale && <Why text={rationale} />}
       </div>
     );
@@ -274,7 +277,6 @@ export function HookLab({
   const saved = running ? null : restored;
   const run = saved ?? session;
   const ordered = [...run.variants].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
-  const total = run.variants.filter((variant) => variant.rank !== null).length;
   const flip = useFlip(ordered.map((variant) => variant.id).join());
   const done = session.variants.filter((variant) => variant.status !== "cutting").length;
   const hasRun = run.variants.length > 0;
@@ -330,17 +332,12 @@ export function HookLab({
               </button>
               {!running && !hasRun && (
                 <p className="text-meta text-faint">
-                  Takes about 2 minutes. The editor is busy while it runs.
+                  Takes about 3 minutes. The editor is busy while it runs.
                 </p>
               )}
             </div>
             {saved && (
-              <div className="flex flex-col gap-1 rounded-lg bg-raised px-3 py-2.5 shadow-[inset_0_0_0_1px_var(--color-line-2)]">
-                <p className="text-label font-medium">Saved run from {savedAtText(saved.savedAt)}</p>
-                <p id="saved-run-note" className="text-meta text-muted">
-                  Cut again to apply: saved runs keep the previews, not the timeline.
-                </p>
-              </div>
+              <p className="-mb-2 text-meta text-faint">Saved run from {savedAtText(saved.savedAt)}</p>
             )}
             <RankLine rankedBy={run.rankedBy} rationale={run.rationale} />
             {running && session.variants.length === 0 && <Lanes />}
@@ -349,12 +346,10 @@ export function HookLab({
                 <li key={variant.id} ref={flip(variant.id)} className="enter">
                   <VariantCard
                     variant={variant}
-                    place={standing(variant, total)}
-                    canUse={idle && saved === null}
-                    blockedBy={saved ? "saved-run-note" : null}
+                    canUse={idle}
                     applied={applied === variant.id}
                     onUse={() => {
-                      session.applyVariant(variant.id);
+                      session.applyVariant(variant.id, variant.label);
                       setApplied(variant.id);
                       toast({ tone: "ok", text: `${variant.label} is on the timeline` });
                     }}

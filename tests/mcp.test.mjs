@@ -187,9 +187,11 @@ test("tools/list generates one edit_ tool per editor tool, with annotations", as
   );
   for (const spec of expected) {
     const tool = edits.find((entry) => entry.name === `edit_${spec.name}`);
-    assert.deepEqual(tool.inputSchema.properties, {
-      ...spec.parameters.properties,
-      expected_revision: tool.inputSchema.properties.expected_revision,
+    const plain = (properties) =>
+      JSON.parse(JSON.stringify(properties, (key, value) => (key === "description" ? undefined : value)));
+    assert.deepEqual(plain(tool.inputSchema.properties), {
+      ...plain(spec.parameters.properties),
+      expected_revision: plain(tool.inputSchema.properties.expected_revision),
     });
     assert.deepEqual(tool.inputSchema.required, spec.parameters.required ?? []);
   }
@@ -229,6 +231,32 @@ test("tools/list generates one edit_ tool per editor tool, with annotations", as
     arguments: { jobs: ["x"], timeout_seconds: 600 },
   });
   assert.match(long.body.error.message, /timeout_seconds must be at most 15/);
+});
+
+test("no tool description names a tool that is not in the list", async () => {
+  const { body } = await rpc(mcp(), "tools/list", {});
+  const tools = body.result.tools;
+  const listed = new Set(tools.map((tool) => tool.name));
+  const known = new Set(
+    [...listed, ...toolSpecs.map((spec) => spec.name)].filter((name) => name.includes("_")),
+  );
+  const descriptions = (value) =>
+    value && typeof value === "object"
+      ? Object.entries(value).flatMap(([key, inner]) =>
+          key === "description" && typeof inner === "string" ? [inner] : descriptions(inner),
+        )
+      : [];
+  const wrong = tools.flatMap((tool) =>
+    [tool.description, ...descriptions(tool.inputSchema)].flatMap((text) =>
+      (text.match(/\b[a-z]+(?:_[a-z]+)+\b/g) ?? [])
+        .filter((name) => known.has(name) && !listed.has(name))
+        .map((name) => `${tool.name}: ${name}`),
+    ),
+  );
+  assert.deepEqual(wrong, []);
+  const trim = tools.find((tool) => tool.name === "edit_trim_clip");
+  assert.match(trim.description, /sequence_inspect/);
+  assert.match(trim.inputSchema.properties.clip.description, /sequence_inspect/);
 });
 
 test("editor_status reports the connected tab once the sample is open", async () => {
@@ -291,6 +319,9 @@ test("a failing edit returns isError with the engine's message, and a failed bat
   const failed = await call("edit_split_at", { seconds: 9999 });
   assert.equal(failed.isError, true);
   assert.match(text(failed), /no clip spans 9999s/);
+  const unknown = await call("edit_delete_clip", { clip: 99999 });
+  assert.equal(unknown.isError, true);
+  assert.match(text(unknown), /call sequence_inspect to see the valid ids/);
 
   const batch = await call("command_batch", {
     steps: [
@@ -343,6 +374,7 @@ test("cut_hooks runs the Hook Lab and apply_hook keeps an opening", async () => 
   assert.equal(job.result.ranked_by, "attentiongrab");
   const best = job.result.openings.find((opening) => opening.rank === 1);
   assert.equal(best.id, "hook-2");
+  assert.deepEqual(best.standing, { wins: 2, ties: 0, losses: 0, inconclusive: 0 });
   for (const field of ["picture", "on_screen_text", "speech", "sound"])
     assert.equal(typeof best[field], "string");
   assert.match(job.result.rationale, /Opening B shows a face/);
