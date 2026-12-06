@@ -84,7 +84,7 @@ Browser tests run headless Helium, set in `tests/browser.mjs`. To use another Ch
 
 Measured locally on an Apple-silicon Mac in Helium:
 
-- Editor ready after visiting home: 445 ms, on a production build.
+- Editor ready after visiting home: about 0.7 s on a production build (the home page warms the 23 MB editor download in the background). Opened cold on a 50 Mbps link: about 6 s.
 - Chat edit: about 17 to 21 s, on DeepSeek V4.1 Flash.
 - Export of an 18.5 s 720p clip with four edits: about 25 s. It was 110 s before the colour grade moved to the GPU.
 
