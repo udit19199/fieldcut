@@ -1,14 +1,25 @@
 {
   "name": "fieldcut",
+  "version": "0.1.0",
   "private": true,
+  "description": "A video studio where an open-weight model edits your video in FilmCraft, in the browser, and an MCP server lets outside agents drive the same editor.",
+  "license": "MIT",
   "type": "module",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10"
+  },
   "scripts": {
     "dev": "next dev -p 3210",
     "build": "next build",
     "start": "next start -p 3210",
     "typecheck": "tsc --noEmit",
-    "lint": "biome check src tests",
-    "test": "node --test tests/*.test.mjs"
+    "lint": "biome check src tests scripts",
+    "test": "node --test tests/api.test.mjs tests/agent.test.mjs tests/filmcraft.test.mjs",
+    "test:ui": "node --test tests/ui.test.mjs",
+    "test:mcp": "node --test tests/mcp.test.mjs",
+    "test:e2e": "E2E=1 node --test tests/e2e/*.e2e.mjs",
+    "fake-fal": "node scripts/fake-fal.mjs"
   },
   "dependencies": {
     "idb-keyval": "^6.3.0",

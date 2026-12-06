@@ -4,6 +4,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+import { browserOptions } from "./browser.mjs";
 
 const BASE = "http://localhost:3210";
 const CLIENT = "fieldcut-test";
@@ -68,11 +69,7 @@ before(async () => {
     logLevel: "silent",
   });
   ({ toolSpecs } = await import(pathToFileURL(toolsFile).href));
-  browser = await chromium.launch({
-    executablePath: "/Applications/Helium.app/Contents/MacOS/Helium",
-    headless: true,
-    args: ["--enable-unsafe-webgpu"],
-  });
+  browser = await chromium.launch(browserOptions);
   page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.addInitScript(() => localStorage.setItem("fieldcut.falKey", "test"));
   await page.route("**/api/hooks", async (route) => {

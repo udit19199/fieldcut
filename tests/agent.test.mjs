@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+import { browserOptions } from "./browser.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "tests", ".out");
@@ -66,11 +67,7 @@ before(async () => {
     fs.createReadStream(file).pipe(res);
   });
   await new Promise((resolve) => server.listen(PORT, "127.0.0.1", resolve));
-  browser = await chromium.launch({
-    executablePath: "/Applications/Helium.app/Contents/MacOS/Helium",
-    headless: true,
-    args: ["--enable-unsafe-webgpu"],
-  });
+  browser = await chromium.launch(browserOptions);
   page = await browser.newPage({ viewport: { width: 1300, height: 760 } });
   await page.route("**/api/llm", async (route) => {
     const body = route.request().postDataJSON();

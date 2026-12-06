@@ -3,6 +3,7 @@ import { copyFile, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { chromium } from "playwright-core";
+import { browserOptions } from "./browser.mjs";
 
 const BASE = process.env.FIELDCUT_URL ?? "http://localhost:3210";
 const SHOTS = path.resolve("tests/.out/shots");
@@ -56,6 +57,7 @@ async function pick(page, chip, option) {
 
 async function open(kind, url, options = {}) {
   const context = await browser.newContext({ ...VIEWPORTS[kind], ...options });
+  await context.route("**/api/relay/**", (route) => route.fulfill({ json: { command: null, client: null } }));
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -65,10 +67,7 @@ async function open(kind, url, options = {}) {
 
 before(async () => {
   await mkdir(SHOTS, { recursive: true });
-  browser = await chromium.launch({
-    executablePath: "/Applications/Helium.app/Contents/MacOS/Helium",
-    headless: true,
-  });
+  browser = await chromium.launch(browserOptions);
 });
 
 after(async () => {

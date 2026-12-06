@@ -36,10 +36,7 @@
               "maxLength": 2000
             }
           },
-          "required": [
-            "hook_a",
-            "hook_b"
-          ]
+          "required": ["hook_a", "hook_b"]
         }
       },
       {
@@ -69,9 +66,7 @@
               "maxLength": 2000
             }
           },
-          "required": [
-            "hooks"
-          ]
+          "required": ["hooks"]
         }
       },
       {
@@ -93,11 +88,7 @@
             },
             "language": {
               "type": "string",
-              "enum": [
-                "english",
-                "hinglish",
-                "hindi"
-              ],
+              "enum": ["english", "hinglish", "hindi"],
               "default": "english"
             },
             "style_notes": {
@@ -105,9 +96,7 @@
               "maxLength": 2000
             }
           },
-          "required": [
-            "brief"
-          ]
+          "required": ["brief"]
         }
       },
       {
@@ -141,34 +130,19 @@
               "type": "array",
               "items": {
                 "type": "string",
-                "enum": [
-                  "conversion",
-                  "clarity",
-                  "offer",
-                  "structure",
-                  "voice",
-                  "compliance"
-                ]
+                "enum": ["conversion", "clarity", "offer", "structure", "voice", "compliance"]
               },
               "minItems": 1,
               "maxItems": 6
             },
             "outcome": {
               "type": "string",
-              "enum": [
-                "critique",
-                "rewrite",
-                "critique_and_rewrite"
-              ],
+              "enum": ["critique", "rewrite", "critique_and_rewrite"],
               "default": "critique"
             },
             "detail": {
               "type": "string",
-              "enum": [
-                "concise",
-                "standard",
-                "detailed"
-              ],
+              "enum": ["concise", "standard", "detailed"],
               "default": "standard"
             },
             "rewrite_count": {
@@ -231,9 +205,7 @@
               "maxLength": 128
             }
           },
-          "required": [
-            "copy"
-          ]
+          "required": ["copy"]
         }
       }
     ]

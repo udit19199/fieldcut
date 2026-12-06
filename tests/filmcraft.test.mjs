@@ -7,6 +7,7 @@ import { after, before, beforeEach, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+import { browserOptions } from "./browser.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "tests", ".out");
@@ -176,11 +177,7 @@ before(async () => {
     outfile: path.join(outDir, "bundle.js"),
   });
   server = await serve();
-  browser = await chromium.launch({
-    executablePath: "/Applications/Helium.app/Contents/MacOS/Helium",
-    headless: true,
-    args: ["--enable-unsafe-webgpu"],
-  });
+  browser = await chromium.launch(browserOptions);
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
   await page.goto(`http://127.0.0.1:${PORT}/`);

@@ -1,14 +1,21 @@
 # Fieldcut
 
-A Higgsfield-style video studio with one added feature: an open model edits your video in FilmCraft.
+A Higgsfield-style video studio with one added feature: an open model edits your video in FilmCraft. Next.js app router, TypeScript strict, Tailwind 4, pnpm, port 3210. Run `pnpm typecheck`, `pnpm lint` and `pnpm test` before a commit.
 
-- Next.js app router, TypeScript strict, Tailwind 4, pnpm. Port 3210.
-- `public/filmcraft/` is the unmodified FilmCraft v0.21.0 web build (MIT OR Apache-2.0). Never edit it.
-- `src/lib/contract.ts` holds every shared type. Change it only with the owner of the other side.
-- `src/lib/filmcraft/` drives the editor through `window.filmcraft` in a same-origin iframe.
-- `src/app/api/` holds the only server code: model proxy, hook ranking proxy, fal proxy. Keys live in env.
-- Tests live in `tests/` and run with `pnpm test` (Node test runner, headless Chrome through playwright-core).
-- Checks before a commit: `pnpm typecheck`, `pnpm lint`, `pnpm test`.
+## Folders
+- `src/app/`: pages, plus `api/` (the only server code: `llm`, `hooks` and `fal` proxies, `relay`) and `mcp/` (the MCP endpoint). Keys live in env.
+- `src/components/`: UI, one folder per page.
+- `src/lib/`: shared code. `contract.ts` holds every shared type; `filmcraft/` drives the editor through `window.filmcraft` in a same-origin iframe; `server/` is server-only; `mcp-tools.ts` lists the MCP tools.
+- `public/filmcraft/`: the unmodified FilmCraft v0.21.0 web build (MIT OR Apache-2.0). Never edit it.
+- `tests/`: Node test runner with headless Helium through playwright-core. `tests/e2e/` makes real model calls and runs only with `E2E=1`. `tests/.out/` is generated.
+- `scripts/`: `fake-fal.mjs`, a fake fal.ai upstream for tests.
+- `.agents/skills/`: third-party design skills. Do not edit them.
+
+## Rules
+- `contract.ts` changes only with the owner of the other side.
+- MCP edit tools are generated from `editor.tools` (`toolSpecs` in `src/lib/filmcraft/tools.ts`): add an editor tool there, not in `mcp-tools.ts`.
+- Browser tests take their launch options from `tests/browser.mjs` (`BROWSER_PATH` overrides the browser).
+- `pnpm test:ui` and `pnpm test:mcp` need the dev server on port 3210.
 - No comments, no defensive code, no `any`. Commit by named path. No `Co-Authored-By` lines.
 
 ## Interface work
