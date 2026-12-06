@@ -472,6 +472,13 @@ const TOKEN = "t".repeat(43);
 
 const ctx = (session) => ({ params: Promise.resolve({ session }) });
 
+const relayPost = (session, body, headers = {}) =>
+  new Request(`http://localhost/api/relay/${session}/result`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body,
+  });
+
 const mcpPost = (session, body) =>
   mcp.POST(
     new Request(`http://localhost/mcp/${session}`, {
@@ -486,10 +493,7 @@ test("relay: a session id that is not an editor link is refused before it is sto
   const long = "x".repeat(8000);
   const next = await relayNext.GET(new Request(`http://localhost/api/relay/${long}/next`), ctx(long));
   assert.equal(next.status, 404);
-  const result = await relayResult.POST(
-    new Request(`http://localhost/api/relay/bad/result`, { method: "POST", body: "{}" }),
-    ctx("bad"),
-  );
+  const result = await relayResult.POST(relayPost("bad", "{}"), ctx("bad"));
   assert.equal(result.status, 404);
   const init = await mcpPost(long, { jsonrpc: "2.0", id: 1, method: "ping" });
   assert.equal(init.status, 404);
@@ -543,10 +547,26 @@ test("mcp: malformed JSON gets -32700 and a batch gets -32600, both answered at 
     assert.equal(scalar.error.code, -32600);
   }
   for (const body of ["{not json", "null"]) {
-    const result = await relayResult.POST(
-      new Request(`http://localhost/api/relay/${TOKEN}/result`, { method: "POST", body }),
-      ctx(TOKEN),
-    );
+    const result = await relayResult.POST(relayPost(TOKEN, body), ctx(TOKEN));
     assert.equal(result.status, 400);
   }
+});
+
+test("relay: a foreign Origin is refused and a result must be JSON", async () => {
+  const evil = { origin: "https://evil.example" };
+  const next = await relayNext.GET(
+    new Request(`http://localhost/api/relay/${TOKEN}/next`, { headers: evil }),
+    ctx(TOKEN),
+  );
+  assert.equal(next.status, 403);
+  const body = JSON.stringify({ id: "x", outcome: { ok: true, result: {} } });
+  assert.equal((await relayResult.POST(relayPost(TOKEN, body, evil), ctx(TOKEN))).status, 403);
+  const plain = new Request(`http://localhost/api/relay/${TOKEN}/result`, {
+    method: "POST",
+    headers: { "content-type": "text/plain" },
+    body,
+  });
+  assert.equal((await relayResult.POST(plain, ctx(TOKEN))).status, 415);
+  const own = { origin: "http://localhost" };
+  assert.equal((await relayResult.POST(relayPost(TOKEN, body, own), ctx(TOKEN))).status, 204);
 });

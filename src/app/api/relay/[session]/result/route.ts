@@ -1,11 +1,15 @@
 import type { RelayOutcome } from "@/lib/mcp-tools";
-import { fail, parseJson } from "@/lib/server/http";
+import { fail, foreignOrigin, parseJson } from "@/lib/server/http";
 import { relay, SESSION_PATTERN } from "@/lib/server/relay";
 
 export async function POST(
   req: Request,
   ctx: RouteContext<"/api/relay/[session]/result">,
 ): Promise<Response> {
+  if (foreignOrigin(req)) return fail(403, "Origin not allowed.");
+  if (!req.headers.get("content-type")?.startsWith("application/json")) {
+    return fail(415, "Send the result as application/json.");
+  }
   const { session } = await ctx.params;
   if (!SESSION_PATTERN.test(session)) return fail(404, "Unknown link.");
   const text = await req.text();

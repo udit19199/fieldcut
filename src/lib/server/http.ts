@@ -10,6 +10,11 @@ export class HttpError extends Error {
 export const fail = (status: number, message: string): Response =>
   Response.json({ error: message }, { status });
 
+export const foreignOrigin = (req: Request): boolean => {
+  const from = req.headers.get("origin");
+  return from !== null && from !== new URL(req.url).origin;
+};
+
 export const handle =
   <T>(run: (req: Request) => Promise<T>) =>
   (req: Request): Promise<Response> =>
