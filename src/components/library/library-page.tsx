@@ -69,7 +69,7 @@ export default function LibraryPage() {
           >
             <span className="text-h2 pointer-coarse:hidden">Drop a video here</span>
             <span className="hidden text-h2 pointer-coarse:inline">No clips yet</span>
-            <span className="flex gap-2">
+            <span className="flex flex-col items-center gap-2 sm:flex-row">
               <span className={button("primary", "sm")}>
                 <IconUpload />
                 Choose a file
