@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, memo, type RefObject, useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, memo, type RefObject, useCallback, useRef, useState } from "react";
 import { CHAT_MODELS } from "@/lib/chat-models";
 import type { EditSession } from "@/lib/session";
 import { ChipPopover } from "../create/chip-group";
@@ -76,14 +76,10 @@ function Composer({
   disabled: boolean;
   draft: string | null;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(draft ?? "");
   const box = useRef<HTMLTextAreaElement>(null);
   const latest = useRef(session);
   latest.current = session;
-
-  useEffect(() => {
-    if (draft) setText(draft);
-  }, [draft]);
   const busy = session.status === "busy";
   const exporting = session.status === "exporting";
   const ready = text.trim().length > 0 && !disabled && !exporting;
@@ -188,7 +184,7 @@ export function ChatPanel({
           </div>
         )}
       </ChatLog>
-      <Composer session={session} disabled={disabled} draft={draft} />
+      <Composer key={draft} session={session} disabled={disabled} draft={draft} />
       <Modal open={zoom !== null} onClose={() => setZoom(null)} label="Checked frame">
         {zoom && (
           <FullPicture

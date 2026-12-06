@@ -1,7 +1,7 @@
 "use client";
 
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { formatDuration } from "../format";
 import { IconPause, IconPlay } from "../icons";
 
@@ -35,14 +35,13 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
     setTime(seconds);
   }
 
-  function measure() {
-    setLengths({ before: before.current?.duration || 0, after: after.current?.duration || 0 });
-  }
-
-  useEffect(measure, []);
+  const measure = useCallback(
+    () => setLengths({ before: before.current?.duration || 0, after: after.current?.duration || 0 }),
+    [],
+  );
 
   return (
-    <div className="flex flex-col gap-2.5">
+    <div ref={measure} className="flex flex-col gap-2.5">
       <div className="grid grid-cols-1 gap-3">
         <figure className="flex flex-col-reverse gap-1.5">
           <video

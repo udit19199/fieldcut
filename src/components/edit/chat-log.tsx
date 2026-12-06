@@ -1,7 +1,7 @@
 "use client";
 
 import { createStickToBottom, createVirtualizer, type Virtualizer } from "@ui-sdk/core";
-import { memo, type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, type ReactNode, useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type { ChatItem } from "@/lib/contract";
 import { Item, planState, retryText } from "./chat-item";
 
@@ -53,7 +53,7 @@ export function ChatLog({
 }) {
   const list = useRef(items);
   list.current = items;
-  const scroller = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement | null>(null);
   const [virtual] = useState(() =>
     createVirtualizer({
       count: () => list.current.length,
@@ -66,26 +66,31 @@ export function ChatLog({
   const rows = useSyncExternalStore(virtual.subscribe, virtual.items, virtual.items);
   const follow = useSyncExternalStore(stick.subscribe, stick.get, stick.get);
 
-  useEffect(() => {
-    const element = scroller.current;
-    if (!element) return;
-    const stop = [virtual.connect(element), stick.connect(element)];
-    return () => {
-      for (const cleanup of stop) cleanup();
-    };
-  }, [virtual, stick]);
+  const connect = useCallback(
+    (element: HTMLDivElement) => {
+      scroller.current = element;
+      const stop = [virtual.connect(element), stick.connect(element)];
+      return () => {
+        for (const cleanup of stop) cleanup();
+      };
+    },
+    [virtual, stick],
+  );
 
   const count = items.length;
-  useEffect(() => {
-    if (count > 0) virtual.refresh();
-  }, [count, virtual]);
+  const refresh = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node && count > 0) virtual.refresh();
+    },
+    [count, virtual],
+  );
 
   const running = items.some((item) => item.kind === "step" && item.step.status === "running");
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
-        ref={scroller}
+        ref={connect}
         role="log"
         aria-label="Edit log"
         aria-busy={running}
@@ -94,7 +99,7 @@ export function ChatLog({
       >
         {children}
         {items.length > 0 && (
-          <div className="relative shrink-0" style={{ height: virtual.size() }}>
+          <div ref={refresh} className="relative shrink-0" style={{ height: virtual.size() }}>
             {rows.map((row) => {
               const item = items[row.index];
               if (!item) return null;

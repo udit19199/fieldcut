@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { Preview } from "@/lib/session";
 import { Picture } from "../picture";
 import { Segmented } from "../segmented";
@@ -9,10 +9,6 @@ const BOX = "media-frame relative aspect-video w-full overflow-hidden rounded-lg
 
 export function PhonePreview({ originalUrl, preview }: { originalUrl: string; preview: Preview | null }) {
   const [showOriginal, setShowOriginal] = useState(false);
-
-  useEffect(() => {
-    if (preview) setShowOriginal(false);
-  }, [preview]);
 
   const edited = preview !== null && !showOriginal;
 

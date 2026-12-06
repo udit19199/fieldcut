@@ -1,22 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { EditSession } from "@/lib/session";
 import { formatDuration } from "../format";
 import { IconDownload, IconRefresh } from "../icons";
+import { useClock } from "../store";
 import { button } from "../ui";
 import { BeforeAfter } from "./before-after";
 
 function useSeconds(active: boolean): number {
-  const [seconds, setSeconds] = useState(0);
-  useEffect(() => {
-    if (!active) return;
-    const began = Date.now();
-    setSeconds(0);
-    const timer = setInterval(() => setSeconds(Math.floor((Date.now() - began) / 1000)), 500);
-    return () => clearInterval(timer);
-  }, [active]);
-  return seconds;
+  const [began, setBegan] = useState<number | null>(null);
+  const now = useClock(500, active);
+  if (active && began === null) setBegan(now);
+  if (!active && began !== null) setBegan(null);
+  return began === null ? 0 : Math.floor((now - began) / 1000);
 }
 
 export function ExportPanel({ session }: { session: EditSession }) {

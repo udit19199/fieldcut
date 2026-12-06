@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useAgentLink } from "@/lib/agent-link";
 import type { EditSession } from "@/lib/session";
 import { timeAgo } from "../format";
 import { IconPlug } from "../icons";
 import { island } from "../island";
+import { useClock } from "../store";
+import { useHydrated } from "./use-hydrated";
 
 export type AgentPopoverProps = {
   connected: boolean;
@@ -34,15 +35,8 @@ const AgentPopover = island<AgentPopoverProps>(
 
 export function ConnectAgent({ session }: { session: EditSession }) {
   const link = useAgentLink(session);
-  const [now, setNow] = useState(() => Date.now());
-  const [origin, setOrigin] = useState("");
-
-  useEffect(() => setOrigin(window.location.origin), []);
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15000);
-    return () => clearInterval(timer);
-  }, []);
+  const now = useClock(15000);
+  const origin = useHydrated() ? window.location.origin : "";
 
   const url = `${origin}/mcp/${link.token}`;
   const connected = link.client !== null;
