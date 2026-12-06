@@ -36,7 +36,7 @@ type ChatCompletion = {
 };
 
 const AGENT_TURNS = 22;
-export const MAX_MESSAGES = 2 + AGENT_TURNS * 10;
+const MAX_MESSAGES = 2 + AGENT_TURNS * 10;
 const MAX_TOKENS = 8192;
 const TIMEOUT_MS = 60_000;
 const FAILED = "The model did not answer. Try again in a minute.";

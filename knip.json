@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "tests/**/*.mjs",
+    "src/lib/agent.ts",
+    "src/lib/filmcraft/index.ts",
+    "src/lib/filmcraft/tools.ts",
+    "src/lib/hooklab.ts",
+    "src/lib/server/rate-limit.ts"
+  ],
+  "project": ["src/**/*.{ts,tsx,css}", "tests/**/*.mjs", "scripts/**/*.mjs"],
+  "ignoreIssues": { "src/lib/contract.ts": ["types"] },
+  "ignoreBinaries": ["ffmpeg", "ffprobe"]
+}

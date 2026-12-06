@@ -151,7 +151,7 @@ const COLUMNS: Record<number, string> = {
   9: "columns-2 md:columns-3",
 };
 
-export function GalleryGrid({ items }: { items: GalleryItem[] }) {
+function GalleryGrid({ items }: { items: GalleryItem[] }) {
   return (
     <div className={`gap-4 ${COLUMNS[items.length] ?? "columns-2 md:columns-3 xl:columns-4"}`}>
       {items.map((item, index) =>

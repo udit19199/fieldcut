@@ -13,7 +13,7 @@ type Range = { startS: number; endS: number } | null;
 
 export type Preview = { url: string; seconds: number };
 
-export type SessionLink = {
+type SessionLink = {
   editor(): Editor | null;
   busy(): boolean;
   act<T>(busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<T>): Promise<T>;

@@ -7,7 +7,7 @@ import type { AgentStep } from "./contract";
 import type { RelayCommand, RelayPoll } from "./mcp-tools";
 import type { EditSession } from "./session";
 
-export type LinkState = {
+type LinkState = {
   relay: "connecting" | "online" | "offline";
   client: string | null;
   lastCallAt: number | null;

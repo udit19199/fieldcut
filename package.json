@@ -19,7 +19,8 @@
     "test:ui": "node --test tests/ui.test.mjs",
     "test:mcp": "node --test tests/mcp.test.mjs",
     "test:e2e": "E2E=1 node --test tests/e2e/*.e2e.mjs",
-    "fake-fal": "node scripts/fake-fal.mjs"
+    "fake-fal": "node scripts/fake-fal.mjs",
+    "knip": "pnpm dlx knip@6"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",

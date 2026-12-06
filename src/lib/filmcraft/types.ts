@@ -2,7 +2,7 @@ export const TICKS_PER_SECOND = 254016000000;
 
 export type RawParam = { keyframes: number; value: string };
 
-export type RawEffect = { effect: string; enabled: boolean; params: Record<string, RawParam> };
+type RawEffect = { effect: string; enabled: boolean; params: Record<string, RawParam> };
 
 export type RawItem = {
   clip: number;
@@ -21,7 +21,7 @@ export type RawItem = {
   effects: RawEffect[];
 };
 
-export type RawTransition = {
+type RawTransition = {
   effect: string;
   from: number | null;
   to: number | null;
@@ -48,7 +48,7 @@ export type Job = {
 
 export type DockNode = { Tabs: { panels: string[] } } | { Split: { first: DockNode; second: DockNode } };
 
-export type DockLayout = { root: DockNode; floating: { panels: string[] }[] };
+type DockLayout = { root: DockNode; floating: { panels: string[] }[] };
 
 export type Point = [x: number, y: number];
 
