@@ -1,16 +1,27 @@
 import { CHAT_MODELS } from "@/lib/chat-models";
 import type { LlmRequest } from "@/lib/contract";
 import { HttpError, handle, readJson } from "@/lib/server/http";
-import { complete } from "@/lib/server/llm";
-import { takeDaily, visitorIp } from "@/lib/server/rate-limit";
+import { complete, editorRequest } from "@/lib/server/llm";
+import { takeDaily, takeSiteDaily, visitorIp } from "@/lib/server/rate-limit";
+
+const VISITOR_DAILY = 150;
+const SITE_DAILY = 3000;
 
 export const POST = handle(async (req) => {
   const body = await readJson<LlmRequest>(req, 4_000_000);
   if (!CHAT_MODELS.some((model) => model.id === body.model)) throw new HttpError(400, "Unknown model.");
-  if (!body.userKey && !takeDaily("llm", visitorIp(req), 150)) {
+  if (!editorRequest(body)) throw new HttpError(400, "This endpoint only runs the Fieldcut editor agent.");
+  if (body.userKey) return complete(body);
+  if (!takeDaily("llm", visitorIp(req), VISITOR_DAILY)) {
     throw new HttpError(
       429,
-      "Daily limit of 150 requests reached. Paste your own OpenCode Go key to keep going.",
+      `Daily limit of ${VISITOR_DAILY} requests reached. Paste your own OpenCode Go key to keep going.`,
+    );
+  }
+  if (!takeSiteDaily("llm", SITE_DAILY)) {
+    throw new HttpError(
+      429,
+      "The free model budget for today is used up. Paste your own OpenCode Go key to keep going.",
     );
   }
   return complete(body);

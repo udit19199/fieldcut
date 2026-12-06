@@ -1,5 +1,8 @@
+import { agentTools } from "@/lib/agent";
 import { CHAT_MODELS } from "@/lib/chat-models";
 import type { ChatMessage, LlmRequest, LlmResponse, ModelId, ToolCall, ToolSpec } from "@/lib/contract";
+import { toolSpecs } from "@/lib/filmcraft/tools";
+import { DESCRIBE } from "@/lib/hooklab";
 import { fetchJson, HttpError } from "./http";
 
 type FunctionTool = {
@@ -7,7 +10,12 @@ type FunctionTool = {
   function: { name: string; description: string; parameters: ToolSpec["parameters"] };
 };
 
-type ChatCompletionRequest = { model: string; messages: ChatMessage[]; tools?: FunctionTool[] };
+type ChatCompletionRequest = {
+  model: string;
+  messages: ChatMessage[];
+  tools?: FunctionTool[];
+  max_tokens: number;
+};
 
 type ChatCompletion = {
   id: string;
@@ -27,6 +35,24 @@ type ChatCompletion = {
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
 };
 
+const AGENT_TURNS = 22;
+export const MAX_MESSAGES = 2 + AGENT_TURNS * 10;
+const MAX_TOKENS = 8192;
+const TIMEOUT_MS = 60_000;
+const FAILED = "The model did not answer. Try again in a minute.";
+
+const NO_TOOLS = "[]";
+const TOOL_SETS = [
+  NO_TOOLS,
+  ...[agentTools(toolSpecs), agentTools(toolSpecs, DESCRIBE)].map((set) => JSON.stringify(set)),
+];
+
+export function editorRequest({ messages, tools }: LlmRequest): boolean {
+  if (!Array.isArray(messages) || messages.length > MAX_MESSAGES) return false;
+  const set = JSON.stringify(tools);
+  return TOOL_SETS.includes(set) && (set !== NO_TOOLS || messages.length === 1);
+}
+
 const FALLBACK: Record<ModelId, ModelId> = {
   "deepseek-v4.1-flash": "glm-5.3-flash",
   "glm-5.3-flash": "deepseek-v4.1-flash",
@@ -44,6 +70,7 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
           function: { name, description, parameters },
         }))
       : undefined,
+    max_tokens: MAX_TOKENS,
   };
   const reply = await fetchJson<ChatCompletion>(`${base}/chat/completions`, {
     method: "POST",
@@ -54,6 +81,7 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
       "x-opencode-session": req.session,
     },
     body: JSON.stringify(body),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const choice = reply.choices[0];
   if (!choice) throw new HttpError(502, `${model} returned no choice.`);
@@ -72,8 +100,12 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
 
 export async function complete(req: LlmRequest): Promise<LlmResponse> {
   const key = req.userKey ?? String(process.env.OPENCODE_API_KEY);
-  return callModel(req, req.model, key).catch((error: Error) => {
-    if (!(error instanceof HttpError && (error.status === 429 || error.status >= 500))) throw error;
-    return callModel(req, FALLBACK[req.model], key);
-  });
+  return callModel(req, req.model, key)
+    .catch((error: Error) => {
+      if (!(error instanceof HttpError && (error.status === 429 || error.status >= 500))) throw error;
+      return callModel(req, FALLBACK[req.model], key);
+    })
+    .catch((error: Error) => {
+      throw new HttpError(error instanceof HttpError ? error.status : 502, FAILED);
+    });
 }

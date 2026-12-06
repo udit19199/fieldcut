@@ -34,7 +34,7 @@ const PREVIEW_SECONDS = 6;
 
 type Describe = Hook & { summary: string };
 
-const DESCRIBE: ToolSpec = {
+export const DESCRIBE: ToolSpec = {
   name: "finish",
   description:
     "Call when the new opening is cut and checked. Describe what the first three seconds now show, as they really are on the timeline.",

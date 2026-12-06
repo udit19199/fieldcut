@@ -22,6 +22,8 @@ let fal;
 let relayNext;
 let relayResult;
 let mcp;
+let tools;
+let describeTools;
 let ipCounter = 0;
 
 const newIp = () => `10.0.0.${++ipCounter}`;
@@ -66,6 +68,9 @@ before(async () => {
       "relay-next": `${root}src/app/api/relay/[session]/next/route.ts`,
       "relay-result": `${root}src/app/api/relay/[session]/result/route.ts`,
       mcp: `${root}src/app/mcp/[session]/route.ts`,
+      agent: `${root}src/lib/agent.ts`,
+      "editor-tools": `${root}src/lib/filmcraft/tools.ts`,
+      hooklab: `${root}src/lib/hooklab.ts`,
     },
     bundle: true,
     platform: "node",
@@ -75,9 +80,16 @@ before(async () => {
     logLevel: "silent",
   });
   const load = (name) => import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
-  [llm, hooks, fal, relayNext, relayResult, mcp] = await Promise.all(
-    ["llm", "hooks", "fal", "relay-next", "relay-result", "mcp"].map(load),
+  let agent;
+  let editorTools;
+  let hooklab;
+  [llm, hooks, fal, relayNext, relayResult, mcp, agent, editorTools, hooklab] = await Promise.all(
+    ["llm", "hooks", "fal", "relay-next", "relay-result", "mcp", "agent", "editor-tools", "hooklab"].map(
+      load,
+    ),
   );
+  tools = agent.agentTools(editorTools.toolSpecs);
+  describeTools = agent.agentTools(editorTools.toolSpecs, hooklab.DESCRIBE);
 });
 
 after(() => server.close());
@@ -91,14 +103,6 @@ function post(handler, path, body, headers = {}) {
     }),
   );
 }
-
-const tools = [
-  {
-    name: "split_clip",
-    description: "Split a clip",
-    parameters: { type: "object", properties: { at: { type: "number" } }, required: ["at"] },
-  },
-];
 
 const IMAGE = "data:image/png;base64,iVBORw0KGgo=";
 
@@ -138,7 +142,8 @@ test("llm: sends OpenAI tools and images to OpenCode Go and returns the tool cal
   assert.equal(call.headers["user-agent"], "fieldcut/0.1");
   assert.equal(call.headers["x-opencode-session"], "s1");
   assert.equal(call.body.model, "deepseek-v4.1-flash");
-  assert.equal(call.body.tools[0].function.name, "split_clip");
+  assert.equal(call.body.tools[0].function.name, "set_plan");
+  assert.equal(call.body.max_tokens, 8192);
   assert.equal(call.body.messages[1].content[1].image_url.url, IMAGE);
 });
 
@@ -167,11 +172,34 @@ test("fallback: an empty choices list and a dropped connection are answered by a
   assert.equal(html.model, "deepseek-v4.1-flash");
 });
 
-test("errors: both models failing returns the upstream status as JSON", async () => {
-  upstream.opencode = () => [503, { error: "down" }];
+test("errors: both models failing returns the upstream status with a fixed message", async () => {
+  upstream.opencode = () => [503, { error: "secret upstream detail" }];
   const res = await llmCall(llmBody("glm-5.3-flash"));
   assert.equal(res.status, 503);
-  assert.ok((await res.json()).error);
+  assert.deepEqual(await res.json(), { error: "The model did not answer. Try again in a minute." });
+});
+
+test("llm: only the editor's tool sets and a bounded message list are accepted", async () => {
+  seen.opencode.length = 0;
+  upstream.opencode = () => say("ok");
+  const foreign = [{ name: "write_essay", description: "x", parameters: { type: "object", properties: {} } }];
+  const rejected = [
+    llmBody("glm-5.3-flash", { tools: foreign }),
+    llmBody("glm-5.3-flash", { tools: tools.slice(1) }),
+    llmBody("glm-5.3-flash", { tools: [] }),
+    llmBody("glm-5.3-flash", {
+      messages: Array.from({ length: 223 }, () => ({ role: "user", content: "hi" })),
+    }),
+  ];
+  for (const body of rejected) assert.equal((await llmCall(body)).status, 400);
+  assert.equal(seen.opencode.length, 0);
+  const describe = llmBody("glm-5.3-flash", { tools: describeTools });
+  assert.equal((await llmCall(describe)).status, 200);
+  const footage = llmBody("glm-5.3-flash", {
+    tools: [],
+    messages: [{ role: "user", content: [{ type: "text", text: "List the shots." }] }],
+  });
+  assert.equal((await llmCall(footage)).status, 200);
 });
 
 test("errors: a 400 is not retried and keeps its status", async () => {
@@ -194,6 +222,27 @@ test("rate limit: request 151 from one IP gets 429, userKey is exempt and used",
   assert.equal(own.status, 200);
   assert.equal(seen.opencode[0].headers.authorization, "Bearer visitor-key");
   assert.equal((await llmCall(llmBody("glm-5.3-flash"), newIp())).status, 200);
+});
+
+test("rate limit: IPv6 visitors in one /64 share a count", async () => {
+  upstream.opencode = () => say("ok");
+  for (let i = 0; i < 150; i++) {
+    assert.equal((await llmCall(llmBody("glm-5.3-flash"), `2001:db8:1:2::${i.toString(16)}`)).status, 200);
+  }
+  assert.equal((await llmCall(llmBody("glm-5.3-flash"), "2001:db8:1:2:ffff::1")).status, 429);
+  assert.equal((await llmCall(llmBody("glm-5.3-flash"), "2001:db8:1:3::1")).status, 200);
+});
+
+test("rate limit: a site-wide daily cap stops many visitors together", async () => {
+  upstream.opencode = () => say("ok");
+  let blocked;
+  for (let i = 0; i < 4000 && !blocked; i++) {
+    const res = await llmCall(llmBody("glm-5.3-flash"), `172.16.${i >> 7}.1`);
+    if (res.status === 429) blocked = res;
+  }
+  assert.ok(blocked);
+  assert.match((await blocked.json()).error, /budget for today/);
+  assert.equal((await llmCall(llmBody("glm-5.3-flash", { userKey: "visitor-key" }))).status, 200);
 });
 
 const mcpReply = (structured) => ({

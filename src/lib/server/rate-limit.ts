@@ -1,7 +1,8 @@
 const counts = new Map<string, number>();
+const totals = new Map<string, number>();
 let countedDay = "";
 
-export function visitorIp(req: Request): string {
+function clientIp(req: Request): string {
   const header =
     req.headers.get("x-vercel-forwarded-for") ??
     req.headers.get("x-real-ip") ??
@@ -9,14 +10,42 @@ export function visitorIp(req: Request): string {
   return header?.split(",")[0]?.trim() ?? "unknown";
 }
 
-export function takeDaily(bucket: string, id: string, limit: number): boolean {
-  const today = new Date().toISOString().slice(0, 10);
-  if (today !== countedDay) {
-    countedDay = today;
-    counts.clear();
-  }
-  const key = `${bucket}:${id}`;
-  const used = counts.get(key) ?? 0;
-  counts.set(key, used + 1);
+function ipv6Prefix(ip: string): string {
+  const [head = "", tail = ""] = ip.split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const gap = ip.includes("::") ? Array<string>(8 - left.length - right.length).fill("0") : [];
+  const groups = [...left, ...gap, ...right].slice(0, 4);
+  return `${groups.map((group) => Number.parseInt(group, 16).toString(16)).join(":")}::/64`;
+}
+
+export function visitorIp(req: Request): string {
+  const ip = clientIp(req).replace(/%.*$/, "");
+  if (!ip.includes(":")) return ip;
+  if (ip.includes(".")) return ip.slice(ip.lastIndexOf(":") + 1);
+  return ipv6Prefix(ip);
+}
+
+function today(): void {
+  const day = new Date().toISOString().slice(0, 10);
+  if (day === countedDay) return;
+  countedDay = day;
+  counts.clear();
+  totals.clear();
+}
+
+function take(map: Map<string, number>, key: string, limit: number): boolean {
+  const used = map.get(key) ?? 0;
+  map.set(key, used + 1);
   return used < limit;
+}
+
+export function takeDaily(bucket: string, id: string, limit: number): boolean {
+  today();
+  return take(counts, `${bucket}:${id}`, limit);
+}
+
+export function takeSiteDaily(bucket: string, limit: number): boolean {
+  today();
+  return take(totals, bucket, limit);
 }

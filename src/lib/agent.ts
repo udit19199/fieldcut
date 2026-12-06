@@ -124,10 +124,17 @@ function parseArgs(text: string): JsonValue | undefined {
   }
 }
 
+export const agentTools = (editorTools: ToolSpec[], finishTool = FINISH): ToolSpec[] => [
+  PLAN,
+  ...editorTools,
+  LOOK,
+  finishTool,
+];
+
 export async function runAgent<F extends Finish = Finish>(run: AgentRun): Promise<AgentOutcome<F>> {
   const { editor, emit, signal } = run;
   const finishTool = run.finishTool ?? FINISH;
-  const tools = [PLAN, ...editor.tools, LOOK, finishTool];
+  const tools = agentTools(editor.tools, finishTool);
   const messages: ChatMessage[] = [
     { role: "system", content: SYSTEM },
     {
