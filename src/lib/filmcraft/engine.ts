@@ -146,9 +146,14 @@ export class Engine {
 
   async mediaDurationS(itemId: number, fps: number): Promise<number> {
     const { rows } = await this.call("project.items", { recursive: true });
-    const row = rows.find((r) => r.item === itemId);
-    if (row === undefined) throw new Error(`item ${itemId} is not in the project`);
-    const [h = 0, m = 0, sec = 0, f = 0] = row.cells["Media Duration"].split(":").map(Number);
+    const parts = rows
+      .find((r) => r.item === itemId)
+      ?.cells["Media Duration"].split(/[:;]/)
+      .map(Number);
+    if (parts?.length !== 4 || parts.some(Number.isNaN)) {
+      throw new Error(`cannot read the media duration of item ${itemId}`);
+    }
+    const [h = 0, m = 0, sec = 0, f = 0] = parts;
     return h * 3600 + m * 60 + sec + f / fps;
   }
 
