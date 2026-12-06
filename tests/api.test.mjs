@@ -295,6 +295,15 @@ test("hooks: write_hooks error fixture falls back, a drafted reply passes throug
   assert.deepEqual(direct, { ranker: "attentiongrab", result: drafted });
 });
 
+test("hooks: an open-model reply in the wrong shape is a clear 502", async () => {
+  upstream.mcp = replay;
+  upstream.opencode = () => [200, { choices: [{ message: { content: '{"status":"drafted"}' } }] }];
+  const body = { tool: "write_hooks", brief: "Car fragrance", count: 1, language: "english" };
+  const res = await hookCall(body);
+  assert.equal(res.status, 502);
+  assert.match((await res.json()).error, /wrong shape: missing required argument arguments\.creative_direction/);
+});
+
 test("hooks: an MCP HTTP failure falls back", async () => {
   upstream.mcp = () => [500, { error: "down" }];
   upstream.opencode = () => [

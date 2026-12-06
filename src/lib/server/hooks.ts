@@ -1,4 +1,12 @@
-import type { HookRequest, HookResponse } from "@/lib/contract";
+import type {
+  HookRequest,
+  HookResponse,
+  HookTool,
+  JsonObject,
+  JsonSchema,
+  ObjectSchema,
+} from "@/lib/contract";
+import { checked } from "@/lib/filmcraft/args";
 import { fetchJson, HttpError, parseJson } from "./http";
 import { complete } from "./llm";
 
@@ -6,13 +14,41 @@ type HookResult = HookResponse["result"];
 
 type TextContent = { type: "text"; text: string };
 
-type CallToolResult =
-  | { content: TextContent[]; structuredContent: HookResult; isError?: false }
-  | { content: TextContent[]; isError: true };
+type CallToolResult = { content: TextContent[]; structuredContent?: HookResult; isError?: boolean };
 
 type ToolsCallReply =
   | { jsonrpc: "2.0"; id: number; result: CallToolResult }
   | { jsonrpc: "2.0"; id: number; error: { code: number; message: string } };
+
+const text: JsonSchema = { type: "string" };
+const count: JsonSchema = { type: "integer" };
+const winner: JsonSchema = { type: "string", enum: ["A", "B", "tie"] };
+
+const object = (properties: Record<string, JsonSchema>): ObjectSchema => ({
+  type: "object",
+  properties,
+  required: Object.keys(properties),
+});
+
+const RESULT_SCHEMAS: Record<HookTool, ObjectSchema> = {
+  write_hooks: object({
+    status: { type: "string", enum: ["drafted"] },
+    creative_direction: text,
+    hooks: {
+      type: "array",
+      minItems: 1,
+      items: object({ picture: text, on_screen_text: text, speech: text, sound: text }),
+    },
+  }),
+  rank_hooks: object({
+    leaderboard: {
+      type: "array",
+      items: object({ index: count, wins: count, ties: count, losses: count, inconclusive: count }),
+    },
+    comparisons: { type: "array", items: object({ a: count, b: count, winner, reasoning: text }) },
+  }),
+  compare_hooks: object({ winner, reasoning: text }),
+};
 
 const SYSTEM =
   "You judge and write the first three seconds of short-form video ads. Reply with one JSON object and no other text.";
@@ -64,8 +100,10 @@ async function viaAttentionGrab({ tool, ...args }: HookRequest): Promise<HookRes
     },
   );
   if ("error" in reply) throw new Error(reply.error.message);
-  if (reply.result.isError) throw new Error(reply.result.content.map((block) => block.text).join(" "));
-  return reply.result.structuredContent;
+  const { content, structuredContent, isError } = reply.result;
+  const message = content.map((block) => block.text).join("");
+  if (isError) throw new Error(message);
+  return structuredContent ?? JSON.parse(message);
 }
 
 async function viaOpenModel(req: HookRequest): Promise<HookResult> {
@@ -78,10 +116,12 @@ async function viaOpenModel(req: HookRequest): Promise<HookResult> {
     ],
     tools: [],
   });
-  const text = message.content ?? "";
-  const result = parseJson<HookResult>(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
-  if (result === undefined) throw new HttpError(502, "The open model did not reply with a JSON object.");
-  return result;
+  const reply = message.content ?? "";
+  const json = parseJson<JsonObject>(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
+  if (json === undefined) throw new HttpError(502, "The open model did not reply with a JSON object.");
+  const result = checked<HookResult>(RESULT_SCHEMAS[req.tool], json);
+  if (!result.ok) throw new HttpError(502, `The open model replied in the wrong shape: ${result.error}`);
+  return result.args;
 }
 
 export async function runHook(req: HookRequest): Promise<HookResponse> {
