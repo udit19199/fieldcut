@@ -1,13 +1,14 @@
 import type { HookRequest, HookResponse } from "@/lib/contract";
 import { complete } from "./llm";
-import { callTool } from "./mcp";
 
 type HookResult = HookResponse["result"];
 
+type ToolReply = {
+  result: { isError?: boolean; structuredContent?: HookResult; content: [{ text: string }] };
+};
+
 const SYSTEM =
   "You judge and write the first three seconds of short-form video ads. Reply with one JSON object and no other text.";
-
-const POSITIONS = "Hooks are numbered from 1 in the order given.";
 
 function prompt(req: HookRequest): string {
   if (req.tool === "write_hooks") {
@@ -27,7 +28,7 @@ function prompt(req: HookRequest): string {
   }
   return [
     `Hooks: ${JSON.stringify(req.hooks)}`,
-    POSITIONS,
+    "Hooks are numbered from 1 in the order given.",
     req.context ? `Context: ${req.context}` : "",
     "Compare every pair once. In wins, ties and losses count each hook's results; inconclusive stays 0. Sort the leaderboard best first.",
     'Reply as {"leaderboard":[{"index":1,"wins":0,"ties":0,"losses":0,"inconclusive":0}],"comparisons":[{"a":1,"b":2,"winner":"a" or "b" or "tie","reasoning":"one sentence"}]}.',
@@ -38,6 +39,23 @@ function conclusive(result: HookResult): boolean {
   if ("comparisons" in result) return result.comparisons.some((c) => c.winner !== "inconclusive");
   if ("winner" in result) return result.winner !== "inconclusive";
   return true;
+}
+
+async function viaAttentionGrab({ tool, ...args }: HookRequest): Promise<HookResult> {
+  const res = await fetch(process.env.HOOKS_MCP_URL ?? "https://convictionlabs.ai/hook-model/mcp", {
+    method: "POST",
+    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: { name: tool, arguments: args },
+    }),
+    signal: AbortSignal.timeout(60000),
+  });
+  const { result } = (await res.json()) as ToolReply;
+  if (result.isError) throw new Error(result.content[0].text);
+  return result.structuredContent ?? (JSON.parse(result.content[0].text) as HookResult);
 }
 
 async function viaOpenModel(req: HookRequest): Promise<HookResult> {
@@ -55,8 +73,7 @@ async function viaOpenModel(req: HookRequest): Promise<HookResult> {
 }
 
 export async function runHook(req: HookRequest): Promise<HookResponse> {
-  const { tool, ...args } = req;
-  const remote = await callTool<HookResult>(tool, args).catch(() => null);
+  const remote = await viaAttentionGrab(req).catch(() => null);
   if (remote && conclusive(remote)) return { ranker: "attentiongrab", result: remote };
   return { ranker: "open-model", result: await viaOpenModel(req) };
 }

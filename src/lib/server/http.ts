@@ -7,23 +7,25 @@ export class HttpError extends Error {
   }
 }
 
-export function fail(status: number, message: string): Response {
-  return Response.json({ error: message }, { status });
+export const fail = (status: number, message: string): Response =>
+  Response.json({ error: message }, { status });
+
+export const handle =
+  (run: (req: Request) => Promise<unknown>) =>
+  (req: Request): Promise<Response> =>
+    run(req).then(
+      (body) => Response.json(body),
+      (error: Error) => fail(error instanceof HttpError ? error.status : 502, error.message),
+    );
+
+export async function readJson<T>(req: Request, maxBytes: number): Promise<T> {
+  const text = await req.text();
+  if (text.length > maxBytes) throw new HttpError(413, "Request too large.");
+  return JSON.parse(text) as T;
 }
 
-export function errorResponse(error: unknown): Response {
-  if (error instanceof HttpError) return fail(error.status, error.message);
-  return fail(502, error instanceof Error ? error.message : "Upstream request failed");
-}
-
-export async function postJson<T>(url: string, headers: Record<string, string>, body: unknown): Promise<T> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "content-type": "application/json", ...headers },
-    body: JSON.stringify(body),
-  }).catch((error: unknown) => {
-    throw new HttpError(502, error instanceof Error ? error.message : "Upstream request failed");
-  });
+export async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
   if (!res.ok) throw new HttpError(res.status, (await res.text()).slice(0, 500));
   return (await res.json()) as T;
 }
