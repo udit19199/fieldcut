@@ -2,9 +2,22 @@ import type { FalStatusResponse, FalSubmitRequest, FalSubmitResponse, GenModel }
 import { falInput, MODELS } from "@/lib/models";
 import { fetchJson, HttpError } from "./http";
 
-type QueueStatus = { status: "IN_QUEUE" | "IN_PROGRESS" | "COMPLETED"; error?: string };
+type QueueSubmit = {
+  request_id: string;
+  response_url: string;
+  status_url: string;
+  cancel_url: string;
+  queue_position: number;
+};
 
-type FalOutput = { video: { url: string } } | { images: [{ url: string }] };
+type QueueStatus =
+  | { status: "IN_QUEUE"; request_id: string; response_url: string; queue_position: number }
+  | { status: "IN_PROGRESS"; request_id: string; response_url: string }
+  | { status: "COMPLETED"; request_id: string; response_url: string; error?: string; error_type?: string };
+
+type VideoOutput = { video: { url: string } };
+
+type ImageOutput = { images: { url: string; width: number; height: number; content_type: string }[] };
 
 const baseUrl = () => process.env.FAL_BASE_URL ?? "https://queue.fal.run";
 
@@ -16,12 +29,21 @@ function findModel(modelId: string): GenModel {
 
 export async function falSubmit(req: FalSubmitRequest, key: string): Promise<FalSubmitResponse> {
   const model = findModel(req.modelId);
-  const reply = await fetchJson<{ request_id: string }>(`${baseUrl()}/${model.endpoint}`, {
+  const reply = await fetchJson<QueueSubmit>(`${baseUrl()}/${model.endpoint}`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Key ${key}` },
     body: JSON.stringify(falInput(model, req.input)),
   });
   return { requestId: reply.request_id };
+}
+
+async function output(model: GenModel, url: string, init: RequestInit): Promise<FalStatusResponse> {
+  if (model.kind === "text-to-image") {
+    const { images } = await fetchJson<ImageOutput>(url, init);
+    return { status: "done", imageUrl: images[0]?.url };
+  }
+  const { video } = await fetchJson<VideoOutput>(url, init);
+  return { status: "done", videoUrl: video.url };
 }
 
 export async function falStatus(modelId: string, requestId: string, key: string): Promise<FalStatusResponse> {
@@ -33,12 +55,8 @@ export async function falStatus(modelId: string, requestId: string, key: string)
   if (queue.status === "IN_QUEUE") return { status: "queued" };
   if (queue.status === "IN_PROGRESS") return { status: "running" };
   if (queue.error) return { status: "failed", error: queue.error };
-  const output = await fetchJson<FalOutput>(url, init).catch((error: HttpError) => {
-    if (error.status < 500) return error;
+  return output(model, url, init).catch((error: HttpError) => {
+    if (error.status < 500) return { status: "failed", error: error.message };
     throw error;
   });
-  if (output instanceof HttpError) return { status: "failed", error: output.message };
-  return "video" in output
-    ? { status: "done", videoUrl: output.video.url }
-    : { status: "done", imageUrl: output.images[0].url };
 }

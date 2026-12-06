@@ -66,17 +66,23 @@ Rules:
 - Work fast: put several tool calls in one reply when the later ones do not need ids or results from the earlier ones (for example a grade, a title and a frame check together).
 - Do only what was asked. When it is done, call finish.`;
 
-export async function callModel(request: LlmRequest, signal: AbortSignal): Promise<LlmResponse> {
-  const response = await fetch("/api/llm", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(request),
-    signal,
-  });
-  const body = (await response.json()) as LlmResponse | { error: string };
-  if ("error" in body) throw new Error(body.error);
-  return body;
+export async function fetchApi<T>(path: string, init: RequestInit): Promise<T> {
+  const response = await fetch(path, init);
+  if (response.ok) return response.json();
+  const { error }: { error: string } = await response.json();
+  throw new Error(error);
 }
+
+export const postApi = <T>(path: string, body: object, init: RequestInit = {}): Promise<T> =>
+  fetchApi<T>(path, {
+    ...init,
+    method: "POST",
+    headers: { ...init.headers, "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
+
+export const callModel = (request: LlmRequest, signal: AbortSignal): Promise<LlmResponse> =>
+  postApi<LlmResponse>("/api/llm", request, { signal });
 
 export async function frameDataUrl(blob: Blob, maxWidth: number): Promise<string> {
   const bitmap = await createImageBitmap(blob);

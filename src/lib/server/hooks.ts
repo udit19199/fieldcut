@@ -1,11 +1,18 @@
 import type { HookRequest, HookResponse } from "@/lib/contract";
+import { fetchJson, HttpError, parseJson } from "./http";
 import { complete } from "./llm";
 
 type HookResult = HookResponse["result"];
 
-type ToolReply = {
-  result: { isError?: boolean; structuredContent?: HookResult; content: [{ text: string }] };
-};
+type TextContent = { type: "text"; text: string };
+
+type CallToolResult =
+  | { content: TextContent[]; structuredContent: HookResult; isError?: false }
+  | { content: TextContent[]; isError: true };
+
+type ToolsCallReply =
+  | { jsonrpc: "2.0"; id: number; result: CallToolResult }
+  | { jsonrpc: "2.0"; id: number; error: { code: number; message: string } };
 
 const SYSTEM =
   "You judge and write the first three seconds of short-form video ads. Reply with one JSON object and no other text.";
@@ -23,7 +30,7 @@ function prompt(req: HookRequest): string {
       `Hook A: ${JSON.stringify(req.hook_a)}`,
       `Hook B: ${JSON.stringify(req.hook_b)}`,
       req.context ? `Context: ${req.context}` : "",
-      'Pick the hook that holds a viewer better. Reply as {"winner":"a" or "b" or "tie","reasoning":"two sentences"}.',
+      'Pick the hook that holds a viewer better. Reply as {"winner":"A" or "B" or "tie","reasoning":"two sentences"}.',
     ].join("\n");
   }
   return [
@@ -31,7 +38,7 @@ function prompt(req: HookRequest): string {
     "Hooks are numbered from 1 in the order given.",
     req.context ? `Context: ${req.context}` : "",
     "Compare every pair once. In wins, ties and losses count each hook's results; inconclusive stays 0. Sort the leaderboard best first.",
-    'Reply as {"leaderboard":[{"index":1,"wins":0,"ties":0,"losses":0,"inconclusive":0}],"comparisons":[{"a":1,"b":2,"winner":"a" or "b" or "tie","reasoning":"one sentence"}]}.',
+    'Reply as {"leaderboard":[{"index":1,"wins":0,"ties":0,"losses":0,"inconclusive":0}],"comparisons":[{"a":1,"b":2,"winner":"A" or "B" or "tie","reasoning":"one sentence"}]}.',
   ].join("\n");
 }
 
@@ -42,20 +49,23 @@ function conclusive(result: HookResult): boolean {
 }
 
 async function viaAttentionGrab({ tool, ...args }: HookRequest): Promise<HookResult> {
-  const res = await fetch(process.env.HOOKS_MCP_URL ?? "https://convictionlabs.ai/hook-model/mcp", {
-    method: "POST",
-    headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
-    body: JSON.stringify({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/call",
-      params: { name: tool, arguments: args },
-    }),
-    signal: AbortSignal.timeout(60000),
-  });
-  const { result } = (await res.json()) as ToolReply;
-  if (result.isError) throw new Error(result.content[0].text);
-  return result.structuredContent ?? (JSON.parse(result.content[0].text) as HookResult);
+  const reply = await fetchJson<ToolsCallReply>(
+    process.env.HOOKS_MCP_URL ?? "https://convictionlabs.ai/hook-model/mcp",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+      body: JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: tool, arguments: args },
+      }),
+      signal: AbortSignal.timeout(60000),
+    },
+  );
+  if ("error" in reply) throw new Error(reply.error.message);
+  if (reply.result.isError) throw new Error(reply.result.content.map((block) => block.text).join(" "));
+  return reply.result.structuredContent;
 }
 
 async function viaOpenModel(req: HookRequest): Promise<HookResult> {
@@ -69,7 +79,9 @@ async function viaOpenModel(req: HookRequest): Promise<HookResult> {
     tools: [],
   });
   const text = message.content ?? "";
-  return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as HookResult;
+  const result = parseJson<HookResult>(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+  if (result === undefined) throw new HttpError(502, "The open model did not reply with a JSON object.");
+  return result;
 }
 
 export async function runHook(req: HookRequest): Promise<HookResponse> {

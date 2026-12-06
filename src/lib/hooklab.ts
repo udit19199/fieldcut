@@ -1,13 +1,12 @@
-import { type AgentEvent, callModel, frameDataUrl, runAgent } from "./agent";
+import { type AgentEvent, callModel, frameDataUrl, postApi, runAgent } from "./agent";
 import type {
   ChatPart,
   Editor,
   Hook,
-  HookRankResult,
   HookRequest,
   HookResponse,
+  HookTool,
   HookVariant,
-  HookWriteResult,
   ModelId,
   ToolSpec,
 } from "./contract";
@@ -50,17 +49,10 @@ const DESCRIBE: ToolSpec = {
   },
 };
 
-async function askHooks(request: HookRequest, signal: AbortSignal): Promise<HookResponse> {
-  const response = await fetch("/api/hooks", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(request),
-    signal,
-  });
-  const body = (await response.json()) as HookResponse | { error: string };
-  if ("error" in body) throw new Error(body.error);
-  return body;
-}
+const askHooks = <Tool extends HookTool>(
+  request: Extract<HookRequest, { tool: Tool }>,
+  signal: AbortSignal,
+): Promise<HookResponse<Tool>> => postApi<HookResponse<Tool>>("/api/hooks", request, { signal });
 
 export async function describeFootage(
   run: Omit<LabRun, "update" | "brief" | "shots" | "projects">,
@@ -90,8 +82,7 @@ export async function describeFootage(
   return reply.message.content ?? "";
 }
 
-function hookText(hook: Hook | string): string {
-  if (typeof hook === "string") return hook;
+function hookText(hook: Hook): string {
   return `Picture: ${hook.picture}. On-screen text: ${hook.on_screen_text}. Speech: ${hook.speech}. Sound: ${hook.sound}.`;
 }
 
@@ -118,8 +109,8 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
     },
     signal,
   );
-  const ideas = (written.result as HookWriteResult).hooks?.slice(0, 3);
-  if (!ideas?.length)
+  const ideas = written.result.status === "drafted" ? written.result.hooks.slice(0, 3) : [];
+  if (!ideas.length)
     throw new Error("No opening ideas came back. Add the product, audience and offer to the brief.");
 
   const variants: HookVariant[] = ideas.map((idea, index) => ({
@@ -191,7 +182,7 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   if (ranked instanceof Error) {
     return { variants: [...variants], rankedBy: null, rationale: `Ranking failed: ${ranked.message}` };
   }
-  const result = ranked.result as HookRankResult;
+  const { result } = ranked;
   const order = [...result.leaderboard].sort((a, b) => b.wins - b.losses - (a.wins - a.losses));
   for (const [place, standing] of order.entries()) {
     const winner = ready[standing.index - 1];

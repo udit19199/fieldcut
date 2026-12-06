@@ -84,7 +84,7 @@ before(async () => {
         result: {
           leaderboard: [standing(2, 2, 0), standing(1, 1, 1), standing(3, 0, 2)],
           comparisons: [
-            { a: 1, b: 2, winner: "b", reasoning: "Hook 2 shows a face in the first second, unlike hook 3." },
+            { a: 1, b: 2, winner: "B", reasoning: "Hook 2 shows a face in the first second, unlike hook 3." },
             {
               a: 2,
               b: 3,

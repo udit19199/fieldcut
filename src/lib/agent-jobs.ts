@@ -1,4 +1,5 @@
 import { FAL_KEY } from "@/components/create/use-generation";
+import { fetchApi, postApi } from "./agent";
 import type { Clip, FalStatusResponse, FalSubmitResponse } from "./contract";
 import { clipFromFile, saveClip } from "./library";
 import type { GenPlan, JobView } from "./mcp-tools";
@@ -11,15 +12,6 @@ const POLL_MS = 2000;
 const GENERATION_LIMIT_MS = 900_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-async function errorText(response: Response): Promise<string> {
-  const body = await response.text();
-  try {
-    return (JSON.parse(body) as { error?: string }).error ?? body;
-  } catch {
-    return body || response.statusText;
-  }
-}
 
 export class Jobs {
   private jobs = new Map<string, Job>();
@@ -83,21 +75,13 @@ export async function generate(
   progress: (done: number) => void,
 ): Promise<Settle> {
   const headers = { "x-fal-key": key };
-  const submit = await fetch("/api/fal", {
-    method: "POST",
-    headers: { ...headers, "content-type": "application/json" },
-    body: JSON.stringify(plan.request),
-  });
-  if (!submit.ok) throw new Error(await errorText(submit));
-  const { requestId } = (await submit.json()) as FalSubmitResponse;
+  const { requestId } = await postApi<FalSubmitResponse>("/api/fal", plan.request, { headers });
   const query = new URLSearchParams({ modelId: plan.request.modelId, requestId });
   const deadline = Date.now() + GENERATION_LIMIT_MS;
   for (;;) {
     await sleep(POLL_MS);
     if (Date.now() > deadline) throw new Error("fal did not finish within 15 minutes.");
-    const response = await fetch(`/api/fal?${query}`, { headers });
-    if (!response.ok) throw new Error(await errorText(response));
-    const status = (await response.json()) as FalStatusResponse;
+    const status = await fetchApi<FalStatusResponse>(`/api/fal?${query}`, { headers });
     if (status.status === "failed") throw new Error(status.error ?? "The model could not make this.");
     if (status.status !== "done") {
       progress(status.status === "running" ? 0.5 : 0.1);

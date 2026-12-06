@@ -107,14 +107,22 @@ export type LlmResponse = {
   servedBy: string;
 };
 
-export type Hook = { picture: string; on_screen_text: string; speech: string; sound: string };
+export type Hook = { picture: string; on_screen_text: string; speech: string; sound: string; angle?: string };
 
 export type HookRequest =
   | { tool: "write_hooks"; brief: string; count: 1 | 2 | 3; language: "english" | "hinglish" | "hindi" }
   | { tool: "rank_hooks"; hooks: Hook[]; context?: string }
   | { tool: "compare_hooks"; hook_a: Hook; hook_b: Hook; context?: string };
 
-export type HookComparison = { a: number; b: number; winner: string; reasoning: string };
+export type HookTool = HookRequest["tool"];
+
+export type HookCompareResult = {
+  winner: "A" | "B" | "tie" | "inconclusive";
+  swap_consistent?: boolean;
+  reasoning: string;
+};
+
+export type HookComparison = HookCompareResult & { a: number; b: number };
 
 export type HookStanding = {
   index: number;
@@ -124,20 +132,21 @@ export type HookStanding = {
   inconclusive: number;
 };
 
-export type HookCompareResult = { winner: string; reasoning: string };
-
 export type HookRankResult = { leaderboard: HookStanding[]; comparisons: HookComparison[] };
 
-export type HookWriteResult = {
-  status: "drafted" | "needs_context";
-  creative_direction?: string;
-  hooks?: Hook[];
-  questions?: string[];
+export type HookWriteResult =
+  | { status: "drafted"; creative_direction: string; hooks: Hook[] }
+  | { status: "needs_context"; questions: string[] };
+
+export type HookResults = {
+  write_hooks: HookWriteResult;
+  rank_hooks: HookRankResult;
+  compare_hooks: HookCompareResult;
 };
 
-export type HookResponse = {
+export type HookResponse<Tool extends HookTool = HookTool> = {
   ranker: "attentiongrab" | "open-model";
-  result: HookWriteResult | HookRankResult | HookCompareResult;
+  result: HookResults[Tool];
 };
 
 export type ModelKind = "text-to-video" | "image-to-video" | "text-to-image";

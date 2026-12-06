@@ -1,16 +1,51 @@
 import { CHAT_MODELS } from "@/lib/chat-models";
-import type { LlmRequest, LlmResponse, ModelId, ToolCall } from "@/lib/contract";
+import type { ChatMessage, LlmRequest, LlmResponse, ModelId, ToolCall, ToolSpec } from "@/lib/contract";
 import { fetchJson, HttpError } from "./http";
 
-type Reply = {
-  model?: string;
-  choices: { message: { content: string | null; tool_calls?: ToolCall[]; reasoning_content?: string } }[];
+type FunctionTool = {
+  type: "function";
+  function: { name: string; description: string; parameters: ToolSpec["parameters"] };
+};
+
+type ChatCompletionRequest = { model: string; messages: ChatMessage[]; tools?: FunctionTool[] };
+
+type ChatCompletion = {
+  id: string;
+  object: "chat.completion";
+  created: number;
+  model: string;
+  choices: {
+    index: number;
+    message: {
+      role: "assistant";
+      content: string | null;
+      tool_calls?: ToolCall[];
+      reasoning_content?: string;
+    };
+    finish_reason: "stop" | "length" | "tool_calls" | "content_filter";
+  }[];
+  usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+};
+
+const FALLBACK: Record<ModelId, ModelId> = {
+  "deepseek-v4.1-flash": "glm-5.3-flash",
+  "glm-5.3-flash": "deepseek-v4.1-flash",
 };
 
 async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<LlmResponse> {
   const base = process.env.OPENCODE_BASE_URL ?? "https://opencode.ai/inference/go/openai/v1";
   const index = CHAT_MODELS.findIndex((entry) => entry.id === model);
-  const reply = await fetchJson<Reply>(`${base}/chat/completions`, {
+  const body: ChatCompletionRequest = {
+    model: process.env.MODEL_OVERRIDES?.split(",")[index] ?? model,
+    messages: req.messages,
+    tools: req.tools.length
+      ? req.tools.map(({ name, description, parameters }) => ({
+          type: "function",
+          function: { name, description, parameters },
+        }))
+      : undefined,
+  };
+  const reply = await fetchJson<ChatCompletion>(`${base}/chat/completions`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -18,16 +53,7 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
       "user-agent": "fieldcut/0.1",
       "x-opencode-session": req.session,
     },
-    body: JSON.stringify({
-      model: process.env.MODEL_OVERRIDES?.split(",")[index] ?? model,
-      messages: req.messages,
-      tools: req.tools.length
-        ? req.tools.map(({ name, description, parameters }) => ({
-            type: "function",
-            function: { name, description, parameters },
-          }))
-        : undefined,
-    }),
+    body: JSON.stringify(body),
   });
   const choice = reply.choices[0];
   if (!choice) throw new HttpError(502, `${model} returned no choice.`);
@@ -40,17 +66,14 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
       reasoning_content,
     },
     model,
-    servedBy: reply.model ?? model,
+    servedBy: reply.model,
   };
 }
 
 export async function complete(req: LlmRequest): Promise<LlmResponse> {
   const key = req.userKey ?? String(process.env.OPENCODE_API_KEY);
-  try {
-    return await callModel(req, req.model, key);
-  } catch (error) {
+  return callModel(req, req.model, key).catch((error: Error) => {
     if (!(error instanceof HttpError && (error.status === 429 || error.status >= 500))) throw error;
-    const other = CHAT_MODELS.find((entry) => entry.id !== req.model) as (typeof CHAT_MODELS)[number];
-    return callModel(req, other.id, key);
-  }
+    return callModel(req, FALLBACK[req.model], key);
+  });
 }

@@ -1,6 +1,6 @@
 import type { FalSubmitRequest } from "@/lib/contract";
 import { falStatus, falSubmit } from "@/lib/server/fal";
-import { HttpError, handle } from "@/lib/server/http";
+import { HttpError, handle, readJson } from "@/lib/server/http";
 
 function falKey(req: Request): string {
   const key = req.headers.get("x-fal-key");
@@ -11,7 +11,7 @@ function falKey(req: Request): string {
 
 export const POST = handle(async (req) => {
   const key = falKey(req);
-  return falSubmit((await req.json()) as FalSubmitRequest, key);
+  return falSubmit(await readJson<FalSubmitRequest>(req, 4_000_000), key);
 });
 
 export const GET = handle(async (req) => {

@@ -224,7 +224,7 @@ test("hooks: a conclusive rank is returned as attentiongrab with the right MCP c
       { index: 1, wins: 1, ties: 0, losses: 1, inconclusive: 0 },
       { index: 3, wins: 0, ties: 0, losses: 2, inconclusive: 0 },
     ],
-    comparisons: [{ a: 1, b: 2, winner: "b", reasoning: "Clearer proof." }],
+    comparisons: [{ a: 1, b: 2, winner: "B", reasoning: "Clearer proof." }],
   };
   upstream.mcp = () => [200, mcpReply(structured)];
   const res = await hookCall({
@@ -246,7 +246,7 @@ test("hooks: rank fixture (all inconclusive) falls back to the open model", asyn
   upstream.mcp = replay;
   const open = {
     leaderboard: [{ index: 1, wins: 1, ties: 0, losses: 0, inconclusive: 0 }],
-    comparisons: [{ a: 1, b: 2, winner: "a", reasoning: "Stronger picture." }],
+    comparisons: [{ a: 1, b: 2, winner: "A", reasoning: "Stronger picture." }],
   };
   upstream.opencode = () => [200, { choices: [{ message: { content: `Here:\n${JSON.stringify(open)}` } }] }];
   const res = await hookCall({ tool: "rank_hooks", hooks: [hookA, hookB] });
@@ -259,15 +259,15 @@ test("hooks: rank fixture (all inconclusive) falls back to the open model", asyn
 test("hooks: compare fixture falls back, a conclusive compare does not", async () => {
   upstream.opencode = () => [
     200,
-    { choices: [{ message: { content: '{"winner":"b","reasoning":"Proof wins."}' } }] },
+    { choices: [{ message: { content: '{"winner":"B","reasoning":"Proof wins."}' } }] },
   ];
   upstream.mcp = replay;
   const fallback = await (await hookCall({ tool: "compare_hooks", hook_a: hookA, hook_b: hookB })).json();
   assert.equal(fallback.ranker, "open-model");
-  assert.equal(fallback.result.winner, "b");
-  upstream.mcp = () => [200, mcpReply({ winner: "a", reasoning: "Sharper." })];
+  assert.equal(fallback.result.winner, "B");
+  upstream.mcp = () => [200, mcpReply({ winner: "A", reasoning: "Sharper." })];
   const direct = await (await hookCall({ tool: "compare_hooks", hook_a: hookA, hook_b: hookB })).json();
-  assert.deepEqual(direct, { ranker: "attentiongrab", result: { winner: "a", reasoning: "Sharper." } });
+  assert.deepEqual(direct, { ranker: "attentiongrab", result: { winner: "A", reasoning: "Sharper." } });
 });
 
 test("hooks: write_hooks error fixture falls back, a drafted reply passes through", async () => {
@@ -300,7 +300,7 @@ test("hooks: an MCP HTTP failure falls back", async () => {
 });
 
 test("hooks: 20 per IP per day", async () => {
-  upstream.mcp = () => [200, mcpReply({ winner: "a", reasoning: "x" })];
+  upstream.mcp = () => [200, mcpReply({ winner: "A", reasoning: "x" })];
   const ip = newIp();
   const body = { tool: "compare_hooks", hook_a: hookA, hook_b: hookB };
   for (let i = 0; i < 20; i++) assert.equal((await hookCall(body, ip)).status, 200);
