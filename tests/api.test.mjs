@@ -440,6 +440,20 @@ test("fal: image-to-video inputs carry the start image", async () => {
   assert.equal(seen.fal[0].body.duration, "5");
   assert.equal(seen.fal[1].url, "/fal/alibaba/wan-3.0/image-to-video");
   assert.equal(seen.fal[1].body.start_image_url, "https://example.com/a.png");
+  assert.equal(seen.fal[1].body.audio, false);
+});
+
+test("fal: Wan text to video turns generated audio off", async () => {
+  seen.fal.length = 0;
+  upstream.fal = () => [200, { request_id: "req-3" }];
+  await post(fal, "/api/fal", { modelId: "wan-3-t2v", input: genInput }, falHeaders);
+  assert.deepEqual(seen.fal[0].body, {
+    prompt: "A car vent clip",
+    aspect_ratio: "9:16",
+    resolution: "720p",
+    duration: 5,
+    audio: false,
+  });
 });
 
 test("fal: missing key is 401, unknown model is 400", async () => {

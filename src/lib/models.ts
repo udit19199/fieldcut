@@ -107,7 +107,14 @@ type FalInput =
       duration: number;
       generate_audio_switch: false;
     }
-  | { prompt: string; aspect_ratio: string; resolution: string; duration: number; start_image_url?: string }
+  | {
+      prompt: string;
+      aspect_ratio: string;
+      resolution: string;
+      duration: number;
+      audio: false;
+      start_image_url?: string;
+    }
   | { prompt: string; aspect_ratio: string; duration: string; generate_audio: false }
   | { prompt: string; start_image_url?: string; duration: string; generate_audio: false }
   | { prompt: string; image_size?: Size };
@@ -124,9 +131,16 @@ export function falInput(model: GenModel, input: GenInput): FalInput {
         generate_audio_switch: false,
       };
     case "wan-3-t2v":
-      return { prompt, aspect_ratio: aspect, resolution, duration: durationS };
+      return { prompt, aspect_ratio: aspect, resolution, duration: durationS, audio: false };
     case "wan-3-i2v":
-      return { prompt, aspect_ratio: aspect, resolution, duration: durationS, start_image_url: imageUrl };
+      return {
+        prompt,
+        aspect_ratio: aspect,
+        resolution,
+        duration: durationS,
+        audio: false,
+        start_image_url: imageUrl,
+      };
     case "kling-v3-t2v":
       return { prompt, aspect_ratio: aspect, duration: String(durationS), generate_audio: false };
     case "kling-v3-i2v":
