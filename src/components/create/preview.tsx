@@ -3,7 +3,7 @@
 import { formatDuration, formatPrice } from "../format";
 import { IconRefresh, IconX } from "../icons";
 import { CardGridItem } from "../media/card-grid-parts";
-import { button, FRAME } from "../ui";
+import { button, FRAME, tag } from "../ui";
 import { dismissJob, isActive, type Job, type JobPhase, retryJob, useElapsed } from "./use-generation";
 
 const PHASE_TEXT: Record<JobPhase, string> = {
@@ -22,10 +22,10 @@ function Placeholder({ aspect }: { aspect: string }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center p-2">
       <div
-        className={`pending relative flex max-h-full max-w-full items-center justify-center rounded-lg shadow-[inset_0_0_0_1px_var(--color-line-2)] ${wide ? "w-full" : "h-full"}`}
+        className={`pending relative flex max-h-full max-w-full items-center justify-center rounded-sm border border-line ${wide ? "w-full" : "h-full"}`}
         style={{ aspectRatio: `${width} / ${height}` }}
       >
-        <span className="font-mono text-meta whitespace-nowrap text-faint tnum">{aspect}</span>
+        <span className="text-tag whitespace-nowrap text-muted">{aspect}</span>
       </div>
     </div>
   );
@@ -46,36 +46,34 @@ export function PendingTile({ job }: { job: Job }) {
     .join(" · ");
 
   return (
-    <article className="enter flex flex-col gap-2.5" aria-busy={active}>
+    <article className="enter flex flex-col gap-3" aria-busy={active}>
       <div className={FRAME}>
         {active ? (
           <>
             <Placeholder aspect={input.aspect} />
-            <span className="absolute top-3.5 left-3.5 flex items-center gap-1.5 rounded-full bg-black/50 px-2 py-1 text-meta font-medium backdrop-blur-sm">
-              <span className="spinner size-3 text-accent" />
+            <span className={`absolute top-3 left-3 gap-1.5 ${tag}`}>
+              <span className="spinner size-2.5" />
               {PHASE_TEXT[job.phase]}
             </span>
-            <span className="absolute right-3.5 bottom-3.5 rounded-full bg-black/50 px-1.5 py-0.5 font-mono text-meta text-muted tnum backdrop-blur-sm">
-              {formatDuration(elapsed)}
-            </span>
+            <span className={`absolute right-3 bottom-3 ${tag}`}>{formatDuration(elapsed)}</span>
             <span className="indeterminate absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" />
             <CardGridItem
               value={`${job.id}:cancel`}
               type="button"
               aria-label="Cancel this generation"
               onClick={() => dismissJob(job.id)}
-              className="press hit absolute top-3 right-3 flex size-7 items-center justify-center rounded-md bg-black/50 text-muted backdrop-blur-sm hover:bg-black/70 hover:text-text"
+              className="press hit absolute top-2 right-2 flex size-7 items-center justify-center rounded-md border border-line bg-bg text-muted hover:border-line-strong hover:text-text"
             >
               <IconX />
             </CardGridItem>
           </>
         ) : (
-          <div className="absolute inset-0 flex flex-col gap-1.5 p-3">
-            <span className="flex items-center gap-1.5 text-meta font-medium text-danger">
+          <div className="absolute inset-0 flex flex-col gap-2 p-3">
+            <span className="flex items-center gap-1.5 text-meta text-danger">
               <IconX />
               Failed
             </span>
-            <p className="line-clamp-2 text-meta break-words text-muted" title={job.error}>
+            <p className="line-clamp-2 text-tag break-words text-muted" title={job.error}>
               {job.error}
             </p>
             <div className="mt-auto flex gap-1.5">
@@ -100,11 +98,11 @@ export function PendingTile({ job }: { job: Job }) {
           </div>
         )}
       </div>
-      <div className="min-w-0 px-0.5">
-        <h3 className="truncate text-label font-medium" title={input.prompt}>
+      <div className="min-w-0">
+        <h3 className="truncate text-meta" title={input.prompt}>
           {firstLine}
         </h3>
-        <p className="truncate text-meta text-faint tnum">{meta}</p>
+        <p className="truncate text-tag text-muted">{meta}</p>
       </div>
     </article>
   );

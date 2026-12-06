@@ -48,7 +48,7 @@ export function StartImage({
     <>
       {image ? (
         <span className={`${chip(true)} pr-1`}>
-          <span className="relative size-5 overflow-hidden rounded-[4px]">
+          <span className="relative size-5 overflow-hidden rounded-sm">
             {image.posterUrl && (
               <Picture src={image.posterUrl} alt="" sizes="20px" className="object-cover" />
             )}
@@ -58,7 +58,7 @@ export function StartImage({
             type="button"
             aria-label="Remove the start image"
             onClick={() => onChange(null)}
-            className="press flex size-6 items-center justify-center rounded-md text-faint hover:text-text"
+            className="press flex size-6 items-center justify-center rounded-sm text-muted hover:text-text"
           >
             <IconX />
           </button>
@@ -73,7 +73,7 @@ export function StartImage({
         <Files
           accept="image/*"
           onFiles={upload}
-          className="float flex w-[min(92vw,600px)] flex-col gap-4 rounded-2xl p-5"
+          className="float flex w-[min(92vw,600px)] flex-col gap-4 rounded-lg p-4"
         >
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-h2">Start image</h2>
@@ -82,11 +82,10 @@ export function StartImage({
               Upload an image
             </PickFiles>
           </div>
-          <p className="text-muted">Image to video models animate from this frame.</p>
           {choices.length === 0 ? (
             <DropBox
               label="Choose an image"
-              className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-center text-muted data-dragging:border-accent data-dragging:bg-accent/10"
+              className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line text-center text-meta text-muted hover:border-line-strong data-dragging:border-line-strong data-dragging:bg-raised"
             >
               <IconUpload />
               Drop an image here, or make one with FLUX 2
@@ -97,7 +96,7 @@ export function StartImage({
                 <li key={clip.id}>
                   <button
                     type="button"
-                    className="press media-frame relative block aspect-square w-full overflow-hidden rounded-lg bg-raised"
+                    className="press media-frame relative block aspect-square w-full overflow-hidden rounded-md bg-raised hover:border-line-strong"
                     onClick={() => {
                       onChange(clip);
                       setOpen(false);
@@ -111,7 +110,7 @@ export function StartImage({
               ))}
             </ul>
           )}
-          {error && <p className="text-danger">{error}</p>}
+          {error && <p className="text-meta text-danger">{error}</p>}
         </Files>
       </Modal>
     </>

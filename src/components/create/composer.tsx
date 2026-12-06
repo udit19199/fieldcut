@@ -47,17 +47,6 @@ const MODEL_OPTIONS: Option<string>[] = [...MODELS]
         : `${formatPrice(model.pricePerSecond ?? 0)}/s`,
   }));
 
-function AspectGlyph({ aspect }: { aspect: string }) {
-  const [w = 0, h = 0] = aspect.split(":").map(Number);
-  if (!w || !h) return null;
-  const scale = 12 / Math.max(w, h);
-  return (
-    <span aria-hidden="true" className="flex size-3.5 items-center justify-center">
-      <span className="rounded-[2px] border border-current" style={{ width: w * scale, height: h * scale }} />
-    </span>
-  );
-}
-
 export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   useIdlePreload(preloadKeyField);
   const value = useStore(settings);
@@ -112,7 +101,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   return (
     <form
       aria-label="Generate"
-      className="glass grid grid-cols-[1fr_auto] items-end gap-1 rounded-[20px] p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent"
+      className="glass grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -136,15 +125,15 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
         }}
         placeholder={isImage ? "Describe the image…" : "Describe the shot…"}
         aria-invalid={problem !== null && !input.prompt}
-        className="field-sizing-content col-start-1 row-start-1 max-h-36 min-h-11 w-full md:col-span-2 resize-none bg-transparent px-2.5 pt-2.5 pb-1 text-base text-text outline-none placeholder:text-faint md:text-[15px]"
+        className="field-sizing-content col-span-2 row-start-1 max-h-36 min-h-11 w-full resize-none bg-transparent px-2 pt-2 pb-1 text-field text-text outline-none placeholder:text-faint md:text-body"
       />
       <p
         aria-live="polite"
-        className={`col-span-2 row-start-2 px-2.5 text-meta text-danger ${problem ? "" : "sr-only"}`}
+        className={`col-span-2 row-start-2 px-2 text-meta text-danger ${problem ? "" : "sr-only"}`}
       >
         {problem}
       </p>
-      <div className="col-span-2 row-start-3 flex min-w-0 flex-wrap items-center gap-1.5 md:col-span-1">
+      <div className="fade-x no-scrollbar col-start-1 row-start-3 -m-1 flex min-w-0 items-center gap-1.5 overflow-x-auto p-1 md:flex-wrap md:overflow-visible">
         <ChipMenu
           label="Model"
           display={MODEL_OPTIONS.find((option) => option.value === model.id)?.label ?? model.label}
@@ -168,7 +157,6 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
         )}
         <ChipMenu
           label="Aspect"
-          icon={<AspectGlyph aspect={input.aspect} />}
           display={input.aspect}
           options={model.aspects.map((aspect) => ({ value: aspect, label: aspect }))}
           value={input.aspect}
@@ -213,7 +201,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
               <span className="hidden sm:inline">fal key</span>
               <span
                 aria-hidden="true"
-                className={`size-1.5 rounded-full ${falKey ? "bg-accent" : "bg-faint/50"}`}
+                className={`size-1.5 rounded-full ${falKey ? "bg-success" : "bg-faint"}`}
               />
             </>
           }
@@ -229,11 +217,11 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
       </div>
       <button
         type="submit"
-        className="press col-start-2 row-start-1 flex h-10 shrink-0 items-center gap-2 rounded-xl bg-accent pr-3 pl-3.5 text-body font-semibold text-accent-ink hover:bg-[#d6fa80] md:row-start-3"
+        className="press col-start-2 row-start-3 flex h-9 shrink-0 items-center gap-2 self-end rounded-md bg-accent pr-1.5 pl-3 text-meta font-medium text-accent-ink hover:bg-[#d6fa80]"
       >
         {pending && <span className="spinner size-3.5" />}
         Generate
-        <span className="rounded-md bg-black/10 px-1.5 py-0.5 text-label font-medium">
+        <span className="rounded-sm bg-black/10 px-1.5 py-0.5">
           <Ticker text={formatPrice(cost)} />
         </span>
       </button>
