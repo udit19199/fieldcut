@@ -3,6 +3,7 @@ import type { RelayCommand, RelayOutcome, RelayPoll } from "@/lib/mcp-tools";
 const SEEN_MS = 30_000;
 const IDLE_MS = 3_600_000;
 const SWEEP_MS = 60_000;
+const MAX_ENTRIES = 10_000;
 
 export const SESSION_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
 
@@ -20,10 +21,12 @@ function memoryStore() {
   let sweptAt = 0;
 
   const sweep = (now: number) => {
-    if (now - sweptAt < SWEEP_MS) return;
+    const full = entries.size >= MAX_ENTRIES;
+    if (!full && now - sweptAt < SWEEP_MS) return;
     sweptAt = now;
+    const idleMs = full ? SEEN_MS : IDLE_MS;
     for (const [session, found] of entries) {
-      if (now - found.touchedAt > IDLE_MS && found.pending.size === 0 && !found.waiter)
+      if (now - found.touchedAt > idleMs && found.pending.size === 0 && !found.waiter)
         entries.delete(session);
     }
   };
