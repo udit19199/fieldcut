@@ -1,5 +1,5 @@
 import type { RelayOutcome } from "@/lib/mcp-tools";
-import { fail } from "@/lib/server/http";
+import { fail, parseJson } from "@/lib/server/http";
 import { relay, SESSION_PATTERN } from "@/lib/server/relay";
 
 export async function POST(
@@ -10,7 +10,8 @@ export async function POST(
   if (!SESSION_PATTERN.test(session)) return fail(404, "Unknown link.");
   const text = await req.text();
   if (text.length > 4_000_000) return fail(413, "Result too large.");
-  const { id, outcome } = JSON.parse(text) as { id: string; outcome: RelayOutcome };
-  relay.resolve(session, id, outcome);
+  const body = parseJson<{ id: string; outcome: RelayOutcome }>(text);
+  if (body === undefined) return fail(400, "The result is not JSON.");
+  relay.resolve(session, body.id, body.outcome);
   return new Response(null, { status: 204 });
 }

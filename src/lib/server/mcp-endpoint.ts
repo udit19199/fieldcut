@@ -1,4 +1,5 @@
 import { EDITOR_TOOLS, MCP_TOOLS } from "@/lib/mcp-tools";
+import { parseJson } from "./http";
 import { callTool } from "./mcp-calls";
 import { relay, SESSION_PATTERN } from "./relay";
 
@@ -151,7 +152,9 @@ export async function handleMcp(req: Request, session: string | null): Promise<R
   }
   const text = await req.text();
   if (text.length > MAX_BODY) return rpcError(null, -32600, "Request too large", 413);
-  const request = JSON.parse(text) as RpcRequest;
+  const request = parseJson<RpcRequest | RpcRequest[]>(text);
+  if (request === undefined) return rpcError(null, -32700, "Parse error: the body is not JSON");
+  if (Array.isArray(request)) return rpcError(null, -32600, "Batches are not supported; send one request");
   if (request.id === undefined) return new Response(null, { status: 202 });
   const id = request.id;
   try {

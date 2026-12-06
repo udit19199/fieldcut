@@ -446,3 +446,22 @@ test("relay: an idle session is evicted", async () => {
     mock.timers.reset();
   }
 });
+
+test("mcp: malformed JSON gets -32700 and a batch gets -32600, both answered at once", async () => {
+  const broken = await mcpPost(TOKEN, "{not json");
+  assert.equal(broken.status, 200);
+  assert.deepEqual(await broken.json(), {
+    jsonrpc: "2.0",
+    id: null,
+    error: { code: -32700, message: "Parse error: the body is not JSON" },
+  });
+  const batch = await mcpPost(TOKEN, [{ jsonrpc: "2.0", id: 1, method: "ping" }]);
+  const body = await batch.json();
+  assert.equal(body.error.code, -32600);
+  assert.equal(body.id, null);
+  const result = await relayResult.POST(
+    new Request(`http://localhost/api/relay/${TOKEN}/result`, { method: "POST", body: "{not json" }),
+    ctx(TOKEN),
+  );
+  assert.equal(result.status, 400);
+});
