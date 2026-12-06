@@ -14,6 +14,17 @@ const SHORTCUTS: [string, string][] = [
   ["esc", "Close a menu or dialog"],
 ];
 
+const TRY: [string, string, string, string][] = [
+  [
+    "01",
+    "/edit?sample=car-fragrance",
+    "Edit the sample",
+    " and type a change, such as “cut the first 2 seconds and add a title”.",
+  ],
+  ["02", "/library", "Upload your own clip", " and edit it the same way. It stays in your browser."],
+  ["03", "/create", "Generate a shot", " with your own fal.ai key, then open it in the editor."],
+];
+
 export default function AboutPage() {
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-12 px-4 py-10 md:px-6 md:py-16">
@@ -31,6 +42,27 @@ export default function AboutPage() {
           cuts three different openings of an advert, exports a preview of each and ranks them.
         </p>
       </div>
+      <section aria-labelledby="try" className="flex flex-col gap-3">
+        <h2 id="try" className="text-h2">
+          How to test it
+        </h2>
+        <ol className="card divide-y divide-line-soft rounded-lg">
+          {TRY.map(([step, href, label, rest]) => (
+            <li key={step} className="flex gap-4 px-4 py-2.5 text-meta text-soft">
+              <span className="font-mono text-muted tnum">{step}</span>
+              <span>
+                <IntentLink
+                  href={href}
+                  className="text-text underline decoration-line-strong underline-offset-4 hover:decoration-text"
+                >
+                  {label}
+                </IntentLink>
+                {rest}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </section>
       <section aria-labelledby="keys" className="flex flex-col gap-3">
         <h2 id="keys" className="text-h2">
           Keyboard
