@@ -7,6 +7,6 @@ export async function GET(req: Request, ctx: RouteContext<"/api/relay/[session]/
   if (foreignOrigin(req)) return fail(403, "Origin not allowed.");
   const { session } = await ctx.params;
   if (!SESSION_PATTERN.test(session)) return fail(404, "Unknown link.");
-  const poll = await relay.next(session, 20_000, req.signal);
+  const poll = await relay.next(session, 12_000, req.signal);
   return Response.json(poll, { headers: { "cache-control": "no-store" } });
 }
