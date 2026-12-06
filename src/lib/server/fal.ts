@@ -19,11 +19,13 @@ type VideoOutput = { video: { url: string } };
 
 type ImageOutput = { images: { url: string; width: number; height: number; content_type: string }[] };
 
+const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const baseUrl = () => process.env.FAL_BASE_URL ?? "https://queue.fal.run";
 
 function findModel(modelId: string): GenModel {
   const model = MODELS.find((m) => m.id === modelId);
-  if (!model) throw new HttpError(400, `Unknown model ${modelId}`);
+  if (!model) throw new HttpError(400, "Unknown model.");
   return model;
 }
 
@@ -48,8 +50,9 @@ async function output(model: GenModel, url: string, init: RequestInit): Promise<
 
 export async function falStatus(modelId: string, requestId: string, key: string): Promise<FalStatusResponse> {
   const model = findModel(modelId);
+  if (!REQUEST_ID.test(requestId)) throw new HttpError(400, "requestId must be a fal request UUID.");
   const app = model.endpoint.split("/").slice(0, 2).join("/");
-  const url = `${baseUrl()}/${app}/requests/${encodeURIComponent(requestId)}`;
+  const url = `${baseUrl()}/${app}/requests/${requestId}`;
   const init = { headers: { authorization: `Key ${key}` } };
   const queue = await fetchJson<QueueStatus>(`${url}/status`, init);
   if (queue.status === "IN_QUEUE") return { status: "queued" };

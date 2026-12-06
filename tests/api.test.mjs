@@ -449,26 +449,46 @@ test("fal: missing key is 401, unknown model is 400", async () => {
   assert.equal(unknown.status, 400);
 });
 
+test("fal: status needs a UUID requestId and a listed modelId", async () => {
+  seen.fal.length = 0;
+  for (const [modelId, requestId] of [
+    ["wan-3-t2v", "../../other-app/requests/x"],
+    ["wan-3-t2v", "r1"],
+    ["fal-ai/any-model", "00000000-0000-4000-8000-000000000001"],
+    ["toString", "00000000-0000-4000-8000-000000000001"],
+  ]) {
+    assert.equal((await falGet(modelId, encodeURIComponent(requestId))).status, 400);
+  }
+  assert.equal(seen.fal.length, 0);
+});
+
 test("fal: status maps queue states and fetches the result when completed", async () => {
   seen.fal.length = 0;
   upstream.fal = () => [200, { status: "IN_QUEUE", queue_position: 1 }];
-  assert.deepEqual(await (await falGet("wan-3-t2v", "r1")).json(), { status: "queued" });
-  assert.equal(seen.fal[0].url, "/fal/alibaba/wan-3.0/requests/r1/status");
+  assert.deepEqual(await (await falGet("wan-3-t2v", "00000000-0000-4000-8000-000000000001")).json(), {
+    status: "queued",
+  });
+  assert.equal(seen.fal[0].url, "/fal/alibaba/wan-3.0/requests/00000000-0000-4000-8000-000000000001/status");
   assert.equal(seen.fal[0].headers.authorization, "Key visitor-fal");
   upstream.fal = () => [200, { status: "IN_PROGRESS" }];
-  assert.deepEqual(await (await falGet("wan-3-t2v", "r1")).json(), { status: "running" });
+  assert.deepEqual(await (await falGet("wan-3-t2v", "00000000-0000-4000-8000-000000000001")).json(), {
+    status: "running",
+  });
   seen.fal.length = 0;
   upstream.fal = (entry) =>
     entry.url.endsWith("/status")
       ? [200, { status: "COMPLETED" }]
       : [200, { video: { url: "https://cdn.example.com/v.mp4" } }];
-  assert.deepEqual(await (await falGet("kling-v3-t2v", "r2")).json(), {
+  assert.deepEqual(await (await falGet("kling-v3-t2v", "00000000-0000-4000-8000-000000000002")).json(), {
     status: "done",
     videoUrl: "https://cdn.example.com/v.mp4",
   });
   assert.deepEqual(
     seen.fal.map((e) => e.url),
-    ["/fal/fal-ai/kling-video/requests/r2/status", "/fal/fal-ai/kling-video/requests/r2"],
+    [
+      "/fal/fal-ai/kling-video/requests/00000000-0000-4000-8000-000000000002/status",
+      "/fal/fal-ai/kling-video/requests/00000000-0000-4000-8000-000000000002",
+    ],
   );
 });
 
@@ -477,7 +497,7 @@ test("fal: image models return imageUrl", async () => {
     entry.url.endsWith("/status")
       ? [200, { status: "COMPLETED" }]
       : [200, { images: [{ url: "https://cdn.example.com/i.png" }] }];
-  assert.deepEqual(await (await falGet("flux-2-t2i", "r3")).json(), {
+  assert.deepEqual(await (await falGet("flux-2-t2i", "00000000-0000-4000-8000-000000000003")).json(), {
     status: "done",
     imageUrl: "https://cdn.example.com/i.png",
   });
@@ -485,16 +505,16 @@ test("fal: image models return imageUrl", async () => {
 
 test("fal: failures are reported as failed", async () => {
   upstream.fal = () => [200, { status: "COMPLETED", error: "content policy", error_type: "x" }];
-  assert.deepEqual(await (await falGet("wan-3-t2v", "r4")).json(), {
+  assert.deepEqual(await (await falGet("wan-3-t2v", "00000000-0000-4000-8000-000000000004")).json(), {
     status: "failed",
     error: "content policy",
   });
   upstream.fal = (entry) =>
     entry.url.endsWith("/status") ? [200, { status: "COMPLETED" }] : [422, { detail: "bad output" }];
-  const json = await (await falGet("wan-3-t2v", "r5")).json();
+  const json = await (await falGet("wan-3-t2v", "00000000-0000-4000-8000-000000000005")).json();
   assert.equal(json.status, "failed");
   upstream.fal = () => [401, { detail: "invalid key" }];
-  assert.equal((await falGet("wan-3-t2v", "r6")).status, 401);
+  assert.equal((await falGet("wan-3-t2v", "00000000-0000-4000-8000-000000000006")).status, 401);
 });
 
 const TOKEN = "t".repeat(43);
