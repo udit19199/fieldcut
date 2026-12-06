@@ -73,6 +73,9 @@ Rules:
 export async function fetchApi<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch(path, init);
   if (response.ok) return response.json();
+  if (!response.headers.get("content-type")?.includes("json")) {
+    throw new Error((await response.text()) || response.statusText);
+  }
   const { error }: { error: string } = await response.json();
   throw new Error(error);
 }
