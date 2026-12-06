@@ -1,11 +1,37 @@
 import type { NextConfig } from "next";
 import { filmcraftAssets } from "./src/app/filmcraft-assets";
 
+const dev = process.env.NODE_ENV === "development";
+const falUpstream = process.env.FAL_BASE_URL ? ` ${new URL(process.env.FAL_BASE_URL).origin}` : "";
+
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${dev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "media-src 'self' blob: data:",
+  "font-src 'self'",
+  "worker-src 'self' blob:",
+  `connect-src 'self' https://fal.media https://*.fal.media https://v3.fal.media https://storage.googleapis.com/falserverless/${falUpstream}`,
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 export default async function config(): Promise<NextConfig> {
   return {
+    poweredByHeader: false,
     env: { FILMCRAFT_ASSETS: JSON.stringify(await filmcraftAssets()) },
     async headers() {
       return [
+        {
+          source: "/:path*",
+          headers: [
+            { key: "Content-Security-Policy", value: csp },
+            { key: "Referrer-Policy", value: "same-origin" },
+          ],
+        },
         {
           source: "/filmcraft/:file(.*\\.(?:wasm|js))",
           headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
