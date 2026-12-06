@@ -84,6 +84,13 @@ const galleryOf = (count) => Array.from({ length: count }, (_, index) => gallery
 
 let browser;
 
+const hydrated = (page) =>
+  page.waitForFunction(() =>
+    [...document.querySelectorAll("button, textarea")].every((element) =>
+      Object.keys(element).some((key) => key.startsWith("__reactFiber")),
+    ),
+  );
+
 async function setKey(page, key) {
   await page.getByRole("button", { name: /fal\.ai key/ }).click();
   await page.getByLabel("Your fal.ai key", { exact: true }).fill(key);
@@ -102,6 +109,7 @@ async function open(kind, url, options = {}) {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${BASE}${url}`, { waitUntil: "networkidle", timeout: 120000 });
+  await hydrated(page);
   return { context, page, errors };
 }
 
