@@ -1,3 +1,4 @@
+import { del, entries, set } from "idb-keyval";
 import type { Clip, FalStatusResponse, FalSubmitRequest, FalSubmitResponse } from "@/lib/contract";
 import { clipFromFile, listClips, removeClip, saveClip } from "@/lib/library";
 import { toast } from "../shell/toasts";
@@ -13,11 +14,14 @@ export type Job = {
   costUsd: number;
   startedAt: number;
   phase: JobPhase;
+  requestId?: string;
   error?: string;
 };
 
 export const FAL_KEY = "fieldcut.falKey";
 const POLL_MS = 2000;
+const DEADLINE_MS = 10 * 60 * 1000;
+const SAVED = "job:";
 
 export const jobs = createStore<Job[]>([]);
 export const library = createStore<Clip[] | null>(null);
@@ -41,6 +45,13 @@ export function isActive(job: Job): boolean {
 
 function patch(id: string, change: Partial<Job>) {
   jobs.set((list) => list.map((job) => (job.id === id ? { ...job, ...change } : job)));
+  const job = jobs.get().find((entry) => entry.id === id);
+  if (job) set(SAVED + id, job);
+}
+
+function drop(id: string) {
+  jobs.set((list) => list.filter((job) => job.id !== id));
+  del(SAVED + id);
 }
 
 function wait(ms: number, signal: AbortSignal): Promise<void> {
@@ -83,17 +94,22 @@ async function run(job: Job) {
   const headers: Record<string, string> = falKey ? { "x-fal-key": falKey } : {};
   const { request } = job;
   try {
-    const submit = await fetch("/api/fal", {
-      method: "POST",
-      headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify(request),
-      signal: abort.signal,
-    });
-    if (!submit.ok) throw new Error(await errorText(submit));
-    const { requestId } = (await submit.json()) as FalSubmitResponse;
-    patch(job.id, { phase: "queued" });
+    let { requestId } = job;
+    if (!requestId) {
+      const submit = await fetch("/api/fal", {
+        method: "POST",
+        headers: { ...headers, "content-type": "application/json" },
+        body: JSON.stringify(request),
+        signal: abort.signal,
+      });
+      if (!submit.ok) throw new Error(await errorText(submit));
+      ({ requestId } = (await submit.json()) as FalSubmitResponse);
+      patch(job.id, { phase: "queued", requestId });
+    }
     const query = new URLSearchParams({ modelId: request.modelId, requestId });
     for (;;) {
+      if (Date.now() - job.startedAt > DEADLINE_MS)
+        throw new Error("fal did not finish within 10 minutes. Retry to send it again.");
       await wait(POLL_MS, abort.signal);
       abort.signal.throwIfAborted();
       const response = await fetch(`/api/fal?${query}`, { headers, signal: abort.signal });
@@ -120,7 +136,7 @@ async function run(job: Job) {
       await saveClip(clip);
       finished.add(clip.id);
       addClip(clip);
-      jobs.set((list) => list.filter((entry) => entry.id !== job.id));
+      drop(job.id);
       const video = blob.type.startsWith("video/");
       toast({
         tone: "ok",
@@ -149,21 +165,47 @@ export function startJob(request: FalSubmitRequest, modelLabel: string, costUsd:
     phase: "submitting",
   };
   jobs.set((list) => [job, ...list]);
+  set(SAVED + job.id, job);
   run(job);
 }
 
 export function retryJob(id: string) {
   const job = jobs.get().find((entry) => entry.id === id);
   if (!job) return;
-  const next: Job = { ...job, phase: "submitting", error: undefined, startedAt: Date.now() };
+  const next: Job = {
+    ...job,
+    phase: "submitting",
+    error: undefined,
+    requestId: undefined,
+    startedAt: Date.now(),
+  };
   patch(id, next);
   run(next);
 }
 
 export function dismissJob(id: string) {
   controls.get(id)?.abort();
-  jobs.set((list) => list.filter((job) => job.id !== id));
+  drop(id);
 }
+
+async function resumeJobs() {
+  const saved = (await entries<IDBValidKey, Job>())
+    .filter(([key]) => String(key).startsWith(SAVED))
+    .map(([, job]) => job)
+    .sort((a, b) => b.startedAt - a.startedAt);
+  jobs.set((list) => [...list, ...saved.filter((job) => !list.some((entry) => entry.id === job.id))]);
+  for (const job of saved) {
+    if (!isActive(job)) continue;
+    if (job.requestId) run(job);
+    else
+      patch(job.id, {
+        phase: "failed",
+        error: "The page closed before fal took this request. Retry to send it.",
+      });
+  }
+}
+
+if (typeof window !== "undefined") resumeJobs();
 
 export function useElapsed(since: number, active: boolean): number {
   return Math.max(0, Math.floor((useClock(1000, active) - since) / 1000));
