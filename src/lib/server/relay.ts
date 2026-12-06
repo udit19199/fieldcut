@@ -115,8 +115,10 @@ function memoryStore() {
   };
 }
 
-const shared = globalThis as typeof globalThis & { relayStore?: ReturnType<typeof memoryStore> };
+declare global {
+  var relayStore: ReturnType<typeof memoryStore> | undefined;
+}
 
-shared.relayStore ??= memoryStore();
+globalThis.relayStore ??= memoryStore();
 
-export const relay = shared.relayStore;
+export const relay = globalThis.relayStore;
