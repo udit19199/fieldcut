@@ -125,7 +125,9 @@ async function viaOpenModel(req: HookRequest): Promise<HookResult> {
 }
 
 export async function runHook(req: HookRequest): Promise<HookResponse> {
-  const remote = await viaAttentionGrab(req).catch(() => null);
-  if (remote && conclusive(remote)) return { ranker: "attentiongrab", result: remote };
+  const remote = await viaAttentionGrab(req)
+    .then((result) => (conclusive(result) ? result : null))
+    .catch(() => null);
+  if (remote) return { ranker: "attentiongrab", result: remote };
   return { ranker: "open-model", result: await viaOpenModel(req) };
 }
