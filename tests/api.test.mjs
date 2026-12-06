@@ -301,7 +301,10 @@ test("hooks: an open-model reply in the wrong shape is a clear 502", async () =>
   const body = { tool: "write_hooks", brief: "Car fragrance", count: 1, language: "english" };
   const res = await hookCall(body);
   assert.equal(res.status, 502);
-  assert.match((await res.json()).error, /wrong shape: missing required argument arguments\.creative_direction/);
+  assert.match(
+    (await res.json()).error,
+    /wrong shape: missing required argument arguments\.creative_direction/,
+  );
 });
 
 test("hooks: an MCP HTTP failure falls back", async () => {
@@ -442,6 +445,18 @@ test("relay: a session id that is not an editor link is refused before it is sto
   const init = await mcpPost(long, { jsonrpc: "2.0", id: 1, method: "ping" });
   assert.equal(init.status, 404);
   assert.equal(globalThis.relayStore.client(long), null);
+});
+
+test("relay: a full store evicts its least recently used idle session", async () => {
+  const store = globalThis.relayStore;
+  const id = (n) => `cap${String(n).padStart(40, "0")}`;
+  store.hello(id(0), "first");
+  for (let n = 1; n < 10_000; n++) store.hello(id(n), "filler");
+  store.hello(id(0), "first again");
+  store.hello(id(10_000), "newest");
+  assert.equal(store.client(id(0)), "first again");
+  assert.equal(store.client(id(1)), null);
+  assert.equal(store.client(id(10_000)), "newest");
 });
 
 test("relay: an idle session is evicted", async () => {

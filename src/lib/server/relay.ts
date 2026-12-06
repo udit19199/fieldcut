@@ -21,20 +21,28 @@ function memoryStore() {
   let sweptAt = 0;
 
   const sweep = (now: number) => {
-    const full = entries.size >= MAX_ENTRIES;
-    if (!full && now - sweptAt < SWEEP_MS) return;
-    sweptAt = now;
-    const idleMs = full ? SEEN_MS : IDLE_MS;
+    if (now - sweptAt >= SWEEP_MS) {
+      sweptAt = now;
+      for (const [session, found] of entries) {
+        if (now - found.touchedAt > IDLE_MS && found.pending.size === 0 && !found.waiter)
+          entries.delete(session);
+      }
+    }
+    if (entries.size < MAX_ENTRIES) return;
     for (const [session, found] of entries) {
-      if (now - found.touchedAt > idleMs && found.pending.size === 0 && !found.waiter)
+      if (found.pending.size === 0 && !found.waiter) {
         entries.delete(session);
+        return;
+      }
     }
   };
 
   const entry = (session: string): Entry => {
     const now = Date.now();
-    sweep(now);
-    const found = entries.get(session) ?? {
+    const known = entries.get(session);
+    if (known) entries.delete(session);
+    else sweep(now);
+    const found = known ?? {
       seenAt: 0,
       touchedAt: now,
       client: null,
