@@ -5,7 +5,7 @@ import { lazy, Suspense, useState } from "react";
 import type { EditSession } from "@/lib/session";
 import { ChatPanel } from "./chat-panel";
 import { ConnectAgent } from "./connect-agent";
-import { TABS, type Tab } from "./tabs";
+import { preloadAssistant, TABS, type Tab } from "./tabs";
 
 const HookLab = lazy(() => import("./hook-lab").then((module) => ({ default: module.HookLab })));
 const ExportPanel = lazy(() => import("./export-status").then((module) => ({ default: module.ExportPanel })));
@@ -55,11 +55,17 @@ export function Assistant({
       className="flex min-h-0 flex-1 flex-col"
     >
       <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line px-2">
-        <TabsList aria-label="Assistant" className="flex gap-1">
+        <TabsList
+          aria-label="Assistant"
+          onPointerEnter={preloadAssistant}
+          onFocus={preloadAssistant}
+          className="flex gap-1"
+        >
           {TABS.map((item) => (
             <TabsTab
               key={item.id}
               value={item.id}
+              data-command={`tab-${item.id}`}
               className="press relative flex h-7 items-center rounded-md border border-transparent px-2.5 text-meta text-muted hover:text-text data-selected:border-line data-selected:bg-raised data-selected:text-text"
             >
               {item.label}

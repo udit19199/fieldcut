@@ -301,6 +301,7 @@ export function HookLab({
             <button
               type="button"
               disabled={!idle}
+              data-command="cut-hooks"
               onClick={onCut}
               className={`${button(running || hasRun ? "secondary" : "primary")} w-full ${running ? "disabled:opacity-100" : ""}`}
             >

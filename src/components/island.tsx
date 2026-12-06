@@ -1,7 +1,6 @@
 "use client";
 
-import { type ComponentType, lazy, type ReactNode, Suspense, useCallback } from "react";
-import { useSubscription } from "./store";
+import { type ComponentType, lazy, type ReactNode, Suspense } from "react";
 
 export function island<P extends object>(
   load: () => Promise<{ default: ComponentType<P> }>,
@@ -15,14 +14,4 @@ export function island<P extends object>(
       </Suspense>
     );
   };
-}
-
-export function useIdlePreload(load: () => unknown, ready = true) {
-  useSubscription(
-    useCallback(() => {
-      if (!ready) return () => undefined;
-      const id = requestIdleCallback(() => load(), { timeout: 5000 });
-      return () => cancelIdleCallback(id);
-    }, [load, ready]),
-  );
 }

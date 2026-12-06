@@ -14,6 +14,7 @@ const PanelToggle = island<{ open: boolean; onToggle(): void }>(
       type="button"
       aria-label="Assistant panel"
       aria-pressed={open}
+      data-command="panel"
       onClick={onToggle}
       className={`${button("secondary", "sm")} ${PANEL_BUTTON}`}
     >
@@ -84,6 +85,7 @@ export function ContextBar({
               <button
                 type="button"
                 disabled={working || status === "loading"}
+                data-command="undo"
                 onClick={session.undo}
                 className={`${button("secondary", "sm")} w-8 px-0`}
               >
@@ -93,6 +95,7 @@ export function ContextBar({
             <button
               type="button"
               disabled={status !== "ready" && !exporting}
+              data-command="export"
               onClick={onExport}
               className={`${button("primary", "sm")} min-w-[88px]`}
             >

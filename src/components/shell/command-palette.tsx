@@ -10,12 +10,10 @@ import {
   CommandList,
 } from "@ui-sdk/react/command";
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
-import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { IconSearch } from "../icons";
-import { useStore } from "../store";
 import { kbd } from "../ui";
-import { commandSources, type Command as Entry, focusPrompt } from "./commands";
+import { type Command as Entry, focusPrompt, PAGE_COMMANDS } from "./commands";
 
 const BASE: Entry[] = [
   { id: "go-explore", label: "Explore", group: "Go to", href: "/" },
@@ -53,8 +51,7 @@ export default function CommandPalette({
   onOpenChange(open: boolean): void;
 }) {
   const router = useRouter();
-  const sources = useStore(commandSources);
-  const all = useMemo(() => [...Object.values(sources).flat(), ...BASE], [sources]);
+  const all = [...(PAGE_COMMANDS[usePathname()] ?? []), ...BASE];
 
   function run(id: string) {
     const entry = all.find((candidate) => candidate.id === id);

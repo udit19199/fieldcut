@@ -11,6 +11,7 @@ export default function PanelToggle({ open, onToggle }: { open: boolean; onToggl
     <Hint label="Assistant panel" shortcut="mod+.">
       <Toggle
         pressed={open}
+        data-command="panel"
         onPressedChange={onToggle}
         className={`${button("secondary", "sm")} ${PANEL_BUTTON}`}
       >

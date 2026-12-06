@@ -9,17 +9,16 @@ import {
   ResizablePanel,
 } from "@ui-sdk/react/resizable";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
-import { type ComponentProps, useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { type ComponentProps, useCallback, useState, useSyncExternalStore } from "react";
 import type { EditSession } from "@/lib/session";
-import { island, useIdlePreload } from "../island";
-import { type Command, useCommands } from "../shell/commands";
+import { island } from "../island";
 import { warmth } from "../shell/warm";
 import { useStore } from "../store";
 import type { Assistant as AssistantView } from "./assistant";
 import { ContextBar } from "./context-bar";
 import { useBoot } from "./editor-boot";
 import { Stage } from "./stage";
-import { preloadAssistant, TABS, type Tab } from "./tabs";
+import { TABS, type Tab } from "./tabs";
 import { useParamLoader } from "./use-param-loader";
 
 const ASSISTANT = "assistant";
@@ -66,7 +65,6 @@ export function EditView({ session }: { session: EditSession }) {
   const openWhenSaved = useSyncExternalStore(savedLayout.subscribe, savedOpen, () => true);
   const panelOpen = panelChoice ?? openWhenSaved;
   const warm = useStore(warmth);
-  useIdlePreload(preloadAssistant, session.status !== "loading");
 
   const cut = useCallback(async () => {
     setLabRunning(true);
@@ -105,23 +103,6 @@ export function EditView({ session }: { session: EditSession }) {
     if (!exporting) session.exportMp4();
   }, [exporting, session.exportMp4, showPanel]);
 
-  const commands = useMemo<Command[]>(
-    () => [
-      {
-        id: "edit-panel",
-        label: "Show or hide the assistant panel",
-        group: "Editor",
-        keys: "⌘ .",
-        run: togglePanel,
-      },
-      { id: "edit-chat", label: "Chat with the editor", group: "Editor", run: () => setTab("chat") },
-      { id: "edit-hooks", label: "Cut 3 hooks for this clip", group: "Editor", run: cut },
-      { id: "edit-export", label: "Export MP4", group: "Editor", run: exportNow },
-      { id: "edit-undo", label: "Undo the last edit", group: "Editor", run: session.undo },
-    ],
-    [cut, exportNow, session.undo, togglePanel],
-  );
-  useCommands("editor", commands);
   useShortcut("mod+.", togglePanel, { description: "Show or hide the assistant panel" });
 
   const { clip } = session;
