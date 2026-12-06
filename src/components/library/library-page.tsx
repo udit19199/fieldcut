@@ -1,11 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { clipFromFile, saveClip } from "@/lib/library";
 import { addClip } from "../create/use-generation";
 import { DropBox, Files, PageDrop, PickFiles } from "../drop-zone";
 import { IconUpload } from "../icons";
+import { IntentLink } from "../intent-link";
 import { Feed, useLibrary } from "../media/feed";
 import { button } from "../ui";
 
@@ -74,9 +74,9 @@ export default function LibraryPage() {
                 <IconUpload />
                 Choose a file
               </span>
-              <Link href="/edit?sample=car-fragrance" className={`${button("ghost", "sm")} relative`}>
+              <IntentLink href="/edit?sample=car-fragrance" className={`${button("ghost", "sm")} relative`}>
                 Try the sample advert
-              </Link>
+              </IntentLink>
             </span>
           </DropBox>
         }

@@ -1,13 +1,14 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import type { Clip, ClipSource } from "@/lib/contract";
 import { formatDuration, timeAgo } from "../format";
 import { IconTrash } from "../icons";
+import { IntentLink } from "../intent-link";
 import { CardGridItem } from "../media/card-grid-parts";
 import { ScrubMedia } from "../media/scrub-media";
 import { FRAME, tag } from "../ui";
+import { objectUrl } from "../use-object-url";
 
 const SOURCE_LABELS: Record<ClipSource, string> = {
   upload: "Uploaded",
@@ -40,7 +41,7 @@ export function ClipCard({
       <div className={`press-soft ${FRAME} group-hover:border-line-strong`}>
         <ScrubMedia
           poster={clip.posterUrl}
-          source={() => URL.createObjectURL(clip.blob)}
+          source={() => objectUrl(clip.blob)}
           sizes="(max-width: 768px) 100vw, 320px"
         >
           {isImage ? (
@@ -55,7 +56,7 @@ export function ClipCard({
           ) : (
             <CardGridItem
               value={`${clip.id}:open`}
-              render={<Link href={`/edit?clip=${clip.id}`} />}
+              render={<IntentLink href={`/edit?clip=${clip.id}`} />}
               className="absolute inset-0 rounded-lg outline-offset-[-2px]"
             >
               <span className="sr-only">Open {clip.name} in the editor</span>

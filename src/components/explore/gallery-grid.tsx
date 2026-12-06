@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, use, useCallback, useState, useSyncExternalStore } from "react";
 import { preload } from "react-dom";
 import type { GalleryItem } from "@/lib/contract";
 import { formatDuration } from "../format";
 import { IconRefresh, IconScissors } from "../icons";
+import { IntentLink } from "../intent-link";
 import { island } from "../island";
 import { ScrubMedia } from "../media/scrub-media";
 import { button, tag } from "../ui";
+import { GALLERY, galleryItems } from "./gallery-data";
 
 const ratio = (item: GalleryItem) => item.aspect.replace(":", " / ");
 
@@ -73,23 +75,23 @@ function GeneratedCard({ item, eager }: { item: GalleryItem; eager: boolean }) {
 }
 
 function BeforeLayer({ src, shown }: { src: string; shown: boolean }) {
-  const video = useRef<HTMLVideoElement>(null);
   const [wanted, setWanted] = useState(false);
   if (shown && !wanted) setWanted(true);
-
-  useEffect(() => {
-    const element = video.current;
-    if (!element) return;
-    if (shown) {
-      element.currentTime = 0;
-      element.play().catch(() => undefined);
-    } else element.pause();
-  }, [shown]);
+  const sync = useCallback(
+    (element: HTMLVideoElement | null) => {
+      if (!element) return;
+      if (shown) {
+        element.currentTime = 0;
+        element.play().catch(() => undefined);
+      } else element.pause();
+    },
+    [shown],
+  );
 
   if (!wanted) return null;
   return (
     <video
-      ref={video}
+      ref={sync}
       src={src}
       muted
       loop
@@ -127,10 +129,13 @@ function EditCard({ item, before, eager }: { item: GalleryItem; before: string; 
         >
           “{item.prompt}”
         </blockquote>
-        <Link href={`/edit?gallery=${encodeURIComponent(item.id)}`} className={button("secondary", "xs")}>
+        <IntentLink
+          href={`/edit?gallery=${encodeURIComponent(item.id)}`}
+          className={button("secondary", "xs")}
+        >
           <IconScissors />
           Try this edit
-        </Link>
+        </IntentLink>
       </div>
     </article>
   );
@@ -176,20 +181,26 @@ function GallerySkeleton() {
   );
 }
 
-const SOURCE = "/samples/gallery.json";
+const idle = () => () => undefined;
+
+function Loaded({ pending }: { pending: Promise<GalleryItem[]> }) {
+  const items = use(pending);
+  return items.length > 0 && <GallerySection items={items} />;
+}
 
 export function Gallery() {
-  const [items, setItems] = useState<GalleryItem[] | null>(null);
-  preload(SOURCE, { as: "fetch", crossOrigin: "anonymous" });
+  preload(GALLERY, { as: "fetch", crossOrigin: "anonymous" });
+  const pending = useSyncExternalStore(idle, galleryItems, () => null);
+  const loading = <GallerySection items={null} />;
+  if (!pending) return loading;
+  return (
+    <Suspense fallback={loading}>
+      <Loaded pending={pending} />
+    </Suspense>
+  );
+}
 
-  useEffect(() => {
-    fetch(SOURCE)
-      .then((response) => (response.ok ? (response.json() as Promise<GalleryItem[]>) : []))
-      .then(setItems, () => setItems([]));
-  }, []);
-
-  if (items?.length === 0) return null;
-
+function GallerySection({ items }: { items: GalleryItem[] | null }) {
   return (
     <section aria-labelledby="gallery" aria-busy={items === null}>
       <h2 id="gallery" className="mb-4 text-h2">

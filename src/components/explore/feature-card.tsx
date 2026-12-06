@@ -1,32 +1,28 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { IconArrowRight } from "../icons";
+import { IntentLink } from "../intent-link";
 import { Picture } from "../picture";
 import { button } from "../ui";
 
+function autoplay(element: HTMLVideoElement) {
+  const id = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? 0
+    : requestIdleCallback(() => element.setAttribute("src", "/samples/car-fragrance.mp4"), { timeout: 1500 });
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry?.isIntersecting) element.play().catch(() => undefined);
+    else element.pause();
+  });
+  observer.observe(element);
+  return () => {
+    cancelIdleCallback(id);
+    observer.disconnect();
+  };
+}
+
 export function FeatureCard() {
-  const video = useRef<HTMLVideoElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
   const [playing, setPlaying] = useState(false);
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const id = requestIdleCallback(() => setSrc("/samples/car-fragrance.mp4"), { timeout: 1500 });
-    return () => cancelIdleCallback(id);
-  }, []);
-
-  useEffect(() => {
-    const element = video.current;
-    if (!element) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) element.play().catch(() => undefined);
-      else element.pause();
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
 
   return (
     <section className="card grid overflow-hidden rounded-lg p-1 md:grid-cols-[minmax(0,1fr)_minmax(0,480px)] xl:grid-cols-[minmax(0,1fr)_minmax(0,560px)]">
@@ -39,8 +35,7 @@ export function FeatureCard() {
           className="-z-20 object-cover"
         />
         <video
-          ref={video}
-          src={src ?? undefined}
+          ref={autoplay}
           muted
           loop
           playsInline
@@ -56,13 +51,13 @@ export function FeatureCard() {
           An open model cuts three openings for this advert and ranks them.
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
-          <Link href="/edit?sample=car-fragrance&lab=1" className={button("primary")}>
+          <IntentLink href="/edit?sample=car-fragrance&lab=1" className={button("primary")}>
             Cut 3 hooks
             <IconArrowRight />
-          </Link>
-          <Link href="/edit?sample=car-fragrance" className={button("secondary")}>
+          </IntentLink>
+          <IntentLink href="/edit?sample=car-fragrance" className={button("secondary")}>
             Open in editor
-          </Link>
+          </IntentLink>
         </div>
       </div>
     </section>

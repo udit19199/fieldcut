@@ -1,8 +1,8 @@
 "use client";
 
 import { Toolbar, ToolbarButton, ToolbarLink } from "@ui-sdk/react/toolbar";
-import Link from "next/link";
 import { useSyncExternalStore } from "react";
+import { IntentLink } from "./intent-link";
 import { BAR, EntryContent, type RailEntry } from "./rail";
 import { openCommandMenu } from "./shell/command-menu";
 
@@ -24,7 +24,7 @@ export default function RailBar({ entries }: { entries: RailEntry[] }) {
         entry.href ? (
           <ToolbarLink
             key={entry.key}
-            render={<Link href={entry.href} />}
+            render={<IntentLink href={entry.href} />}
             aria-current={entry.current ? "page" : undefined}
             className={entry.className}
           >

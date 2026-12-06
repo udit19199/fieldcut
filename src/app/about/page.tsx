@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Credits } from "@/components/credits";
+import { IntentLink } from "@/components/intent-link";
 import { kbd } from "@/components/ui";
 
 export const metadata: Metadata = { title: "About" };
@@ -22,12 +22,12 @@ export default function AboutPage() {
         <p className="max-w-[60ch] text-soft">
           Fieldcut generates video from a prompt, then lets an open-weight model edit it inside the FilmCraft
           editor from plain instructions, one visible tool call at a time.{" "}
-          <Link
+          <IntentLink
             href="/edit?sample=car-fragrance&tab=hooks"
             className="text-text underline decoration-line-strong underline-offset-4 hover:decoration-text"
           >
             Hook Lab
-          </Link>{" "}
+          </IntentLink>{" "}
           cuts three different openings of an advert, exports a preview of each and ranks them.
         </p>
       </div>

@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { isActive, jobs } from "./create/use-generation";
 import { IconCompass, IconHooks, IconInfo, IconScissors, IconSearch, IconSpark, IconStack } from "./icons";
+import { IntentLink } from "./intent-link";
 import { island } from "./island";
 import { openCommandMenu } from "./shell/command-menu";
 import { useStore } from "./store";
@@ -89,14 +90,14 @@ const RailBar = island<{ entries: RailEntry[] }>(
     <div className={BAR}>
       {list.map((entry) =>
         entry.href ? (
-          <Link
+          <IntentLink
             key={entry.key}
             href={entry.href}
             aria-current={entry.current ? "page" : undefined}
             className={entry.className}
           >
             <EntryContent entry={entry} />
-          </Link>
+          </IntentLink>
         ) : (
           <button key={entry.key} type="button" onClick={openCommandMenu} className={entry.className}>
             <EntryContent entry={entry} />
