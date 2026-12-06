@@ -364,7 +364,10 @@ describe("judge fixes", () => {
     const b = await page.locator("form[aria-label='Generate']").boundingBox();
     await page.screenshot({ path: path.join(SHOTS, "fix-error-desktop.png") });
     await context.close();
-    assert.match(text, /^This fal account has no credit\. Add credit at fal\.ai\/dashboard\/billing\./);
+    assert.match(
+      text,
+      /^fal locked this account because its credit ran out\. Add credit at fal\.ai\/dashboard\/billing\./,
+    );
     assert.ok(!text.includes("{"));
     assert.ok(header.includes("1 failed") && !header.includes("in progress"), header);
     assert.ok(a.y + a.height <= b.y, "toast sits above the composer");
