@@ -12,7 +12,7 @@ const csp = [
   "media-src 'self' blob: data:",
   "font-src 'self'",
   "worker-src 'self' blob:",
-  `connect-src 'self' https://fal.media https://*.fal.media https://v3.fal.media https://storage.googleapis.com/falserverless/${falUpstream}`,
+  `connect-src 'self' blob: data: https://fal.media https://*.fal.media https://v3.fal.media https://storage.googleapis.com/falserverless/${falUpstream}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
