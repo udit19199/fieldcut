@@ -1,20 +1,18 @@
 "use client";
 
-import { useCallback } from "react";
 import type { FilmcraftAssets } from "@/app/filmcraft-assets";
-import { createStore, useSubscription } from "../store";
+import { createStore } from "../store";
 
 export type Warmth = { state: "idle" | "loading" | "done" | "failed"; loaded: number; total: number };
 
-export const warmth = createStore<Warmth>({ state: "idle", loaded: 0, total: 0 });
+const assets = JSON.parse(String(process.env.FILMCRAFT_ASSETS)) as FilmcraftAssets;
 
-let assets: FilmcraftAssets | null = null;
+export const warmth = createStore<Warmth>({ state: "idle", loaded: 0, total: assets.wasmBytes });
 
 type Connection = { connection?: { saveData?: boolean } };
 
 export function warmEditor() {
   if (
-    !assets ||
     warmth.get().state !== "idle" ||
     (navigator as Navigator & Connection).connection?.saveData ||
     document.querySelector("iframe[data-editor]")
@@ -41,15 +39,4 @@ export function warmEditor() {
       warmth.set({ state: "done", loaded: wasmBytes, total: wasmBytes });
     })
     .catch(() => warmth.set({ state: "failed", loaded: 0, total: wasmBytes }));
-}
-
-export function Warmup({ files }: { files: FilmcraftAssets }) {
-  useSubscription(
-    useCallback(() => {
-      assets = files;
-      warmth.set((value) => (value.total ? value : { ...value, total: files.wasmBytes }));
-      return () => undefined;
-    }, [files]),
-  );
-  return null;
 }

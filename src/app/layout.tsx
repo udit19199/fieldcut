@@ -5,8 +5,6 @@ import { Rail } from "@/components/rail";
 import { CommandMenu } from "@/components/shell/command-menu";
 import { SkipLink } from "@/components/shell/skip-link";
 import { Toaster } from "@/components/shell/toasts";
-import { Warmup } from "@/components/shell/warm";
-import { filmcraftAssets } from "./filmcraft-assets";
 import "./globals.css";
 
 const mono = Geist_Mono({
@@ -27,7 +25,7 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-export default async function RootLayout({ children }: { children: ReactNode }) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={mono.variable}>
       <body className="min-h-dvh bg-bg text-text">
@@ -38,7 +36,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </main>
         <CommandMenu />
         <Toaster />
-        <Warmup files={await filmcraftAssets()} />
       </body>
     </html>
   );
