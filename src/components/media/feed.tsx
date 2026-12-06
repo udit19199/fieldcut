@@ -9,17 +9,17 @@ import { FRAME } from "../ui";
 const FeedList = lazy(() => import("./feed-list"));
 
 export const GRID =
-  "grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] [&>li]:[contain-intrinsic-size:auto_220px] [&>li]:[content-visibility:auto]";
+  "grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-[repeat(auto-fill,minmax(220px,1fr))] [&>li]:[contain-intrinsic-size:auto_220px] [&>li]:[content-visibility:auto]";
 const ROW =
-  "no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 md:-mx-6 md:scroll-px-6 md:px-6 [&>li]:w-[240px] [&>li]:shrink-0 [&>li]:snap-start";
+  "no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-4 overflow-x-auto px-4 md:-mx-6 md:scroll-px-6 md:px-6 [&>li]:w-[240px] [&>li]:shrink-0 [&>li]:snap-start";
 
 export function SkeletonCard() {
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-3">
       <div className={`${FRAME} shimmer`} />
-      <div className="flex flex-col gap-1.5 px-0.5 py-0.5">
-        <div className="h-3 w-3/4 rounded bg-raised" />
-        <div className="h-2.5 w-1/2 rounded bg-raised" />
+      <div className="flex flex-col gap-1.5">
+        <div className="h-3 w-3/4 rounded-sm bg-raised" />
+        <div className="h-2.5 w-1/2 rounded-sm bg-raised" />
       </div>
     </div>
   );

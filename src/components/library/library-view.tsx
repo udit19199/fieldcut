@@ -7,7 +7,7 @@ export const LibraryView = island<Record<string, never>>(
   () => import("./library-page"),
   () => (
     <div className="px-4 pt-5 md:px-6 md:pt-6">
-      <h1 className="mb-5 text-h1">Library</h1>
+      <h1 className="mb-6 flex h-10 items-center text-h1">Library</h1>
       <ul aria-hidden="true" className={GRID}>
         {Array.from({ length: 8 }, (_, index) => (
           <li key={String(index)}>

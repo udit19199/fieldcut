@@ -43,19 +43,21 @@ export default function LibraryPage() {
       <PageDrop
         target="document"
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-50 hidden bg-accent/[0.04] shadow-[inset_0_0_0_2px_var(--color-accent)] data-dragging:block md:left-(--rail)"
+        className="pointer-events-none fixed inset-0 z-50 hidden border-2 border-dashed border-line-strong bg-bg/60 data-dragging:block md:left-(--rail)"
       />
-      <header className="mb-5 flex items-center justify-between gap-4">
+      <header className="mb-6 flex h-10 items-center justify-between gap-4">
         <div className="flex items-baseline gap-3">
           <h1 className="text-h1">Library</h1>
-          <span className="text-muted tnum">{clips && clips.length > 0 ? clips.length : ""}</span>
+          <span className="text-meta text-muted">{clips && clips.length > 0 ? clips.length : ""}</span>
         </div>
-        <PickFiles className={button("primary", "sm")}>
-          {uploading > 0 ? <span className="spinner size-3.5" /> : <IconUpload />}
-          Upload
-        </PickFiles>
+        {clips && clips.length > 0 && (
+          <PickFiles className={button("primary", "sm")}>
+            {uploading > 0 ? <span className="spinner size-3.5" /> : <IconUpload />}
+            Upload
+          </PickFiles>
+        )}
       </header>
-      <p aria-live="polite" className={`mb-4 text-danger ${error ? "" : "sr-only"}`}>
+      <p aria-live="polite" className={`mb-4 text-meta text-danger ${error ? "" : "sr-only"}`}>
         {error}
       </p>
       <Feed
@@ -63,18 +65,15 @@ export default function LibraryPage() {
         empty={
           <DropBox
             label="Choose a video or an image"
-            className="flex min-h-[360px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line-strong px-6 text-center group-data-dragging/files:border-accent group-data-dragging/files:bg-accent/10"
+            className="card flex min-h-[320px] flex-col items-center justify-center gap-5 rounded-lg px-6 text-center hover:border-line-strong group-data-dragging/files:border-line-strong group-data-dragging/files:bg-raised"
           >
-            <span className="text-faint">
-              <IconUpload />
-            </span>
             <span className="text-h2 pointer-coarse:hidden">Drop a video here</span>
             <span className="hidden text-h2 pointer-coarse:inline">No clips yet</span>
-            <span className="max-w-[44ch] text-muted">
-              Videos and images stay in this browser. Shots you generate are saved here too.
-            </span>
-            <span className="mt-2 flex gap-2">
-              <span className={button("secondary", "sm")}>Choose a file</span>
+            <span className="flex gap-2">
+              <span className={button("primary", "sm")}>
+                <IconUpload />
+                Choose a file
+              </span>
               <Link href="/edit?sample=car-fragrance" className={`${button("ghost", "sm")} relative`}>
                 Try the sample advert
               </Link>
