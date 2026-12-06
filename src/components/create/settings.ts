@@ -1,4 +1,4 @@
-import type { GenInput, GenModel } from "@/lib/contract";
+import type { GalleryItem, GenInput, GenModel } from "@/lib/contract";
 import { MODELS } from "@/lib/models";
 import { createStore } from "../store";
 
@@ -30,7 +30,7 @@ settings.subscribe(() => {
   }
 });
 
-export function restoreSettings(params: URLSearchParams) {
+function restoreSettings(params: URLSearchParams) {
   let saved: Partial<Settings> = {};
   try {
     saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}") as Partial<Settings>;
@@ -44,8 +44,22 @@ export function restoreSettings(params: URLSearchParams) {
   if (duration) fromUrl.durationS = duration;
   if (params.get("aspect")) fromUrl.aspect = params.get("aspect") ?? undefined;
   if (params.get("resolution")) fromUrl.resolution = params.get("resolution") ?? undefined;
-  settings.set((value) => ({ ...value, ...saved, ...fromUrl, prompt: value.prompt || saved.prompt || "" }));
+  settings.set((value) => ({ ...value, ...saved, ...fromUrl }));
 }
+
+export function recreate(item: GalleryItem) {
+  const match = MODELS.find((candidate) => candidate.id === item.model || candidate.label === item.model);
+  settings.set((value) => ({
+    ...value,
+    prompt: item.prompt,
+    aspect: item.aspect,
+    durationS: item.durationS,
+    presetId: null,
+    modelId: match?.id ?? value.modelId,
+  }));
+}
+
+if (typeof window !== "undefined") restoreSettings(new URLSearchParams(window.location.search));
 
 function choose<T>(options: T[], preferred: T, fallback: T): T {
   return options.includes(preferred) ? preferred : (options[0] ?? fallback);
