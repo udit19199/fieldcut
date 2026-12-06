@@ -6,7 +6,7 @@ let items: Promise<GalleryItem[]> | null = null;
 
 export function galleryItems(): Promise<GalleryItem[]> {
   items ??= fetch(GALLERY)
-    .then((response) => (response.ok ? (response.json() as Promise<GalleryItem[]>) : []))
+    .then((response): Promise<GalleryItem[]> | GalleryItem[] => (response.ok ? response.json() : []))
     .catch(() => []);
   return items;
 }

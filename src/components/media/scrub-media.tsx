@@ -50,7 +50,7 @@ export function ScrubMedia({
     (element: HTMLDivElement) => {
       const card = element.closest("article") ?? element;
       const blur = (event: FocusEvent) => {
-        if (!card.contains(event.relatedTarget as Node | null)) leave();
+        if (!(event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) leave();
       };
       card.addEventListener("focusin", start);
       card.addEventListener("focusout", blur);

@@ -16,7 +16,7 @@ const IMAGE_SIZES: Record<string, Size> = {
   "3:4": { width: 896, height: 1152 },
 };
 
-export const MODELS: GenModel[] = [
+export const MODELS: [GenModel, ...GenModel[]] = [
   {
     id: "pixverse-v6-t2v",
     label: "PixVerse V6",

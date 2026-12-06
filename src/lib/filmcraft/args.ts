@@ -47,9 +47,9 @@ function check(schema: JsonSchema, value: JsonValue, path: string): string | nul
   }
   if (!isObject(value) || !schema.properties) return null;
   const accepted = Object.keys(schema.properties);
-  const unknown = Object.keys(value).find((key) => !accepted.includes(key));
-  if (unknown && schema.additionalProperties === false) {
-    return `unknown argument ${path}.${unknown}; accepted: ${accepted.join(", ") || "none"}`;
+  const stray = Object.keys(value).find((key) => !accepted.includes(key));
+  if (stray && schema.additionalProperties === false) {
+    return `unknown argument ${path}.${stray}; accepted: ${accepted.join(", ") || "none"}`;
   }
   const missing = schema.required?.find((key) => value[key] === undefined);
   if (missing) return `missing required argument ${path}.${missing}`;

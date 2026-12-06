@@ -5,7 +5,16 @@ import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { type RestoredRun, readRun, saveRun } from "@/components/edit/saved-run";
 import { type AgentEvent, runAgent } from "./agent";
 import { type AgentLink, createAgentLink } from "./agent-link";
-import type { AgentStep, ChatItem, Clip, Editor, HookVariant, ModelId, TimelineState } from "./contract";
+import type {
+  AgentStep,
+  ChatItem,
+  Clip,
+  Editor,
+  HookVariant,
+  JsonValue,
+  ModelId,
+  TimelineState,
+} from "./contract";
 import { createEditor } from "./filmcraft";
 import { type LabResult, runLab } from "./hooklab";
 
@@ -66,7 +75,7 @@ const readKey = () => keyStore.get() ?? "";
 const IDS = ["id", "clip", "fromClip", "toClip"];
 
 const shape = (timeline: TimelineState) =>
-  JSON.stringify(timeline, (key, value: unknown) => (IDS.includes(key) ? undefined : value));
+  JSON.stringify(timeline, (key: string, value: JsonValue) => (IDS.includes(key) ? undefined : value));
 
 export function useEditSession(): EditSession {
   const editorRef = useRef<Editor | null>(null);
@@ -119,8 +128,8 @@ export function useEditSession(): EditSession {
           setStatus("ready");
           agent.resume();
         },
-        (failure: unknown) => {
-          const text = `The editor did not start: ${failure instanceof Error ? failure.message : String(failure)}`;
+        (failure: Error) => {
+          const text = `The editor did not start: ${failure.message}`;
           setItems([{ kind: "error", id: "editor", text }]);
           setError(text);
           ready.reject(new Error(`${text}. Reload the page to try again.`));
@@ -250,7 +259,7 @@ export function useEditSession(): EditSession {
       setExportUrl(null);
       setBrief("");
       if (next.source === "sample") {
-        const facts = (await (await fetch(`/samples/${next.id}.json`)).json()) as SampleFacts;
+        const facts: SampleFacts = await (await fetch(`/samples/${next.id}.json`)).json();
         setBrief(facts.brief);
         shotsRef.current = facts.shots
           .map((shot) => `${shot.start}-${shot.end} s: ${shot.description}`)
@@ -320,7 +329,7 @@ export function useEditSession(): EditSession {
         signal,
         projects: projectsRef.current,
         update: setVariants,
-      }).catch((failure: unknown) => {
+      }).catch((failure: Error) => {
         setVariants((list) =>
           list.map((variant) => (variant.status === "cutting" ? { ...variant, status: "failed" } : variant)),
         );

@@ -5,16 +5,20 @@ import { createStore } from "../store";
 
 export type Warmth = { state: "idle" | "loading" | "done" | "failed"; loaded: number; total: number };
 
-const assets = JSON.parse(String(process.env.FILMCRAFT_ASSETS)) as FilmcraftAssets;
+const assets: FilmcraftAssets = JSON.parse(String(process.env.FILMCRAFT_ASSETS));
 
 export const warmth = createStore<Warmth>({ state: "idle", loaded: 0, total: assets.wasmBytes });
 
-type Connection = { connection?: { saveData?: boolean } };
+declare global {
+  interface Navigator {
+    connection?: { saveData?: boolean };
+  }
+}
 
 export function warmEditor() {
   if (
     warmth.get().state !== "idle" ||
-    (navigator as Navigator & Connection).connection?.saveData ||
+    navigator.connection?.saveData ||
     document.querySelector("iframe[data-editor]")
   )
     return;

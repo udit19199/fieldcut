@@ -1,7 +1,8 @@
 import type { SyntheticEvent } from "react";
 
 export function holdFrameFocus(event: SyntheticEvent<HTMLIFrameElement>) {
-  const win = event.currentTarget.contentWindow as Window & typeof globalThis;
+  const win = event.currentTarget.contentWindow;
+  if (!win) return;
   const { prototype } = win.HTMLElement;
   const focus = prototype.focus;
   prototype.focus = () => undefined;

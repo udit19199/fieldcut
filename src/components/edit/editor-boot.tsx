@@ -1,11 +1,10 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import type { FrameLoad } from "@/lib/filmcraft/types";
 import { warmth } from "../shell/warm";
 import { useStore } from "../store";
 import { button } from "../ui";
-
-type FrameLoad = { wasmMs?: number; readyMs?: number; error?: string; fatal?: string };
 
 export type Boot = {
   phase: "download" | "compile" | "start" | "ready" | "failed";
@@ -18,7 +17,7 @@ let last = { json: "{}", load: NONE };
 
 function readLoad(): FrameLoad {
   const frame = document.querySelector<HTMLIFrameElement>("iframe[data-editor]");
-  const next = (frame?.contentWindow as (Window & { filmcraftLoad?: FrameLoad }) | null)?.filmcraftLoad;
+  const next = frame?.contentWindow?.filmcraftLoad;
   const json = JSON.stringify(next ?? NONE);
   if (json !== last.json) last = { json, load: { ...next } };
   return last.load;

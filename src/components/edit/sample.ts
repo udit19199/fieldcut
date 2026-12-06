@@ -11,7 +11,7 @@ export async function sampleClip(name: string): Promise<Clip> {
 }
 
 export async function galleryEdit(id: string): Promise<{ clip: Clip; instruction: string }> {
-  const items = (await (await fetch("/samples/gallery.json")).json()) as GalleryItem[];
+  const items: GalleryItem[] = await (await fetch("/samples/gallery.json")).json();
   const item = items.find((entry) => entry.id === id && entry.kind === "edit");
   if (!item?.before) throw new Error("That gallery edit is no longer in the gallery.");
   const response = await fetch(item.before);

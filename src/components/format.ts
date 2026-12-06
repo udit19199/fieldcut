@@ -1,3 +1,5 @@
+import type { JsonObject } from "@/lib/contract";
+
 export function shortModel(servedBy: string): string {
   const name = servedBy.split(/[/:]/).filter(Boolean).pop() ?? servedBy;
   return name.length > 26 ? `${name.slice(0, 25)}…` : name;
@@ -25,7 +27,7 @@ export function timeAgo(at: number, now: number): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-export function summarizeArgs(args: Record<string, unknown>): string {
+export function summarizeArgs(args: JsonObject): string {
   return Object.entries(args)
     .map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`)
     .join(", ");

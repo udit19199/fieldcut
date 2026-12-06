@@ -15,7 +15,7 @@ const STORE_KEY = "fieldcut.composer";
 
 export const settings = createStore<Settings>({
   prompt: "",
-  modelId: MODELS[0]?.id ?? "",
+  modelId: MODELS[0].id,
   durationS: 5,
   aspect: "16:9",
   resolution: "720p",
@@ -33,7 +33,7 @@ settings.subscribe(() => {
 function restoreSettings(params: URLSearchParams) {
   let saved: Partial<Settings> = {};
   try {
-    saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}") as Partial<Settings>;
+    saved = JSON.parse(localStorage.getItem(STORE_KEY) ?? "{}");
   } catch {
     saved = {};
   }
@@ -66,7 +66,7 @@ function choose<T>(options: T[], preferred: T, fallback: T): T {
 }
 
 export function resolve(value: Settings): { model: GenModel; input: GenInput } {
-  const model = MODELS.find((entry) => entry.id === value.modelId) ?? (MODELS[0] as GenModel);
+  const model = MODELS.find((entry) => entry.id === value.modelId) ?? MODELS[0];
   const image = model.kind === "text-to-image";
   return {
     model,

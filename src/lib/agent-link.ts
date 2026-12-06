@@ -2,7 +2,7 @@
 
 import { createSessionStorage } from "@ui-sdk/core";
 import { useSyncExternalStore } from "react";
-import { type LinkBook, newBook, noteTimeline, runCommand } from "./agent-link-run";
+import { type LinkBook, newBook, noteTimeline, type RunOutcome, runCommand } from "./agent-link-run";
 import type { AgentStep } from "./contract";
 import type { RelayCommand, RelayPoll } from "./mcp-tools";
 import type { EditSession } from "./session";
@@ -52,10 +52,9 @@ async function serve(session: EditSession, book: LinkBook, command: RelayCommand
   };
   session.link.track(step);
   const started = performance.now();
-  const { outcome, frameUrl } = await runCommand(session, book, command).catch((error: unknown) => ({
-    outcome: { ok: false as const, error: error instanceof Error ? error.message : String(error) },
-    frameUrl: undefined,
-  }));
+  const { outcome, frameUrl } = await runCommand(session, book, command).catch(
+    (error: Error): RunOutcome => ({ outcome: { ok: false, error: error.message } }),
+  );
   session.link.track({
     ...step,
     status: outcome.ok ? "ok" : "error",
@@ -72,8 +71,14 @@ export function createAgentLink(current: () => EditSession): AgentLink {
   let abort: AbortController | null = null;
   const listeners = new Set<() => void>();
   const update = (next: Partial<LinkState>) => {
-    if ((Object.keys(next) as (keyof LinkState)[]).every((key) => next[key] === state[key])) return;
-    state = { ...state, ...next };
+    const merged = { ...state, ...next };
+    if (
+      merged.relay === state.relay &&
+      merged.client === state.client &&
+      merged.lastCallAt === state.lastCallAt
+    )
+      return;
+    state = merged;
     for (const listener of listeners) listener();
   };
 
@@ -88,7 +93,7 @@ export function createAgentLink(current: () => EditSession): AgentLink {
           await sleep(RETRY_MS);
           continue;
         }
-        const next = (await response.json()) as RelayPoll;
+        const next: RelayPoll = await response.json();
         if (next.client) update({ client: next.client });
         if (!next.command) {
           if (Date.now() - asked < 1000) await sleep(RETRY_MS);

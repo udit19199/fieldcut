@@ -5,13 +5,11 @@ import Link from "next/link";
 import { IconCheck, IconX } from "../icons";
 import type { ToastInput } from "./toasts";
 
-type Extra = { href?: string };
-
 export function show({ text, tone, action }: ToastInput) {
   const href = action && "href" in action ? action.href : undefined;
   toast[tone === "ok" ? "success" : "error"](text, {
     duration: 4000,
-    data: { href } satisfies Extra,
+    data: href,
     action: action && {
       label: action.label,
       onAction: () => ("run" in action ? action.run() : undefined),
@@ -32,7 +30,7 @@ export default function Region() {
       className="toasts fixed top-[calc(12px+env(safe-area-inset-top))] right-4 left-auto m-0 w-[min(360px,calc(100vw-32px))] overflow-visible border-0 bg-transparent p-0 md:top-14 md:right-6"
     >
       {(item) => {
-        const { href } = (item.data ?? {}) as Extra;
+        const href = typeof item.data === "string" ? item.data : undefined;
         return (
           <Toast className="toast float flex items-center gap-2.5 rounded-lg py-2.5 pr-2.5 pl-3.5 text-meta">
             <span className={`self-start pt-0.5 ${item.type === "error" ? "text-danger" : "text-success"}`}>

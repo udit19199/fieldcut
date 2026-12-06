@@ -71,7 +71,7 @@ function wait(ms: number, signal: AbortSignal): Promise<void> {
 async function errorText(response: Response): Promise<string> {
   const body = await response.text();
   try {
-    const parsed = JSON.parse(body) as { error?: string };
+    const parsed: { error?: string } = JSON.parse(body);
     return parsed.error ?? body;
   } catch {
     return body || response.statusText;
@@ -103,7 +103,8 @@ async function run(job: Job) {
         signal: abort.signal,
       });
       if (!submit.ok) throw new Error(await errorText(submit));
-      ({ requestId } = (await submit.json()) as FalSubmitResponse);
+      const submitted: FalSubmitResponse = await submit.json();
+      requestId = submitted.requestId;
       patch(job.id, { phase: "queued", requestId });
     }
     const query = new URLSearchParams({ modelId: request.modelId, requestId });
@@ -112,7 +113,7 @@ async function run(job: Job) {
       abort.signal.throwIfAborted();
       const response = await fetch(`/api/fal?${query}`, { headers, signal: abort.signal });
       if (!response.ok) throw new Error(await errorText(response));
-      const status = (await response.json()) as FalStatusResponse;
+      const status: FalStatusResponse = await response.json();
       if (status.status === "failed") throw new Error(status.error ?? "The model could not make this.");
       if (status.status !== "done") {
         if (Date.now() - job.startedAt > DEADLINE_MS)

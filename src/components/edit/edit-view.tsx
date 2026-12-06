@@ -25,8 +25,10 @@ const ASSISTANT = "assistant";
 const LAYOUT = "fieldcut.assistant";
 const savedLayout = createLocalStorage(resizableStorageKey(LAYOUT));
 
-const savedOpen = () =>
-  (JSON.parse(savedLayout.get() ?? "{}") as Record<string, number[]>)[`editor,${ASSISTANT}`]?.[1] !== 0;
+const savedOpen = () => {
+  const layout: Record<string, number[]> = JSON.parse(savedLayout.get() ?? "{}");
+  return layout[`editor,${ASSISTANT}`]?.[1] !== 0;
+};
 
 const PHONE = "(max-width: 1023px)";
 

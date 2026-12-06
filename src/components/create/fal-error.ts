@@ -4,7 +4,7 @@ function detailText(raw: string): string {
   const start = raw.indexOf("{");
   if (start < 0) return raw.trim();
   try {
-    const { detail } = JSON.parse(raw.slice(start)) as Detail;
+    const { detail }: Detail = JSON.parse(raw.slice(start));
     if (typeof detail === "string") return detail.trim();
     if (Array.isArray(detail)) {
       const messages = detail.flatMap((entry) => (entry.msg ? [entry.msg] : []));

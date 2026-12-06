@@ -171,10 +171,13 @@ export type FilmcraftApi = {
   readFile(path: string): Promise<Uint8Array<ArrayBuffer>>;
 };
 
+export type FrameLoad = { wasmMs?: number; readyMs?: number; error?: string; fatal?: string };
+
 declare global {
   interface Window {
     filmcraft?: FilmcraftApi;
-    filmcraftLoad?: { readyMs?: number };
+    filmcraftLoad?: FrameLoad;
     File: typeof File;
+    HTMLElement: typeof HTMLElement;
   }
 }
