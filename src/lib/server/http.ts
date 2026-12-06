@@ -31,7 +31,11 @@ export function parseJson<T>(text: string): T | undefined {
   }
 }
 
+export const declaredTooLarge = (req: Request, maxBytes: number): boolean =>
+  Number(req.headers.get("content-length")) > maxBytes;
+
 export async function readJson<T>(req: Request, maxBytes: number): Promise<T> {
+  if (declaredTooLarge(req, maxBytes)) throw new HttpError(413, "Request too large.");
   const text = await req.text();
   if (text.length > maxBytes) throw new HttpError(413, "Request too large.");
   const body = parseJson<T>(text);

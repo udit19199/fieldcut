@@ -1,6 +1,8 @@
 import type { RelayOutcome } from "@/lib/mcp-tools";
-import { fail, foreignOrigin, parseJson } from "@/lib/server/http";
+import { declaredTooLarge, fail, foreignOrigin, parseJson } from "@/lib/server/http";
 import { relay, SESSION_PATTERN } from "@/lib/server/relay";
+
+const MAX_BODY = 4_000_000;
 
 export async function POST(
   req: Request,
@@ -12,8 +14,9 @@ export async function POST(
   }
   const { session } = await ctx.params;
   if (!SESSION_PATTERN.test(session)) return fail(404, "Unknown link.");
+  if (declaredTooLarge(req, MAX_BODY)) return fail(413, "Result too large.");
   const text = await req.text();
-  if (text.length > 4_000_000) return fail(413, "Result too large.");
+  if (text.length > MAX_BODY) return fail(413, "Result too large.");
   const body = parseJson<{ id: string; outcome: RelayOutcome } | string | number | boolean | null>(text);
   if (typeof body !== "object" || body === null) return fail(400, "The result is not a JSON object.");
   relay.resolve(session, body.id, body.outcome);

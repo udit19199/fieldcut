@@ -1,7 +1,7 @@
 import type { JsonObject } from "@/lib/contract";
 import { checkArgs } from "@/lib/filmcraft/args";
 import { EDITOR_TOOLS, MCP_TOOLS, type McpCall, type McpTool } from "@/lib/mcp-tools";
-import { foreignOrigin, parseJson } from "./http";
+import { declaredTooLarge, foreignOrigin, parseJson } from "./http";
 import { type CallToolResult, callTool } from "./mcp-calls";
 import { relay, SESSION_PATTERN } from "./relay";
 
@@ -103,6 +103,7 @@ export async function handleMcp(req: Request, session: string | null): Promise<R
   if (session !== null && !SESSION_PATTERN.test(session)) {
     return rpcError(null, -32600, "This is not a Fieldcut editor link.", 404);
   }
+  if (declaredTooLarge(req, MAX_BODY)) return rpcError(null, -32600, "Request too large", 413);
   const text = await req.text();
   if (text.length > MAX_BODY) return rpcError(null, -32600, "Request too large", 413);
   const request = parseJson<RpcRequest | RpcRequest[] | string | number | boolean | null>(text);

@@ -552,6 +552,27 @@ test("mcp: malformed JSON gets -32700 and a batch gets -32600, both answered at 
   }
 });
 
+test("body size: a declared content-length over the cap is refused before the body is read", async () => {
+  const oversized = (url, length, headers = {}) => {
+    const req = new Request(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "content-length": String(length), ...headers },
+      body: "{}",
+    });
+    req.text = () => assert.fail("the body was read");
+    return req;
+  };
+  const cases = [
+    [llm.POST(oversized("http://localhost/api/llm", 4_000_001)), 413],
+    [hooks.POST(oversized("http://localhost/api/hooks", 40_001)), 413],
+    [fal.POST(oversized("http://localhost/api/fal", 4_000_001)), 401],
+    [fal.POST(oversized("http://localhost/api/fal", 4_000_001, falHeaders)), 413],
+    [relayResult.POST(oversized(`http://localhost/api/relay/${TOKEN}/result`, 4_000_001), ctx(TOKEN)), 413],
+    [mcp.POST(oversized(`http://localhost/mcp/${TOKEN}`, 256_001), ctx(TOKEN)), 413],
+  ];
+  for (const [response, status] of cases) assert.equal((await response).status, status);
+});
+
 test("relay: a foreign Origin is refused and a result must be JSON", async () => {
   const evil = { origin: "https://evil.example" };
   const next = await relayNext.GET(
