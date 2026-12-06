@@ -9,7 +9,12 @@ import { Warmup } from "@/components/shell/warm";
 import { filmcraftAssets } from "./filmcraft-assets";
 import "./globals.css";
 
-const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+const mono = Geist_Mono({
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  display: "swap",
+  variable: "--font-geist-mono",
+});
 
 export const metadata: Metadata = {
   title: { default: "Fieldcut", template: "%s · Fieldcut" },
