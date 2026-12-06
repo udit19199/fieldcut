@@ -11,7 +11,7 @@ const MAX_BODY = 256_000;
 
 const INSTRUCTIONS = `Fieldcut edits a video in the person's open FilmCraft editor tab; every call shows live in the tab's Chat list.
 Loop: editor_status, then sequence_inspect, then edit_* or command_batch, then render_frame to look at the result, then undo if it is wrong.
-Clip ids change after a split, so read ids from the latest result. Long work (export_video, cut_hooks, generate_*) returns a job_id: call jobs_wait until all_terminal.`;
+Clip ids change after a split, so read ids from the latest result. Long work (export_video, cut_hooks) returns a job_id: call jobs_wait until all_terminal.`;
 
 type Id = string | number | null;
 

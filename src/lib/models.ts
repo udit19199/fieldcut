@@ -79,12 +79,6 @@ export const MODELS: GenModel[] = [
   },
 ];
 
-export function modelOf(id: string): GenModel {
-  const model = MODELS.find((entry) => entry.id === id);
-  if (!model) throw new Error(`Unknown model ${id}`);
-  return model;
-}
-
 const RATES: Record<string, Record<string, number>> = {
   "pixverse-v6-t2v": { "360p": 0.025, "540p": 0.035, "720p": 0.045, "1080p": 0.09 },
   "wan-3-t2v": WAN_RATES,

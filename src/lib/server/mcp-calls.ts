@@ -1,7 +1,5 @@
-import type { GenModel, JsonObject, ModelKind } from "@/lib/contract";
+import type { JsonObject } from "@/lib/contract";
 import type { McpCall, ServerArgs, ServerCall } from "@/lib/mcp-tools";
-import { MODELS, modelOf, priceUsd } from "@/lib/models";
-import { CAMERA_PRESETS } from "@/lib/presets";
 import { takeDaily } from "./rate-limit";
 import { relay } from "./relay";
 
@@ -10,8 +8,6 @@ type ContentBlock = { type: "text"; text: string } | { type: "image"; data: stri
 export type CallToolResult = { content: ContentBlock[]; structuredContent?: JsonObject; isError?: boolean };
 
 const DAILY_CALLS = 600;
-
-const KINDS: Record<"video" | "image", ModelKind> = { video: "text-to-video", image: "text-to-image" };
 
 const done = (result: JsonObject): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(result) }],
@@ -23,27 +19,6 @@ const failed = (text: string): CallToolResult => ({ content: [{ type: "text", te
 const connectHelp = (origin: string) =>
   `Open ${origin}/edit, click Connect an agent, and add the server with the command shown there (claude mcp add --transport http fieldcut ${origin}/mcp/<session>). Each editor tab has its own link.`;
 
-function modelEntry(model: GenModel): JsonObject {
-  const base = {
-    id: model.id,
-    label: model.label,
-    kind: model.kind,
-    aspect_ratios: model.aspects,
-    resolutions: model.resolutions,
-  };
-  if (model.pricePerImage !== undefined) return { ...base, usd_per_image: model.pricePerImage };
-  return {
-    ...base,
-    duration_s: { min: model.durations[0], max: model.durations.at(-1) },
-    usd_per_second: Object.fromEntries(
-      model.resolutions.map((resolution) => [
-        resolution,
-        priceUsd(model, { prompt: "", durationS: 1, aspect: "", resolution }),
-      ]),
-    ),
-  };
-}
-
 const onServer: { [K in keyof ServerArgs]: (args: ServerArgs[K], origin: string) => CallToolResult } = {
   open_editor: (args, origin) => {
     const params = new URLSearchParams();
@@ -52,23 +27,6 @@ const onServer: { [K in keyof ServerArgs]: (args: ServerArgs[K], origin: string)
       url: `${origin}/edit${params.size ? `?${params}` : ""}`,
       next: "Ask the person to open the URL, click Connect an agent, and run the command shown. Then call editor_status.",
     });
-  },
-  models_explore: (args) => {
-    const kind = args.type && KINDS[args.type];
-    return done({
-      models: MODELS.filter((model) => !kind || model.kind === kind).map(modelEntry),
-      note: "image-to-video models need a start image and are only available on the Create page.",
-    });
-  },
-  list_presets: () => done({ catalog: "camera_moves", presets: CAMERA_PRESETS }),
-  estimate_cost: (args) => {
-    const model = modelOf(args.model);
-    const { resolution } = args;
-    if (model.pricePerImage === undefined && !model.resolutions.includes(resolution)) {
-      return failed(`${model.id} takes resolution ${model.resolutions.join(", ")}, not ${resolution}.`);
-    }
-    const usd = priceUsd(model, { prompt: "", durationS: args.duration_s, aspect: "", resolution });
-    return done({ model: model.id, usd: Math.round(usd * 1000) / 1000 });
   },
 };
 

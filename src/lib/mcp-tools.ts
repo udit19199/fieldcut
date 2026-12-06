@@ -1,7 +1,5 @@
-import type { FalSubmitRequest, GenModel, JsonObject, JsonSchema, ObjectSchema } from "./contract";
+import type { JsonObject, JsonSchema, ObjectSchema } from "./contract";
 import { type EditorTool, toolSpecs } from "./filmcraft/tools";
-import { MODELS, modelOf, priceUsd } from "./models";
-import { CAMERA_PRESETS, withPreset } from "./presets";
 
 type ToolAnnotations = {
   title: string;
@@ -35,23 +33,10 @@ export type TabArgs = {
   jobs_wait: { jobs: string[]; timeout_seconds?: number };
   cut_hooks: { brief?: string };
   apply_hook: { id: "hook-1" | "hook-2" | "hook-3" };
-  generate_video: {
-    model: string;
-    prompt: string;
-    duration_s: number;
-    aspect_ratio: string;
-    resolution: string;
-    preset_id?: string;
-  };
-  generate_image: { model: string; prompt: string; aspect_ratio: string };
-  media_to_editor: { job_id: string };
 };
 
 export type ServerArgs = {
   open_editor: { instruction?: string; sample?: "car-fragrance" };
-  models_explore: { type?: "video" | "image" };
-  estimate_cost: { model: string; duration_s: number; resolution: string };
-  list_presets: { catalog: "camera_moves" };
 };
 
 export type EditCall = { tool: `${typeof EDIT_PREFIX}${string}`; args: Revision & JsonObject };
@@ -61,8 +46,6 @@ export type TabCall = { [K in keyof TabArgs]: { tool: K; args: TabArgs[K] } }[ke
 export type ServerCall = { [K in keyof ServerArgs]: { tool: K; args: ServerArgs[K] } }[keyof ServerArgs];
 
 export type McpCall = TabCall | ServerCall;
-
-export type GenerateCall = Extract<TabCall, { tool: "generate_video" | "generate_image" }>;
 
 export type RelayCommand = TabCall & { id: string; client: string };
 
@@ -74,7 +57,7 @@ export type RelayPoll = { command: RelayCommand | null; client: string | null };
 
 export type JobView = {
   job_id: string;
-  kind: "export" | "hooks" | "video" | "image";
+  kind: "export" | "hooks";
   status: "queued" | "running" | "completed" | "failed";
   progress: number;
   url?: string;
@@ -164,9 +147,6 @@ const editTools: McpTool[] = EDITOR_TOOLS.map((spec) =>
     { destructive: spec.name === "delete_clip", idempotent: IDEMPOTENT.includes(spec.name) },
   ),
 );
-
-const VIDEO_MODELS = MODELS.filter((model) => model.kind === "text-to-video");
-const IMAGE_MODELS = MODELS.filter((model) => model.kind === "text-to-image");
 
 export const MCP_TOOLS: McpTool[] = [
   tool(
@@ -258,7 +238,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
   tool(
     "jobs_wait",
-    "Wait up to timeout_seconds (at most 15, 0 for a snapshot) for jobs from export_video, cut_hooks, generate_video or generate_image. Returns {jobs:[{job_id, status, progress, url?, error?, result?}], all_terminal, poll_after_seconds}. When all_terminal is false, wait poll_after_seconds and call again.",
+    "Wait up to timeout_seconds (at most 15, 0 for a snapshot) for jobs from export_video or cut_hooks. Returns {jobs:[{job_id, status, progress, url?, error?, result?}], all_terminal, poll_after_seconds}. When all_terminal is false, wait poll_after_seconds and call again.",
     {
       jobs: { type: "array", minItems: 1, maxItems: 12, items: { type: "string" } },
       timeout_seconds: { type: "number", minimum: 0, maximum: 15, description: "Default 15." },
@@ -284,95 +264,4 @@ export const MCP_TOOLS: McpTool[] = [
     ["id"],
     {},
   ),
-  tool(
-    "models_explore",
-    "List the generation models with their durations, aspect ratios, resolutions and prices in USD.",
-    { type: { type: "string", enum: ["video", "image"] } },
-    [],
-    { read: true },
-    "server",
-  ),
-  tool(
-    "estimate_cost",
-    "Price one generation in USD without running it. For image models duration_s is ignored.",
-    {
-      model: { type: "string", enum: MODELS.map((model) => model.id) },
-      duration_s: { type: "integer", minimum: 0 },
-      resolution: { type: "string" },
-    },
-    ["model", "duration_s", "resolution"],
-    { read: true },
-    "server",
-  ),
-  tool(
-    "list_presets",
-    "List the named camera moves. Pass a preset_id to generate_video to add the move to the prompt.",
-    { catalog: { type: "string", enum: ["camera_moves"] } },
-    ["catalog"],
-    { read: true },
-    "server",
-  ),
-  tool(
-    "generate_video",
-    "Generate a video from text through fal.ai, using the fal key saved in the person's browser. This spends the person's fal credit; call estimate_cost first. Returns a job_id for jobs_wait (about 1 to 6 minutes); then media_to_editor loads it into the editor.",
-    {
-      model: { type: "string", enum: VIDEO_MODELS.map((model) => model.id) },
-      prompt: { type: "string", minLength: 1, maxLength: 2000 },
-      duration_s: { type: "integer", minimum: 1 },
-      aspect_ratio: { type: "string" },
-      resolution: { type: "string" },
-      preset_id: { type: "string", enum: CAMERA_PRESETS.map((preset) => preset.id) },
-    },
-    ["model", "prompt", "duration_s", "aspect_ratio", "resolution"],
-    { open: true },
-  ),
-  tool(
-    "generate_image",
-    "Generate an image from text through fal.ai, using the fal key saved in the person's browser. Spends the person's fal credit. Returns a job_id for jobs_wait.",
-    {
-      model: { type: "string", enum: IMAGE_MODELS.map((model) => model.id) },
-      prompt: { type: "string", minLength: 1, maxLength: 2000 },
-      aspect_ratio: { type: "string" },
-    },
-    ["model", "prompt", "aspect_ratio"],
-    { open: true },
-  ),
-  tool(
-    "media_to_editor",
-    "Load a finished generate_video job into the editor as the new clip. This replaces the open timeline. Returns {ok, revision, timeline, verified}.",
-    { job_id: { type: "string" } },
-    ["job_id"],
-    { destructive: true },
-  ),
 ];
-
-export type GenPlan = { request: FalSubmitRequest; model: GenModel; costUsd: number };
-
-export function planGeneration({
-  tool,
-  args,
-}: GenerateCall): { ok: true; plan: GenPlan } | { ok: false; error: string } {
-  const model = modelOf(args.model);
-  const aspect = args.aspect_ratio;
-  const video = tool === "generate_video" ? args : null;
-  const durationS = video?.duration_s ?? 0;
-  const resolution = video?.resolution ?? model.resolutions[0] ?? "";
-  const refuse = (error: string) => ({ ok: false as const, error });
-  if (!model.aspects.includes(aspect)) {
-    return refuse(`${model.id} takes aspect_ratio ${model.aspects.join(", ")}, not ${aspect}.`);
-  }
-  if (video && !model.durations.includes(durationS)) {
-    return refuse(
-      `${model.id} takes duration_s ${model.durations[0]} to ${model.durations.at(-1)}, not ${durationS}.`,
-    );
-  }
-  if (!model.resolutions.includes(resolution)) {
-    return refuse(`${model.id} takes resolution ${model.resolutions.join(", ")}, not ${resolution}.`);
-  }
-  const preset = CAMERA_PRESETS.find((entry) => entry.id === video?.preset_id) ?? null;
-  const input = { prompt: withPreset(args.prompt, null, preset), durationS, aspect, resolution };
-  return {
-    ok: true,
-    plan: { request: { modelId: model.id, input }, model, costUsd: priceUsd(model, input) },
-  };
-}

@@ -1,16 +1,8 @@
 import { describeTimeline, frameDataUrl } from "./agent";
-import { falKey, generate, Jobs } from "./agent-jobs";
+import { Jobs } from "./agent-jobs";
 import type { Editor, JsonObject, TimelineState } from "./contract";
 import type { LabResult } from "./hooklab";
-import {
-  asMcp,
-  EDIT_PREFIX,
-  isEdit,
-  planGeneration,
-  type RelayCommand,
-  type RelayOutcome,
-  type TabArgs,
-} from "./mcp-tools";
+import { asMcp, EDIT_PREFIX, isEdit, type RelayCommand, type RelayOutcome, type TabArgs } from "./mcp-tools";
 import type { EditSession } from "./session";
 
 export type LinkBook = {
@@ -24,7 +16,6 @@ export type LinkBook = {
 export type RunOutcome = { outcome: RelayOutcome; frameUrl?: string };
 
 const ANYTIME: string[] = ["editor_status", "jobs_wait"];
-const NO_CLIP: string[] = [...ANYTIME, "generate_video", "generate_image", "media_to_editor"];
 
 export function newBook(): LinkBook {
   return { jobs: new Jobs(), revision: 0, checked: -1, json: "", undo: [] };
@@ -113,10 +104,8 @@ export async function runCommand(
       ),
     };
   }
-  if (!NO_CLIP.includes(command.tool) && !session.clip) {
-    return {
-      outcome: fail("No clip is open in the editor. Ask the person to open one, or use media_to_editor."),
-    };
+  if (!ANYTIME.includes(command.tool) && !session.clip) {
+    return { outcome: fail("No clip is open in the editor. Ask the person to open one.") };
   }
 
   if (isEdit(command)) {
@@ -217,41 +206,6 @@ export async function runCommand(
       const timeline = await link.act("busy", (live) => live.restore(project));
       book.undo = [];
       return { outcome: edited(book, timeline) };
-    }
-    case "generate_video":
-    case "generate_image": {
-      const key = falKey();
-      if (!key) {
-        return {
-          outcome: fail(
-            "No fal.ai key is saved in this browser. Ask the person to add one on the Create page (the key menu), then try again.",
-          ),
-        };
-      }
-      const planned = planGeneration(command);
-      if (!planned.ok) return { outcome: fail(planned.error) };
-      const { plan } = planned;
-      const job_id = book.jobs.start(command.tool === "generate_video" ? "video" : "image", (progress) =>
-        generate(plan, key, progress),
-      );
-      return ok({ job_id, status: "queued", model: plan.model.id, cost_usd: plan.costUsd });
-    }
-    case "media_to_editor": {
-      const id = command.args.job_id;
-      const clip = book.jobs.clip(id);
-      if (!clip) {
-        const status = book.jobs.view(id)?.status;
-        return {
-          outcome: fail(
-            status ? `Job ${id} is ${status}, not completed. Call jobs_wait.` : `Unknown job ${id}.`,
-          ),
-        };
-      }
-      if (clip.durationS === 0)
-        return { outcome: fail("That job made an image; only videos can be loaded.") };
-      await link.act("busy", (live) => link.openClip(live, clip));
-      book.undo = [];
-      return { outcome: edited(book, await editor.inspect()) };
     }
   }
 }

@@ -71,7 +71,6 @@ before(async () => {
   ({ toolSpecs } = await import(pathToFileURL(toolsFile).href));
   browser = await chromium.launch(browserOptions);
   page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.addInitScript(() => localStorage.setItem("fieldcut.falKey", "test"));
   await page.route("**/api/hooks", async (route) => {
     const body = route.request().postDataJSON();
     if (body.tool === "write_hooks") {
@@ -220,12 +219,6 @@ test("tools/list generates one edit_ tool per editor tool, with annotations", as
     "jobs_wait",
     "cut_hooks",
     "apply_hook",
-    "models_explore",
-    "estimate_cost",
-    "list_presets",
-    "generate_video",
-    "generate_image",
-    "media_to_editor",
   ]) {
     assert.ok(
       tools.some((tool) => tool.name === name),
@@ -445,40 +438,19 @@ test("every outside call shows in the Chat list as a step row with the client na
   assert.match(await panel.locator("[data-link-state]").textContent(), /fieldcut-test connected/);
 });
 
-test("generation goes through the tab's fal key and lands in the editor", async () => {
-  await page.evaluate(() => localStorage.removeItem("fieldcut.falKey"));
-  const nokey = await call("generate_video", {
-    model: "pixverse-v6-t2v",
-    prompt: "a perfume bottle on a dashboard",
-    duration_s: 5,
-    aspect_ratio: "16:9",
-    resolution: "540p",
+test("generation tools are not offered over MCP", async () => {
+  const { body } = await rpc(mcp(), "tools/list", {});
+  const names = body.result.tools.map((tool) => tool.name);
+  const gone = ["generate_video", "generate_image", "media_to_editor", "models_explore", "estimate_cost"];
+  for (const name of [...gone, "list_presets"]) {
+    assert.ok(!names.includes(name), name);
+    const called = await rpc(mcp(), "tools/call", { name, arguments: {} });
+    assert.equal(called.body.error.code, -32602);
+  }
+  const init = await rpc(mcp(), "initialize", {
+    protocolVersion: "2025-11-25",
+    capabilities: {},
+    clientInfo: { name: CLIENT, version: "1" },
   });
-  assert.equal(nokey.isError, true);
-  assert.match(text(nokey), /No fal.ai key is saved in this browser.*Create page/);
-  await page.evaluate(() => localStorage.setItem("fieldcut.falKey", "test"));
-
-  const cost = await call("estimate_cost", { model: "pixverse-v6-t2v", duration_s: 5, resolution: "540p" });
-  assert.equal(cost.structuredContent.usd, 0.175);
-  const presets = await call("list_presets", { catalog: "camera_moves" });
-  assert.ok(presets.structuredContent.presets.some((preset) => preset.id === "dolly-in"));
-  const models = await call("models_explore", { type: "video" });
-  assert.ok(models.structuredContent.models.every((model) => model.kind === "text-to-video"));
-
-  const started = await call("generate_video", {
-    model: "pixverse-v6-t2v",
-    prompt: "a perfume bottle on a dashboard",
-    duration_s: 5,
-    aspect_ratio: "16:9",
-    resolution: "540p",
-    preset_id: "dolly-in",
-  });
-  assert.ok(!started.isError, text(started));
-  const [job] = await waitJobs([started.structuredContent.job_id], 120000);
-  assert.equal(job.status, "completed", JSON.stringify(job));
-  assert.match(job.url, /^http:\/\/127\.0\.0\.1:8790\/media\//);
-  const loaded = await call("media_to_editor", { job_id: job.job_id });
-  assert.ok(!loaded.isError, text(loaded));
-  assert.ok(loaded.structuredContent.timeline.durationS > 0);
-  assert.match((await call("editor_status")).structuredContent.clip, /^generation-/);
+  assert.doesNotMatch(init.body.result.instructions, /generate_/);
 });
