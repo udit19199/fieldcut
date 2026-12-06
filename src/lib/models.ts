@@ -6,6 +6,8 @@ function range(from: number, to: number): number[] {
 
 const WAN_ASPECTS = ["16:9", "9:16", "1:1", "4:3", "3:4"];
 
+const WAN_RATES = { "480p": 0.05, "720p": 0.1, "1080p": 0.2 };
+
 const IMAGE_SIZES: Record<string, { width: number; height: number }> = {
   "1:1": { width: 1024, height: 1024 },
   "16:9": { width: 1344, height: 768 },
@@ -79,8 +81,8 @@ export const MODELS: GenModel[] = [
 
 const RATES: Record<string, Record<string, number>> = {
   "pixverse-v6-t2v": { "360p": 0.025, "540p": 0.035, "720p": 0.045, "1080p": 0.09 },
-  "wan-3-t2v": { "480p": 0.05, "720p": 0.1, "1080p": 0.2 },
-  "wan-3-i2v": { "480p": 0.05, "720p": 0.1, "1080p": 0.2 },
+  "wan-3-t2v": WAN_RATES,
+  "wan-3-i2v": WAN_RATES,
 };
 
 export function priceUsd(model: GenModel, input: GenInput): number {
@@ -109,6 +111,6 @@ export function falInput(model: GenModel, input: GenInput): Record<string, unkno
     case "kling-v3-i2v":
       return { prompt, start_image_url: imageUrl, duration: String(durationS), generate_audio: false };
     default:
-      return { prompt, image_size: IMAGE_SIZES[aspect] ?? IMAGE_SIZES["1:1"] };
+      return { prompt, image_size: IMAGE_SIZES[aspect] };
   }
 }
