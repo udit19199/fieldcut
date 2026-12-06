@@ -7,6 +7,7 @@ import { IconDownload, IconRefresh } from "../icons";
 import { useClock } from "../store";
 import { button } from "../ui";
 import { BeforeAfter } from "./before-after";
+import { SessionError } from "./session-error";
 
 function useSeconds(active: boolean): number {
   const [began, setBegan] = useState<number | null>(null);
@@ -32,6 +33,7 @@ export function ExportPanel({ session }: { session: EditSession }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 [scrollbar-gutter:stable]">
+      <SessionError text={session.error} />
       {session.clip === null ? (
         <p className="m-auto text-center text-meta text-muted">Open a clip to export it as an MP4.</p>
       ) : exporting ? (

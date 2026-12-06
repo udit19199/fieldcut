@@ -8,6 +8,7 @@ import { IconCheck, IconChevron, IconX } from "../icons";
 import { Picture } from "../picture";
 import { toast } from "../shell/toasts";
 import { button, field, tag } from "../ui";
+import { SessionError } from "./session-error";
 import { StatusIcon } from "./status-icon";
 import { useFlip } from "./use-flip";
 
@@ -278,6 +279,7 @@ export function HookLab({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3 [scrollbar-gutter:stable]">
+      <SessionError text={session.error} />
       {session.clip === null ? (
         <div className="m-auto flex flex-col items-center gap-4 text-center">
           <p className="text-body font-medium">Three openings, ranked</p>

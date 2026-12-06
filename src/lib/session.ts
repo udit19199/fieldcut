@@ -31,6 +31,7 @@ export type EditSession = {
   clip: Clip | null;
   timeline: TimelineState | null;
   items: ChatItem[];
+  error: string | null;
   model: ModelId;
   setModel(model: ModelId): void;
   userKey: string;
@@ -83,6 +84,7 @@ export function useEditSession(): EditSession {
   const [clip, setClip] = useState<Clip | null>(null);
   const [timeline, setTimeline] = useState<TimelineState | null>(null);
   const [items, setItems] = useState<ChatItem[]>([]);
+  const [error, setError] = useState<string | null>(null);
   const [model, setModel] = useState<ModelId>("deepseek-v4.1-flash");
   const userKey = useSyncExternalStore(keyStore.subscribe, readKey, () => "");
   const [brief, setBriefState] = useState("");
@@ -113,8 +115,11 @@ export function useEditSession(): EditSession {
           setStatus("ready");
           agent.resume();
         },
-        (error: unknown) =>
-          setItems([{ kind: "error", id: "editor", text: `The editor did not start: ${String(error)}` }]),
+        (failure: unknown) => {
+          const text = `The editor did not start: ${String(failure)}`;
+          setItems([{ kind: "error", id: "editor", text }]);
+          setError(text);
+        },
       );
       return () => {
         live = false;
@@ -155,15 +160,14 @@ export function useEditSession(): EditSession {
       abortRef.current = abort;
       busyRef.current = true;
       setStatus(busy);
+      setError(null);
       try {
         await job(editor, abort.signal);
-      } catch (error) {
+      } catch (failure) {
         if (!abort.signal.aborted) {
-          push({
-            kind: "error",
-            id: crypto.randomUUID(),
-            text: error instanceof Error ? error.message : String(error),
-          });
+          const text = failure instanceof Error ? failure.message : String(failure);
+          push({ kind: "error", id: crypto.randomUUID(), text });
+          setError(text);
         }
       }
       try {
@@ -311,6 +315,11 @@ export function useEditSession(): EditSession {
         signal,
         projects: projectsRef.current,
         update: setVariants,
+      }).catch((failure: unknown) => {
+        setVariants((list) =>
+          list.map((variant) => (variant.status === "cutting" ? { ...variant, status: "failed" } : variant)),
+        );
+        throw failure;
       });
       setRankedBy(result.rankedBy);
       setRationale(result.rationale);
@@ -373,6 +382,7 @@ export function useEditSession(): EditSession {
     clip,
     timeline,
     items,
+    error,
     model,
     setModel,
     userKey,
