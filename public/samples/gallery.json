@@ -1,1 +1,98 @@
-[]
+[
+  {
+    "id": "red-sneakers",
+    "title": "Slow Steps",
+    "prompt": "Open on the strongest second, punch in slowly, add the title SLOW STEPS for the first 2 seconds, warm it up and end on a fade to black",
+    "model": "DeepSeek V4.1 Flash, GLM 5.3 Flash",
+    "src": "/samples/gallery/red-sneakers.mp4",
+    "poster": "/samples/gallery/red-sneakers.jpg",
+    "aspect": "16:9",
+    "durationS": 8.01,
+    "kind": "edit",
+    "before": "/samples/gallery/red-sneakers-before.mp4"
+  },
+  {
+    "id": "espresso-pour",
+    "title": "Slow Pour",
+    "prompt": "Slow the whole clip to half speed, add the title Pour Slowly at the bottom for the first 3 seconds, give it a cool teal grade and fade in from black",
+    "model": "DeepSeek V4.1 Flash, GLM 5.3 Flash",
+    "src": "/samples/gallery/espresso-pour.mp4",
+    "poster": "/samples/gallery/espresso-pour.jpg",
+    "aspect": "9:16",
+    "durationS": 14,
+    "kind": "edit",
+    "before": "/samples/gallery/espresso-pour-before.mp4"
+  },
+  {
+    "id": "hot-pizza",
+    "title": "Hot And Ready",
+    "prompt": "Cut it to the best 4 seconds, warm golden grade, title HOT AND READY centred, fade in",
+    "model": "DeepSeek V4.1 Flash",
+    "src": "/samples/gallery/hot-pizza.mp4",
+    "poster": "/samples/gallery/hot-pizza.jpg",
+    "aspect": "16:9",
+    "durationS": 4.02,
+    "kind": "edit",
+    "before": "/samples/gallery/hot-pizza-before.mp4"
+  },
+  {
+    "id": "boxed-watch",
+    "title": "Made By Hand",
+    "prompt": "Split it in two, reverse the order of the halves, add a cross dissolve, add the caption Made by hand",
+    "model": "DeepSeek V4.1 Flash",
+    "src": "/samples/gallery/boxed-watch.mp4",
+    "poster": "/samples/gallery/boxed-watch.jpg",
+    "aspect": "16:9",
+    "durationS": 8.52,
+    "kind": "edit",
+    "before": "/samples/gallery/boxed-watch-before.mp4"
+  },
+  {
+    "id": "night-city",
+    "title": "Night Shift",
+    "prompt": "Cut it to the best 4 seconds, cool teal grade, title NIGHT SHIFT centred, fade in",
+    "model": "DeepSeek V4.1 Flash",
+    "src": "/samples/gallery/night-city.mp4",
+    "poster": "/samples/gallery/night-city.jpg",
+    "aspect": "16:9",
+    "durationS": 4.02,
+    "kind": "edit",
+    "before": "/samples/gallery/night-city-before.mp4"
+  },
+  {
+    "id": "bubbly-pour",
+    "title": "New Drop",
+    "prompt": "Make it vertical for Reels, speed the middle up 2x, add New drop at the bottom",
+    "model": "DeepSeek V4.1 Flash, GLM 5.3 Flash",
+    "src": "/samples/gallery/bubbly-pour.mp4",
+    "poster": "/samples/gallery/bubbly-pour.jpg",
+    "aspect": "9:16",
+    "durationS": 6.27,
+    "kind": "edit",
+    "before": "/samples/gallery/bubbly-pour-before.mp4"
+  },
+  {
+    "id": "coast-drive",
+    "title": "Open Road",
+    "prompt": "Trim the first second, speed the middle up 2x, golden dusk grade, add the title OPEN ROAD for the first 2 seconds and fade out at the end",
+    "model": "DeepSeek V4.1 Flash",
+    "src": "/samples/gallery/coast-drive.mp4",
+    "poster": "/samples/gallery/coast-drive.jpg",
+    "aspect": "16:9",
+    "durationS": 5.02,
+    "kind": "edit",
+    "before": "/samples/gallery/coast-drive-before.mp4"
+  },
+  {
+    "id": "track-sprint",
+    "title": "Faster",
+    "prompt": "Make the last 3 seconds slow motion at half speed, add the title FASTER centred for the first 2 seconds, punchy hard sun grade",
+    "model": "GLM 5.3 Flash, DeepSeek V4.1 Flash",
+    "src": "/samples/gallery/track-sprint.mp4",
+    "poster": "/samples/gallery/track-sprint.jpg",
+    "aspect": "9:16",
+    "durationS": 10.01,
+    "kind": "edit",
+    "before": "/samples/gallery/track-sprint-before.mp4"
+  }
+]
