@@ -35,6 +35,10 @@ export type TimelineClip = {
   speed: number;
 };
 
+export const GRADE_PARAMS = ["exposure", "contrast", "saturation", "temperature", "tint"] as const;
+
+export type Grade = Partial<Record<(typeof GRADE_PARAMS)[number], number>>;
+
 export type ClipEffects = {
   clip: number;
   zoomPercent?: number;
@@ -42,7 +46,7 @@ export type ClipEffects = {
   opacityAnimated?: boolean;
   gainDb?: number;
   levelAnimated?: boolean;
-  grade?: Record<string, number>;
+  grade?: Grade;
 };
 
 export type TimelineTransition = {

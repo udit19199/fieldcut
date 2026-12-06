@@ -275,7 +275,7 @@ export const handlers: Record<string, Handler> = {
       throw new Error(`source_out_s ${newOut} is past the end of the media (${media}s)`);
     if (newOut - newIn < 1 / fps)
       throw new Error("the clip must keep at least one frame: source_out_s must be after source_in_s");
-    const edges = [
+    const edges: { edge: "in" | "out"; frames: number }[] = [
       { edge: "in", frames: Math.round(((newIn - curIn) / item.speed) * fps) },
       { edge: "out", frames: Math.round(((newOut - curOut) / item.speed) * fps) },
     ];
@@ -429,7 +429,7 @@ export const handlers: Record<string, Handler> = {
     const y = { top: height * 0.06 + size * 0.8, center: height / 2 + size * 0.3, bottom: height * 0.93 }[
       position
     ];
-    const made = await e.call<{ clip: number }>("graphics.newText", {
+    const made = await e.call("graphics.newText", {
       text,
       position: [width / 2, Math.round(y)],
       size,

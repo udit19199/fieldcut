@@ -1,20 +1,19 @@
 import type { Clip, Editor, TimelineState, ToolResult } from "../contract";
-import { Engine, errorText, sleep } from "./engine";
+import { Engine, sleep } from "./engine";
 import { exportMp4, frame } from "./media";
 import { handlers, toolSpecs } from "./tools";
-import type { Args, FilmcraftApi, FilmcraftWindow } from "./types";
+import type { Args, FilmcraftApi } from "./types";
 import { tidyWorkspace } from "./workspace";
 
 const STARTUP_TIMEOUT_MS = 180000;
 const SNAPSHOT_PATH = "/snapshots/snapshot.fcproj";
 
-type FrameWindow = FilmcraftWindow & typeof globalThis;
-
-const waitForWindow = async (host: HTMLIFrameElement): Promise<FrameWindow> => {
+const waitForWindow = async (host: HTMLIFrameElement): Promise<{ win: Window; api: FilmcraftApi }> => {
   const deadline = Date.now() + STARTUP_TIMEOUT_MS;
   for (;;) {
-    const win = host.contentWindow as FrameWindow | null;
-    if (win?.filmcraft !== undefined && win.filmcraftLoad?.readyMs !== undefined) return win;
+    const win = host.contentWindow;
+    const api = win?.filmcraft;
+    if (win && api && win.filmcraftLoad?.readyMs !== undefined) return { win, api };
     if (Date.now() > deadline) throw new Error("FilmCraft did not start inside the iframe");
     await sleep(100);
   }
@@ -24,22 +23,24 @@ const extensionOf = (type: string): string =>
   type.includes("webm") ? "webm" : type.includes("quicktime") ? "mov" : "mp4";
 
 export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => {
-  const win = await waitForWindow(host);
-  const api = win.filmcraft as FilmcraftApi;
+  const { win, api } = await waitForWindow(host);
   const engine = new Engine(api);
   const steps: number[] = [];
-  let queue: Promise<unknown> = Promise.resolve();
+  let queue = Promise.resolve();
 
   const exclusive = <T>(task: () => Promise<T>): Promise<T> => {
     const result = queue.then(task);
-    queue = result.catch(() => undefined);
+    queue = result.then(
+      () => undefined,
+      () => undefined,
+    );
     return result;
   };
 
   const tidy = (): Promise<void> => tidyWorkspace(engine, host.clientWidth);
 
   const undoSteps = async (count: number): Promise<void> => {
-    for (let i = 0; i < count; i++) await engine.call("edit.undo");
+    for (let i = 0; i < count; i++) await engine.call("edit.undo", {});
   };
 
   const undoLast = async (): Promise<TimelineState> => {
@@ -57,11 +58,13 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
       };
     }
     const before = await engine.undoDepth();
-    try {
-      await handler(engine, args);
-    } catch (err) {
+    const failure = await handler(engine, args).then(
+      () => null,
+      (error: Error) => error,
+    );
+    if (failure) {
       await undoSteps((await engine.undoDepth()) - before);
-      return { ok: false, error: errorText(err) };
+      return { ok: false, error: failure.message };
     }
     const made = (await engine.undoDepth()) - before;
     if (made > 0) steps.push(made);
@@ -82,7 +85,7 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
         const imported = await api.importFiles([file]);
         const item = imported.items[0];
         if (item === undefined) {
-          throw new Error(`FilmCraft could not import the clip: ${JSON.stringify(imported.errors)}`);
+          throw new Error(`FilmCraft could not import the clip: ${imported.errors.join("; ")}`);
         }
         await engine.call("file.newSequence", { fromItem: item });
         steps.length = 0;
@@ -92,13 +95,9 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
     inspect: () => exclusive(() => engine.state()),
 
     run: (name, args) =>
-      exclusive(async () => {
-        try {
-          return await runTool(name, args);
-        } catch (err) {
-          return { ok: false, error: errorText(err) };
-        }
-      }),
+      exclusive(() =>
+        runTool(name, args).catch((error: Error): ToolResult => ({ ok: false, error: error.message })),
+      ),
 
     frame: (seconds) => exclusive(() => frame(engine, seconds)),
 

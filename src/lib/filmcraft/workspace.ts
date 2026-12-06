@@ -1,5 +1,5 @@
 import type { Engine } from "./engine";
-import type { DockLayout, DockNode } from "./types";
+import type { DockNode } from "./types";
 
 const KEPT_PANELS = ["Program", "Timeline"];
 const NARROW_FRAME_PX = 1150;
@@ -15,12 +15,13 @@ const tidy = async (engine: Engine, frameWidth: number): Promise<void> => {
   if ((await engine.call("prefs.get", { key: "appearance.uiScale" })) !== scale) {
     await engine.call("prefs.set", { key: "appearance.uiScale", value: scale });
   }
-  const { layout } = await engine.ask<{ layout: DockLayout }>("ui.docking");
+  const { layout } = await engine.ask("ui.docking", {});
   const groups = [...groupsIn(layout.root), ...layout.floating.map((f) => f.panels)];
   for (const panels of groups) {
     const extra = panels.filter((p) => !KEPT_PANELS.includes(p));
-    if (extra.length === panels.length) {
-      await engine.call("window.dockAction", { action: { CloseGroup: { panel: extra[0] } } });
+    const [first] = extra;
+    if (first !== undefined && extra.length === panels.length) {
+      await engine.call("window.dockAction", { action: { CloseGroup: { panel: first } } });
     } else {
       for (const panel of extra) await engine.ask("ui.panel.close", { panel });
     }

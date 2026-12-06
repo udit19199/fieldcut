@@ -13,7 +13,6 @@ import {
 import {
   type Engine,
   effectParam,
-  errorText,
   floatValue,
   frameRate,
   isTitle,
@@ -22,7 +21,14 @@ import {
   videoClips,
 } from "./engine";
 import { createLutFilter, type Lut, type LutFilter, parseCube } from "./lut";
-import { type Job, type RawItem, type RawSequence, TICKS_PER_SECOND } from "./types";
+import {
+  type FrameExport,
+  type Job,
+  type MediaExport,
+  type RawItem,
+  type RawSequence,
+  TICKS_PER_SECOND,
+} from "./types";
 
 const FRAME_PATH = "/frames/frame.png";
 const JPEG_PATH = "/exports/v/s.jpg";
@@ -54,13 +60,15 @@ export const frame = async (e: Engine, seconds: number): Promise<Blob> => {
   const last = s.duration / TICKS_PER_SECOND - 1 / frameRate(s);
   const time = toTicks(Math.min(Math.max(seconds, 0), last));
   for (let attempt = 0; ; attempt++) {
-    try {
-      await e.call("file.exportFrame", { path: FRAME_PATH, format: "png", time });
-      break;
-    } catch (err) {
-      if (attempt >= 60 || !errorText(err).includes("still loading")) throw err;
-      await sleep(100);
-    }
+    const loading = await e.call("file.exportFrame", { path: FRAME_PATH, format: "png", time }).then(
+      () => false,
+      (error: Error) => {
+        if (attempt >= 60 || !error.message.includes("still loading")) throw error;
+        return true;
+      },
+    );
+    if (!loading) break;
+    await sleep(100);
   }
   const bitmap = await createImageBitmap(new Blob([await e.api.readFile(FRAME_PATH)]));
   const { canvas, ctx } = canvas2d(bitmap.width, bitmap.height);
@@ -71,20 +79,20 @@ export const frame = async (e: Engine, seconds: number): Promise<Blob> => {
   return canvas.convertToBlob({ type: "image/png" });
 };
 
-const exportMedia = async (e: Engine, params: Record<string, unknown>): Promise<Job> => {
-  const { job } = await e.call<{ job: number }>("file.exportMedia", params);
+const exportMedia = async (e: Engine, params: MediaExport): Promise<Job> => {
+  const { job } = await e.call("file.exportMedia", params);
   return e.waitForJob(job);
 };
 
-type Edit = [command: string, params: Record<string, unknown>];
+type Edit = () => Promise<null>;
 
 const withEdits = async <T>(e: Engine, edits: Edit[], task: () => Promise<T>): Promise<T> => {
   const depth = await e.undoDepth();
   try {
-    for (const [command, params] of edits) await e.call(command, params);
+    for (const edit of edits) await edit();
     return await task();
   } finally {
-    for (let n = await e.undoDepth(); n > depth; n--) await e.call("edit.undo");
+    for (let n = await e.undoDepth(); n > depth; n--) await e.call("edit.undo", {});
   }
 };
 
@@ -97,7 +105,7 @@ const numberedPaths = (job: Job, count: number): string[] => {
 
 const exportFrames = async (
   e: Engine,
-  params: Record<string, unknown>,
+  params: FrameExport,
   fps: number,
   from: number,
   to: number,
@@ -179,7 +187,7 @@ const planGrade = async (
   const spans: Span[] = [];
   for (const item of graded) {
     const cube = await e
-      .call<{ leftOut: string[] }>("lumetri.exportCube", {
+      .call("lumetri.exportCube", {
         clip: item.clip,
         path: CUBE_PATH,
         size: CUBE_SIZE,
@@ -249,7 +257,7 @@ export const exportMp4 = async (
       const hide = [...media, ...grade.others, ...grade.titles.filter((t) => t !== title)];
       const first = Math.max(title.startFrame, from);
       const overlay: Overlay = { from: first - from, paths: [] };
-      await withEdits(e, [["clip.enable", { clips: hide.map((i) => i.clip) }]], () =>
+      await withEdits(e, [() => e.call("clip.enable", { clips: hide.map((i) => i.clip) })], () =>
         exportFrames(
           e,
           { format: "png", alpha: true, audio: false, path: overlayPath(n) },
@@ -286,9 +294,11 @@ export const exportMp4 = async (
   const edits: Edit[] = [];
   if (grade !== null) {
     for (const item of grade.graded) {
-      edits.push(["effects.toggleEnabled", { clip: item.clip, index: lumetriAt(item) }]);
+      edits.push(() => e.call("effects.toggleEnabled", { clip: item.clip, index: lumetriAt(item) }));
     }
-    if (grade.titles.length > 0) edits.push(["clip.enable", { clips: grade.titles.map((i) => i.clip) }]);
+    if (grade.titles.length > 0) {
+      edits.push(() => e.call("clip.enable", { clips: grade.titles.map((i) => i.clip) }));
+    }
   }
   const encodeAhead = Math.min(
     MAX_BATCH,

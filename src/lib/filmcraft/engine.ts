@@ -1,16 +1,21 @@
-import type { ClipEffects, TimelineClip, TimelineState } from "../contract";
 import {
+  type ClipEffects,
+  GRADE_PARAMS,
+  type Grade,
+  type TimelineClip,
+  type TimelineState,
+} from "../contract";
+import {
+  type Commands,
   type FilmcraftApi,
   type Job,
   type RawItem,
   type RawParam,
   type RawSequence,
   type RawTrack,
+  type Requests,
   TICKS_PER_SECOND,
 } from "./types";
-
-export const errorText = (e: unknown): string =>
-  typeof e === "object" && e !== null && "message" in e ? String(e.message) : String(e);
 
 export const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -63,7 +68,7 @@ export const fillScale = (s: RawSequence, item: RawItem): number => {
   return Math.max(s.settings.width / (anchor.x * 2), s.settings.height / (anchor.y * 2)) * 100;
 };
 
-const GRADE_DEFAULTS: Record<string, number> = {
+const GRADE_DEFAULTS: Required<Grade> = {
   exposure: 0,
   contrast: 0,
   saturation: 100,
@@ -82,10 +87,10 @@ const clipEffects = (s: RawSequence, item: RawItem, audio: boolean): ClipEffects
     if (zoom !== 100) out.zoomPercent = zoom;
     if ((effectParam(item, "motion", "scale")?.keyframes ?? 0) > 0) out.zoomAnimated = true;
     if ((effectParam(item, "opacity", "opacity")?.keyframes ?? 0) > 0) out.opacityAnimated = true;
-    const grade: Record<string, number> = {};
-    for (const [name, base] of Object.entries(GRADE_DEFAULTS)) {
+    const grade: Grade = {};
+    for (const name of GRADE_PARAMS) {
       const v = floatValue(effectParam(item, "lumetri", name));
-      if (v !== undefined && v !== base) grade[name] = round3(v);
+      if (v !== undefined && v !== GRADE_DEFAULTS[name]) grade[name] = round3(v);
     }
     if (Object.keys(grade).length > 0) out.grade = grade;
   }
@@ -110,25 +115,25 @@ const collect = (tracks: RawTrack[], keep: (i: RawItem) => boolean): TimelineCli
 export class Engine {
   constructor(readonly api: FilmcraftApi) {}
 
-  call<T = unknown>(command: string, params: Record<string, unknown> = {}): Promise<T> {
-    return this.api.execute(command, params) as Promise<T>;
+  call<C extends keyof Commands>(command: C, params: Commands[C]["params"]): Promise<Commands[C]["result"]> {
+    return this.api.execute(command, params);
   }
 
-  ask<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
-    return this.api.request(method, params) as Promise<T>;
+  ask<R extends keyof Requests>(method: R, params: Requests[R]["params"]): Promise<Requests[R]["result"]> {
+    return this.api.request(method, params);
   }
 
   sequence(): Promise<RawSequence> {
-    return this.call<RawSequence>("sequence.inspect");
+    return this.call("sequence.inspect", {});
   }
 
   async undoDepth(): Promise<number> {
-    return (await this.call<{ undo: string[] }>("history.list")).undo.length;
+    return (await this.call("history.list", {})).undo.length;
   }
 
   async waitForJob(id: number, onProgress: (fraction: number) => void = () => undefined): Promise<Job> {
     for (;;) {
-      const job = (await this.call<Job[]>("jobs.list")).find((j) => j.id === id);
+      const job = (await this.call("jobs.list", {})).find((j) => j.id === id);
       if (job === undefined) throw new Error(`job ${id} disappeared`);
       onProgress(job.progress);
       if (job.finished) {
@@ -140,17 +145,10 @@ export class Engine {
   }
 
   async mediaDurationS(itemId: number, fps: number): Promise<number> {
-    const rows = (
-      await this.call<{ rows: { item: number; cells: Record<string, string> }[] }>("project.items", {
-        recursive: true,
-      })
-    ).rows;
-    const text = rows.find((r) => r.item === itemId)?.cells["Media Duration"];
-    const parts = text?.split(":").map(Number);
-    if (parts === undefined || parts.length !== 4 || parts.some(Number.isNaN)) {
-      throw new Error(`cannot read the media duration of item ${itemId}`);
-    }
-    const [h = 0, m = 0, sec = 0, f = 0] = parts;
+    const { rows } = await this.call("project.items", { recursive: true });
+    const row = rows.find((r) => r.item === itemId);
+    if (row === undefined) throw new Error(`item ${itemId} is not in the project`);
+    const [h = 0, m = 0, sec = 0, f = 0] = row.cells["Media Duration"].split(":").map(Number);
     return h * 3600 + m * 60 + sec + f / fps;
   }
 
@@ -160,16 +158,16 @@ export class Engine {
       const track = locate(s, clipId).track;
       const items = track.items.filter((i) => !isTitle(i)).sort((a, b) => a.start - b.start);
       let cursor = 0;
-      let gap: [number, number] | undefined;
+      let gap: { from: number; to: number } | undefined;
       for (const i of items) {
         if (i.start > cursor) {
-          gap = [cursor, i.start];
+          gap = { from: cursor, to: i.start };
           break;
         }
         cursor = Math.max(cursor, i.end);
       }
       if (gap === undefined) return;
-      await this.call("sequence.closeGap", { track: track.id, time: Math.round((gap[0] + gap[1]) / 2) });
+      await this.call("sequence.closeGap", { track: track.id, time: Math.round((gap.from + gap.to) / 2) });
     }
   }
 
@@ -178,7 +176,7 @@ export class Engine {
     const titleItems = s.video.flatMap((t) => t.items).filter(isTitle);
     const titles = await Promise.all(
       titleItems.map(async (i) => {
-        const g = await this.call<{ layers: { text?: string }[] }>("graphics.list", { clip: i.clip });
+        const g = await this.call("graphics.list", { clip: i.clip });
         return {
           id: i.clip,
           text: g.layers.map((l) => l.text ?? "").join("\n"),
