@@ -639,4 +639,8 @@ test("relay: a foreign Origin is refused and a result must be JSON", async () =>
   assert.equal((await relayResult.POST(plain, ctx(TOKEN))).status, 415);
   const own = { origin: "http://localhost" };
   assert.equal((await relayResult.POST(relayPost(TOKEN, body, own), ctx(TOKEN))).status, 204);
+  const proxied = { host: "fieldcut.example", origin: "https://fieldcut.example" };
+  assert.equal((await relayResult.POST(relayPost(TOKEN, body, proxied), ctx(TOKEN))).status, 204);
+  const forged = { host: "fieldcut.example", origin: "null" };
+  assert.equal((await relayResult.POST(relayPost(TOKEN, body, forged), ctx(TOKEN))).status, 403);
 });

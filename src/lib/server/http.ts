@@ -12,7 +12,8 @@ export const fail = (status: number, message: string): Response =>
 
 export const foreignOrigin = (req: Request): boolean => {
   const from = req.headers.get("origin");
-  return from !== null && from !== new URL(req.url).origin;
+  const host = req.headers.get("host") ?? new URL(req.url).host;
+  return from !== null && URL.parse(from)?.host !== host;
 };
 
 export const handle =
