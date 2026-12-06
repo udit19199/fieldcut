@@ -30,7 +30,7 @@ const Assistant = island<ComponentProps<typeof AssistantView>>(
         {TABS.map((item) => (
           <span
             key={item.id}
-            className={`flex h-8 items-center rounded-lg px-2.5 text-label font-medium ${item.id === tab ? "bg-hover text-text" : "text-muted"}`}
+            className={`flex h-7 items-center rounded-md border px-2.5 text-meta ${item.id === tab ? "border-line bg-raised text-text" : "border-transparent text-muted"}`}
           >
             {item.label}
           </span>
@@ -162,7 +162,7 @@ export function EditView({ session }: { session: EditSession }) {
       </ResizablePanel>
       <ResizableHandle
         aria-label="Resize the assistant panel"
-        className="relative z-10 hidden w-px bg-line outline-none after:absolute after:inset-y-0 after:-left-px after:w-[3px] after:transition-colors data-dragging:after:bg-accent data-hovering:after:bg-line-strong focus-visible:after:bg-accent xl:block"
+        className="relative z-10 hidden w-px bg-line outline-none after:absolute after:inset-y-0 after:-left-px after:w-[3px] data-dragging:after:bg-line-strong data-hovering:after:bg-line-strong focus-visible:after:bg-accent xl:block"
       />
       <ResizablePanel
         id={ASSISTANT}

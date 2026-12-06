@@ -19,7 +19,7 @@ function ImageView({ clip, onClose }: { clip: Clip | null; onClose(): void }) {
         <FullPicture
           src={url}
           alt={clip?.prompt ?? clip?.name ?? ""}
-          className="h-auto max-h-[88dvh] w-auto max-w-[92vw] rounded-2xl"
+          className="h-auto max-h-[88dvh] w-auto max-w-[92vw] rounded-lg border border-line"
         />
       )}
     </Modal>

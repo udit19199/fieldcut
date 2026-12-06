@@ -10,6 +10,7 @@ import { formatDuration } from "../format";
 import { IconArrowRight, IconUpload } from "../icons";
 import { useLibrary } from "../media/feed";
 import { Picture } from "../picture";
+import { tag } from "../ui";
 
 export function EmptyEditor({
   onOpen,
@@ -46,58 +47,44 @@ export function EmptyEditor({
   const shown = error ?? loadError;
 
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-8 bg-bg px-4 py-10 lg:px-10">
-      <div className="flex w-full max-w-[640px] flex-col gap-2 text-center">
-        <h1 className="text-h1">Open a clip to edit</h1>
-        <p className="text-muted">
-          Tell an open model what to change and it edits in FilmCraft. Hook Lab cuts new openings.
-        </p>
-      </div>
+    <div className="flex min-h-full flex-col items-center justify-center gap-6 bg-bg px-4 py-10 lg:px-10">
+      <h1 className="text-h1">Open a clip to edit</h1>
       <div className="grid w-full max-w-[640px] gap-3 sm:grid-cols-2">
         <button
           type="button"
           onClick={onSample}
-          className="press-soft group card media-frame relative isolate flex aspect-video flex-col justify-end overflow-hidden rounded-xl p-4 text-left sm:aspect-[4/3]"
+          className="press-soft card flex flex-col gap-1 overflow-hidden rounded-lg p-1 text-left hover:border-line-strong"
         >
-          <Picture
-            src="/samples/car-fragrance.jpg"
-            alt=""
-            sizes="320px"
-            eager
-            className="-z-10 object-cover"
-          />
-          <span className="absolute inset-0 bg-linear-to-t from-black/90 via-black/30 to-transparent" />
-          <span className="relative flex flex-col gap-1">
-            <span className="text-caps font-medium text-white/70 uppercase">Sample advert · 0:20</span>
-            <span className="flex items-center gap-1.5 text-body font-medium text-white">
-              Try the sample advert
-              <IconArrowRight />
-            </span>
+          <span className="media-frame relative block aspect-video overflow-hidden rounded-sm bg-raised">
+            <Picture src="/samples/car-fragrance.jpg" alt="" sizes="320px" eager className="object-cover" />
+          </span>
+          <span className="flex h-9 items-center justify-between gap-2 px-2 text-meta">
+            Try the sample advert
+            <IconArrowRight />
           </span>
         </button>
         <Files accept="video/*" onFiles={open} className="contents">
           <DropBox
             label="Choose a video"
-            className="flex h-32 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 text-center hover:bg-surface data-dragging:border-accent data-dragging:bg-accent/10 sm:aspect-[4/3] sm:h-auto"
+            className="flex h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line px-6 text-center text-meta text-soft hover:border-line-strong hover:bg-surface data-dragging:border-line-strong data-dragging:bg-raised sm:h-auto"
           >
-            <span className="text-faint">
+            <span className="text-muted">
               <IconUpload />
             </span>
-            <span className="text-body font-medium pointer-coarse:hidden">Drop a video</span>
-            <span className="text-meta text-muted pointer-coarse:hidden">or click to choose a file</span>
-            <span className="hidden text-body font-medium pointer-coarse:inline">Choose a video</span>
+            <span className="pointer-coarse:hidden">Drop a video</span>
+            <span className="hidden pointer-coarse:inline">Choose a video</span>
           </DropBox>
         </Files>
       </div>
-      {shown && <p className="text-danger">{shown}</p>}
-      {booting && <p className="text-meta text-faint">{booting}</p>}
+      {shown && <p className="text-meta text-danger">{shown}</p>}
+      {booting && <p className="text-tag text-muted">{booting}</p>}
       {library.length > 0 && (
         <section className="flex w-full max-w-[640px] flex-col gap-3" aria-labelledby="from-library">
           <div className="flex items-baseline justify-between">
-            <h2 id="from-library" className="text-label font-medium">
+            <h2 id="from-library" className="text-meta font-medium">
               From your library
             </h2>
-            <Link href="/library" className="text-label text-muted hover:text-text">
+            <Link href="/library" className="text-meta text-muted hover:text-text">
               See all
             </Link>
           </div>
@@ -107,12 +94,12 @@ export function EmptyEditor({
                 <button
                   type="button"
                   onClick={() => onOpen(clip)}
-                  className="press-soft media-frame relative block aspect-video w-full overflow-hidden rounded-lg bg-raised"
+                  className="press-soft media-frame relative block aspect-video w-full overflow-hidden rounded-md bg-raised hover:border-line-strong"
                 >
                   {clip.posterUrl && (
                     <Picture src={clip.posterUrl} alt="" sizes="160px" className="object-cover" />
                   )}
-                  <span className="absolute bottom-1.5 left-1.5 rounded-full bg-black/60 px-1.5 py-0.5 font-mono text-[11px] leading-none tnum">
+                  <span className={`absolute bottom-1.5 left-1.5 ${tag} bg-bg/85`}>
                     {formatDuration(clip.durationS)}
                   </span>
                   <span className="sr-only">Open {clip.name}</span>

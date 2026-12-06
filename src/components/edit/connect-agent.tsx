@@ -16,7 +16,7 @@ export type AgentPopoverProps = {
 };
 
 export const TRIGGER =
-  "press ml-auto flex h-8 items-center gap-1.5 rounded-lg px-2 text-label font-medium hover:bg-hover hover:text-text data-open:bg-hover";
+  "press ml-auto flex h-7 items-center gap-1.5 rounded-md border border-transparent px-2 text-meta hover:border-line hover:text-text data-open:border-line data-open:bg-raised";
 
 const AgentPopover = island<AgentPopoverProps>(
   () => import("./agent-popover"),

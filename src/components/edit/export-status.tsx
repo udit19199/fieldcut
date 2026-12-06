@@ -36,12 +36,12 @@ export function ExportPanel({ session }: { session: EditSession }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 [scrollbar-gutter:stable]">
       {session.clip === null ? (
-        <p className="m-auto max-w-[28ch] text-center text-muted">Open a clip to export it as an MP4.</p>
+        <p className="m-auto text-center text-meta text-muted">Open a clip to export it as an MP4.</p>
       ) : exporting ? (
-        <div className="flex flex-col gap-3 rounded-xl p-4 shadow-[inset_0_0_0_1px_var(--color-line-2)]">
+        <div className="card flex flex-col gap-3 rounded-lg p-4">
           <div className="flex items-baseline justify-between">
-            <p className="text-label font-medium">Rendering MP4</p>
-            <p className="font-mono text-meta text-muted tnum">
+            <p className="text-meta font-medium">Rendering MP4</p>
+            <p className="text-meta text-muted tnum">
               {Math.round(progress * 100)}% · {formatDuration(elapsed)}
             </p>
           </div>
@@ -51,21 +51,21 @@ export function ExportPanel({ session }: { session: EditSession }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(progress * 100)}
-            className="relative h-1.5 overflow-hidden rounded-full bg-pressed"
+            className="relative h-1 overflow-hidden rounded-sm bg-pressed"
           >
             <div
-              className="absolute inset-0 origin-left rounded-full bg-accent transition-transform duration-[400ms] ease-(--ease-out)"
+              className="absolute inset-0 origin-left bg-text transition-transform duration-[400ms] ease-(--ease-out)"
               style={{ transform: `scaleX(${progress})` }}
             />
           </div>
-          <p className="text-meta text-faint">
+          <p className="text-tag text-muted">
             The render runs in this browser. The page stays usable while it works.
           </p>
         </div>
       ) : session.exportUrl && session.originalUrl ? (
         <div className="enter flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <p className="mr-auto text-label font-medium">Export ready</p>
+            <p className="mr-auto text-meta font-medium">Export ready</p>
             <button type="button" className={button("ghost", "sm")} onClick={session.exportMp4}>
               <IconRefresh />
               Export again
@@ -79,11 +79,11 @@ export function ExportPanel({ session }: { session: EditSession }) {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <dl className="card grid grid-cols-4 divide-x divide-line rounded-xl py-2.5">
+          <dl className="card grid grid-cols-4 divide-x divide-line-soft rounded-lg py-3">
             {facts.map(([name, value]) => (
               <div key={name} className="flex min-w-0 flex-col gap-1 px-3">
-                <dt className="text-caps font-medium text-faint uppercase">{name}</dt>
-                <dd className="truncate font-mono text-label tnum">{value}</dd>
+                <dt className="text-tag text-muted">{name}</dt>
+                <dd className="truncate text-meta tnum">{value}</dd>
               </div>
             ))}
           </dl>
@@ -96,9 +96,6 @@ export function ExportPanel({ session }: { session: EditSession }) {
             <IconDownload />
             Export MP4
           </button>
-          <p className="text-meta text-faint">
-            Renders the timeline in this browser, then plays it next to the original.
-          </p>
         </div>
       )}
     </div>

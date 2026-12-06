@@ -5,7 +5,7 @@ import { IconDownload, IconSidebar, IconUndo } from "../icons";
 import { island } from "../island";
 import { button } from "../ui";
 
-export const PANEL_BUTTON = "w-8 px-0 max-lg:hidden data-pressed:text-text";
+export const PANEL_BUTTON = "w-8 px-0 max-lg:hidden data-pressed:border-line-strong data-pressed:bg-hover";
 
 const PanelToggle = island<{ open: boolean; onToggle(): void }>(
   () => import("./panel-toggle"),
@@ -15,7 +15,7 @@ const PanelToggle = island<{ open: boolean; onToggle(): void }>(
       aria-label="Assistant panel"
       aria-pressed={open}
       onClick={onToggle}
-      className={`${button("ghost", "sm")} ${PANEL_BUTTON} ${open ? "text-text" : ""}`}
+      className={`${button("secondary", "sm")} ${PANEL_BUTTON}`}
     >
       <IconSidebar />
     </button>
@@ -32,8 +32,8 @@ const STATUS: Record<EditSession["status"], string> = {
 const DOT: Record<EditSession["status"], string> = {
   loading: "bg-faint",
   ready: "bg-success",
-  busy: "bg-accent",
-  exporting: "bg-accent",
+  busy: "bg-text",
+  exporting: "bg-text",
 };
 
 export function ContextBar({
@@ -63,19 +63,19 @@ export function ContextBar({
     >
       {clip ? (
         <p className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-label font-medium" title={clip.name}>
+          <span className="truncate text-meta" title={clip.name}>
             {clip.name}
           </span>
-          <span className="shrink-0 font-mono text-meta text-faint tnum">
+          <span className="shrink-0 text-meta text-muted">
             {formatDuration(session.timeline?.durationS ?? clip.durationS)}
           </span>
         </p>
       ) : (
-        <p className="truncate text-label text-faint">{opening ? `Opening ${opening}…` : "No clip open"}</p>
+        <p className="truncate text-meta text-muted">{opening ? `Opening ${opening}…` : "No clip open"}</p>
       )}
       <p className="flex shrink-0 items-center gap-1.5 text-meta text-muted" role="status">
         <span className={`size-1.5 rounded-full ${DOT[status]}`} />
-        <span className="max-sm:sr-only">{state}</span>
+        <span className={status === "ready" ? "sr-only" : "max-sm:sr-only"}>{state}</span>
       </p>
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {clip && (
@@ -85,7 +85,7 @@ export function ContextBar({
                 type="button"
                 disabled={working || status === "loading"}
                 onClick={session.undo}
-                className={`${button("ghost", "sm")} w-8 px-0`}
+                className={`${button("secondary", "sm")} w-8 px-0`}
               >
                 <IconUndo />
               </button>

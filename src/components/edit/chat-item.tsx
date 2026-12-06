@@ -34,11 +34,11 @@ export function retryText(items: ChatItem[], index: number): string | null {
 
 function Plan({ entries, ticked, running }: { entries: string[]; ticked: number; running: boolean }) {
   return (
-    <div className="enter rounded-xl p-3 shadow-[inset_0_0_0_1px_var(--color-line-2)]">
-      <p className="mb-2 flex items-center justify-between text-caps font-medium text-faint uppercase">
+    <div className="enter rounded-lg border border-line p-3">
+      <p className="mb-2 flex items-center justify-between text-tag text-muted">
         Plan
-        <span className="font-mono tnum normal-case tracking-normal">
-          {ticked} of {entries.length}
+        <span className="tnum">
+          {ticked}/{entries.length}
         </span>
       </p>
       <ol className="flex flex-col gap-1.5">
@@ -46,12 +46,15 @@ function Plan({ entries, ticked, running }: { entries: string[]; ticked: number;
           const done = index < ticked;
           const current = index === ticked && running;
           return (
-            <li key={entry} className="flex gap-2.5">
-              <span
-                className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] transition-colors duration-(--duration) ${done ? "bg-accent text-accent-ink" : "shadow-[inset_0_0_0_1px_var(--color-line-strong)]"}`}
-              >
-                {done && <IconCheck />}
-                {current && <StatusIcon status="running" size={12} />}
+            <li key={entry} className="flex gap-2.5 text-meta">
+              <span className="flex h-[18px] w-5 shrink-0 items-center text-tag text-muted tnum">
+                {done ? (
+                  <IconCheck />
+                ) : current ? (
+                  <StatusIcon status="running" />
+                ) : (
+                  String(index + 1).padStart(2, "0")
+                )}
               </span>
               <span className={done ? "text-muted" : "text-text"}>{entry}</span>
             </li>
@@ -80,15 +83,15 @@ export const Item = memo(function Item({
   switch (item.kind) {
     case "user":
       return (
-        <p className="enter ml-auto max-w-[85%] rounded-2xl rounded-br-md bg-pressed px-3.5 py-2 break-words">
+        <p className="enter ml-auto max-w-[85%] rounded-lg border border-line bg-raised px-3 py-2 break-words">
           {item.text}
         </p>
       );
     case "assistant":
       return (
-        <div className="enter flex max-w-[94%] flex-col gap-1 py-1">
-          <p className="leading-[21px] break-words">{item.text}</p>
-          <p className="font-mono text-[11px] leading-4 text-faint" title={`Answered by ${item.servedBy}`}>
+        <div className="enter flex max-w-[94%] flex-col gap-1.5 py-1">
+          <p className="break-words">{item.text}</p>
+          <p className="text-tag text-muted" title={`Answered by ${item.servedBy}`}>
             {shortModel(item.servedBy)}
           </p>
         </div>
@@ -99,16 +102,16 @@ export const Item = memo(function Item({
       return <StepRow step={item.step} onZoom={onZoom} />;
     case "undone":
       return (
-        <p className="enter flex items-center gap-2 px-1 text-meta text-faint">
+        <p className="enter flex items-center gap-2 text-meta text-muted">
           <IconUndo />
           <span className="min-w-0 break-words">Undone: {item.text}</span>
         </p>
       );
     case "error":
       return (
-        <div className="enter flex flex-col gap-2 rounded-xl bg-danger/10 px-3 py-2.5">
-          <p className="flex gap-2 break-words text-danger">
-            <span className="mt-0.5">
+        <div className="enter flex flex-col gap-2 rounded-lg border border-danger/40 px-3 py-2.5">
+          <p className="flex gap-2 text-meta break-words text-danger">
+            <span className="mt-px">
               <IconX />
             </span>
             {item.text}

@@ -52,7 +52,7 @@ const ModelTools = memo(function ModelTools({
         align="end"
         label={userKey ? "Own model key saved" : "Use your own model key"}
         title="OpenCode Go key"
-        triggerClass={`${chip(false)} w-8 justify-center px-0 ${userKey ? "text-accent" : ""}`}
+        triggerClass={`${chip(false)} w-8 justify-center px-0 ${userKey ? "text-text" : ""}`}
         trigger={<IconKey />}
       >
         <KeyField
@@ -99,7 +99,7 @@ function Composer({
 
   return (
     <form onSubmit={submit} className="shrink-0 p-3 pt-0">
-      <div className="flex flex-col gap-1 rounded-2xl bg-raised p-1.5 shadow-[inset_0_0_0_1px_var(--color-line-2)] has-[textarea:focus]:shadow-[inset_0_0_0_1px_var(--color-line-strong)] has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent">
+      <div className="flex flex-col gap-1 rounded-lg border border-line bg-surface p-1.5 hover:border-line-strong has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent">
         <textarea
           ref={box}
           aria-label="Instruction"
@@ -118,7 +118,7 @@ function Composer({
                 ? "Exporting. Send when it finishes…"
                 : "Tell the editor what to change…"
           }
-          className="field-sizing-content max-h-40 min-h-10 w-full resize-none bg-transparent px-2 pt-1.5 text-base outline-none placeholder:text-faint disabled:opacity-60 md:text-body"
+          className="field-sizing-content max-h-40 min-h-10 w-full resize-none bg-transparent px-2 pt-1.5 text-field outline-none placeholder:text-faint disabled:opacity-60 md:text-body"
         />
         <div className="flex items-center gap-1">
           <ModelTools model={session.model} userKey={session.userKey} session={latest} />
@@ -167,23 +167,18 @@ export function ChatPanel({
     <>
       <ChatLog items={items} onZoom={setZoom} onRetry={session.send}>
         {items.length === 0 && session.clip === null && !opening && (
-          <p className="m-auto text-muted">Open a clip to start editing.</p>
+          <p className="m-auto text-meta text-muted">Open a clip to start editing.</p>
         )}
         {items.length === 0 && session.clip !== null && (
-          <div className="mt-auto flex flex-col gap-3 px-1 pb-1">
-            <div className="flex flex-col gap-1">
-              <p className="text-body font-medium">What should change?</p>
-              <p className="text-muted">
-                The model plans the edit, runs each editor tool and checks a frame.
-              </p>
-            </div>
+          <div className="mt-auto flex flex-col gap-3 pb-1">
+            <p className="text-body font-medium">What should change?</p>
             <div className="flex flex-wrap gap-1.5">
               {EXAMPLES.map((example) => (
                 <button
                   key={example}
                   type="button"
                   disabled={disabled || working}
-                  className={`${chip(false)} h-auto min-h-8 py-1.5 text-left`}
+                  className={`${chip(false)} h-auto min-h-8 py-1.5 text-left text-soft`}
                   onClick={() => session.send(example)}
                 >
                   {example}
@@ -196,14 +191,11 @@ export function ChatPanel({
       <Composer session={session} disabled={disabled} draft={draft} />
       <Modal open={zoom !== null} onClose={() => setZoom(null)} label="Checked frame">
         {zoom && (
-          <figure className="flex flex-col gap-2">
-            <FullPicture
-              src={zoom}
-              alt="Frame the model checked"
-              className="h-auto max-h-[84dvh] w-auto max-w-[92vw] rounded-xl"
-            />
-            <figcaption className="text-center text-meta text-muted">The frame the model checked</figcaption>
-          </figure>
+          <FullPicture
+            src={zoom}
+            alt="Frame the model checked"
+            className="h-auto max-h-[84dvh] w-auto max-w-[92vw] rounded-lg border border-line"
+          />
         )}
       </Modal>
     </>

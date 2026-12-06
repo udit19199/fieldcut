@@ -422,10 +422,10 @@ describe("judge fixes", () => {
   test("hook lab: a finished run is saved with its timelines and can be applied after a reload", async () => {
     await writeFixture();
     const { context, page } = await open("desktop", "/shot-fixture?state=hooks&tab=hooks");
-    await page.getByText("Why", { exact: true }).waitFor();
+    await page.getByText("Ranked by AttentionGrab").waitFor();
     const won = await page.getByText("Won 2 of 2 comparisons").count();
     const lost = await page.getByText("Won 0 of 2 comparisons").count();
-    const line = await page.getByText("Pairwise comparison by AttentionGrab (Conviction Labs).").count();
+    const line = await page.getByText("Ranked by AttentionGrab, pairwise").count();
     await page.screenshot({ path: path.join(FIXES, "lab-standing.png") });
     await page.waitForTimeout(2500);
     const stored = await page.evaluate(
@@ -476,10 +476,7 @@ describe("judge fixes", () => {
       ),
     );
     const { context, page } = await open("desktop", "/shot-fixture?state=hooks&tab=hooks");
-    await page.getByText("Why", { exact: true }).waitFor();
-    const line = await page
-      .getByText("Pairwise comparison by an open model. AttentionGrab did not answer.")
-      .count();
+    const line = await page.getByText("Ranked by an open model. AttentionGrab did not answer.").count();
     await context.close();
     assert.equal(line, 1);
   });

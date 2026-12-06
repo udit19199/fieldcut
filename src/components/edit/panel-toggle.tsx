@@ -12,7 +12,7 @@ export default function PanelToggle({ open, onToggle }: { open: boolean; onToggl
       <Toggle
         pressed={open}
         onPressedChange={onToggle}
-        className={`${button("ghost", "sm")} ${PANEL_BUTTON}`}
+        className={`${button("secondary", "sm")} ${PANEL_BUTTON}`}
       >
         <IconSidebar />
       </Toggle>

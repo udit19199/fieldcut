@@ -122,9 +122,9 @@ export function ChatLog({
             stick.scrollToBottom({ behavior: "smooth" });
             scroller.current?.focus({ preventScroll: true });
           }}
-          className={`press float fade-in absolute bottom-3 left-1/2 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full px-3 text-meta font-medium ${follow.unseen ? "text-text" : "text-muted"}`}
+          className={`press float fade-in absolute bottom-3 left-1/2 flex h-7 -translate-x-1/2 items-center gap-1.5 rounded-md px-2.5 text-meta ${follow.unseen ? "text-text" : "text-muted"}`}
         >
-          {follow.unseen && <span aria-hidden="true" className="size-1.5 rounded-full bg-accent" />}
+          {follow.unseen && <span aria-hidden="true" className="size-1.5 rounded-full bg-text" />}
           {follow.unseen ? "New steps below" : "Jump to latest"}
         </button>
       )}
