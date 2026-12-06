@@ -747,3 +747,131 @@ describe("behaviour", () => {
     );
   });
 });
+
+describe("audit fixes", () => {
+  test("a pasted fal key is trimmed before it is saved and sent", async () => {
+    const { context, page } = await open("desktop", "/create");
+    const keys = [];
+    await page.route("**/api/fal**", (route) => {
+      keys.push(route.request().headers()["x-fal-key"]);
+      return route.request().method() === "POST"
+        ? route.fulfill({ json: { requestId: "req-trim" } })
+        : route.fulfill({ json: { status: "queued" } });
+    });
+    await setKey(page, "  test-key \t ");
+    await page.getByLabel("Prompt").fill("A red car");
+    await page.getByLabel("Prompt").press("Enter");
+    await page.getByText("Queued").waitFor({ timeout: 10000 });
+    const stored = await page.evaluate(() => localStorage.getItem("fieldcut.falKey"));
+    await page.getByRole("button", { name: "Cancel this generation" }).click();
+    await context.close();
+    assert.equal(stored, "test-key");
+    assert.equal(keys[0], "test-key");
+  });
+
+  test("an instruction link fills the chat box and waits for Send", async () => {
+    const instruction = "Cut the first 2 seconds";
+    const { context, page } = await open(
+      "desktop",
+      `/edit?sample=car-fragrance&instruction=${encodeURIComponent(instruction)}`,
+    );
+    let llm = 0;
+    await page.route("**/api/llm", (route) => {
+      llm += 1;
+      return route.abort();
+    });
+    await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120000 });
+    await page.waitForTimeout(1500);
+    const value = await page.getByLabel("Instruction").inputValue();
+    const status = await page.getByRole("status").first().textContent();
+    await context.close();
+    assert.equal(value, instruction);
+    assert.equal(llm, 0);
+    assert.doesNotMatch(status, /Editing/);
+  });
+
+  test("hook lab: a failed model call on one opening marks it failed and no card stays on Cutting", async () => {
+    const context = await browser.newContext(VIEWPORTS.desktop);
+    await context.route("**/api/relay/**", (route) =>
+      route.fulfill({ json: { command: null, client: null } }),
+    );
+    await context.route("**/api/hooks", (route) => {
+      const body = route.request().postDataJSON();
+      if (body.tool === "write_hooks") {
+        const hook = (text) => ({
+          picture: "The bottle",
+          on_screen_text: text,
+          speech: "none",
+          sound: "none",
+        });
+        return route.fulfill({
+          json: {
+            ranker: "open-model",
+            result: { status: "drafted", hooks: [hook("ONE"), hook("TWO"), hook("THREE")] },
+          },
+        });
+      }
+      return route.fulfill({ status: 502, json: { error: "Ranking is down." } });
+    });
+    await context.route("**/api/llm", (route) => {
+      const body = route.request().postDataJSON();
+      if (body.session.endsWith("-hook-2")) {
+        return route.fulfill({ status: 502, json: { error: "The model provider failed." } });
+      }
+      const finish = {
+        summary: "Added a title.",
+        picture: "The bottle",
+        on_screen_text: "HOOK",
+        speech: "none",
+        sound: "none",
+      };
+      const answered = body.messages.some((message) => message.role === "tool");
+      const call = answered
+        ? { name: "finish", arguments: JSON.stringify(finish) }
+        : { name: "add_text", arguments: JSON.stringify({ text: "HOOK", start_s: 0, end_s: 2 }) };
+      return route.fulfill({
+        json: {
+          model: body.model,
+          servedBy: "scripted",
+          message: {
+            role: "assistant",
+            content: null,
+            tool_calls: [{ id: crypto.randomUUID(), type: "function", function: call }],
+          },
+        },
+      });
+    });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/edit?sample=car-fragrance&lab=1`, { waitUntil: "networkidle", timeout: 120000 });
+    const lab = page.getByRole("tabpanel", { name: "Hook Lab" });
+    await lab.getByRole("button", { name: /^Cut 3 new hooks$/ }).waitFor({ timeout: 240000 });
+    const cards = await lab.locator("article").evaluateAll((nodes) => nodes.map((node) => node.textContent));
+    await page.screenshot({ path: path.join(FIXES, "hook-lab-partial-failure.png") });
+    await context.close();
+    const card = (label) => cards.find((text) => text.includes(label)) ?? "";
+    assert.equal(cards.length, 3);
+    assert.ok(
+      cards.every((text) => !text.includes("Cutting")),
+      cards.join(" / "),
+    );
+    assert.match(card("Opening A"), /Use this cut/);
+    assert.match(card("Opening B"), /Failed/);
+  });
+
+  test("hook lab: a failed run shows its error in the Hook Lab panel", async () => {
+    const context = await browser.newContext(VIEWPORTS.desktop);
+    await context.route("**/api/relay/**", (route) =>
+      route.fulfill({ json: { command: null, client: null } }),
+    );
+    await context.route("**/api/hooks", (route) =>
+      route.fulfill({ status: 502, json: { error: "The hook writer is down." } }),
+    );
+    const page = await context.newPage();
+    await page.goto(`${BASE}/edit?sample=car-fragrance&lab=1`, { waitUntil: "networkidle", timeout: 120000 });
+    const alert = page.getByRole("tabpanel", { name: "Hook Lab" }).getByRole("alert");
+    await alert.waitFor({ timeout: 120000 });
+    const text = await alert.textContent();
+    await context.close();
+    assert.match(text, /The hook writer is down\./);
+  });
+});
