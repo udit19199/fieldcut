@@ -8,7 +8,6 @@ import { IntentLink } from "../intent-link";
 import { CardGridItem } from "../media/card-grid-parts";
 import { ScrubMedia } from "../media/scrub-media";
 import { FRAME, tag } from "../ui";
-import { objectUrl } from "../use-object-url";
 
 const SOURCE_LABELS: Record<ClipSource, string> = {
   upload: "Uploaded",
@@ -39,11 +38,7 @@ export function ClipCard({
   return (
     <article className={`group flex flex-col gap-3 ${fresh ? "fade-in" : ""}`}>
       <div className={`press-soft ${FRAME} group-hover:border-line-strong`}>
-        <ScrubMedia
-          poster={clip.posterUrl}
-          source={() => objectUrl(clip.blob)}
-          sizes="(max-width: 768px) 100vw, 320px"
-        >
+        <ScrubMedia poster={clip.posterUrl} source={clip.blob} sizes="(max-width: 768px) 100vw, 320px">
           {isImage ? (
             <CardGridItem
               value={`${clip.id}:open`}

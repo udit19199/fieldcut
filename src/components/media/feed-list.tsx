@@ -7,16 +7,17 @@ import { deleteClip, finished, type Job } from "../create/use-generation";
 import { ClipCard } from "../library/clip-card";
 import { Modal } from "../modal";
 import { FullPicture } from "../picture";
-import { objectUrl } from "../use-object-url";
+import { useObjectUrl } from "../use-object-url";
 import { CardGrid } from "./card-grid-parts";
 import { useNow } from "./feed";
 
 function ImageView({ clip, onClose }: { clip: Clip | null; onClose(): void }) {
+  const url = useObjectUrl(clip?.blob ?? null);
   return (
     <Modal open={clip !== null} onClose={onClose} label={clip?.name ?? "Image"}>
-      {clip && (
+      {url && (
         <FullPicture
-          src={objectUrl(clip.blob)}
+          src={url}
           alt={clip?.prompt ?? clip?.name ?? ""}
           className="h-auto max-h-[88dvh] w-auto max-w-[92vw] rounded-lg border border-line"
         />

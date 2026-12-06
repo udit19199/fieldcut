@@ -54,7 +54,7 @@ function GeneratedCard({ item, eager }: { item: GalleryItem; eager: boolean }) {
       <div className={TILE} style={{ aspectRatio: ratio(item) }}>
         <ScrubMedia
           poster={item.poster}
-          source={() => item.src}
+          source={item.src}
           sizes="(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 360px"
           eager={eager}
         >
@@ -113,7 +113,7 @@ function EditCard({ item, before, eager }: { item: GalleryItem; before: string; 
       <div className={TILE} style={{ aspectRatio: ratio(item) }}>
         <ScrubMedia
           poster={item.poster}
-          source={() => item.src}
+          source={item.src}
           sizes="(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 360px"
           eager={eager}
         >

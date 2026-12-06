@@ -26,13 +26,18 @@ function recreate(from: string) {
 
 export function Dock({ onSubmitted }: { onSubmitted?(): void }) {
   const params = useSearchParams();
+  const from = params.get("from");
   useSubscription(
     useCallback(() => {
       restoreSettings(params);
-      const from = params.get("from");
-      if (from) recreate(from);
       return () => undefined;
     }, [params]),
+  );
+  useSubscription(
+    useCallback(() => {
+      if (from) recreate(from);
+      return () => undefined;
+    }, [from]),
   );
 
   return (

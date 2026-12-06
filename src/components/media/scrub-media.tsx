@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useCallback, useRef, useState } from "react";
 import { Picture } from "../picture";
 
 export function ScrubMedia({
@@ -12,7 +12,7 @@ export function ScrubMedia({
   children,
 }: {
   poster: string | undefined;
-  source(): string;
+  source: string | Blob;
   fit?: "cover" | "contain";
   sizes?: string;
   eager?: boolean;
@@ -21,6 +21,7 @@ export function ScrubMedia({
   const video = useRef<HTMLVideoElement>(null);
   const line = useRef<HTMLSpanElement>(null);
   const rest = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const made = useRef<string | null>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [live, setLive] = useState(false);
 
@@ -28,29 +29,41 @@ export function ScrubMedia({
     return event.pointerType === "mouse";
   }
 
-  function start() {
-    setSrc((current) => current ?? source());
+  const start = useCallback(() => {
+    made.current ??= typeof source === "string" ? source : URL.createObjectURL(source);
+    setSrc(made.current);
     setLive(true);
     video.current?.play().catch(() => undefined);
-  }
+  }, [source]);
+
+  const leave = useCallback(() => {
+    clearTimeout(rest.current);
+    setLive(false);
+    video.current?.pause();
+  }, []);
 
   function enter(event: PointerEvent) {
     if (mouse(event)) start();
   }
 
-  function follow(element: HTMLDivElement) {
-    const card = element.closest("article") ?? element;
-    const blur = (event: FocusEvent) => {
-      if (!card.contains(event.relatedTarget as Node | null)) leave();
-    };
-    card.addEventListener("focusin", start);
-    card.addEventListener("focusout", blur);
-    return () => {
-      clearTimeout(rest.current);
-      card.removeEventListener("focusin", start);
-      card.removeEventListener("focusout", blur);
-    };
-  }
+  const follow = useCallback(
+    (element: HTMLDivElement) => {
+      const card = element.closest("article") ?? element;
+      const blur = (event: FocusEvent) => {
+        if (!card.contains(event.relatedTarget as Node | null)) leave();
+      };
+      card.addEventListener("focusin", start);
+      card.addEventListener("focusout", blur);
+      return () => {
+        clearTimeout(rest.current);
+        card.removeEventListener("focusin", start);
+        card.removeEventListener("focusout", blur);
+        if (made.current?.startsWith("blob:")) URL.revokeObjectURL(made.current);
+        made.current = null;
+      };
+    },
+    [start, leave],
+  );
 
   function move(event: PointerEvent<HTMLDivElement>) {
     const element = video.current;
@@ -61,12 +74,6 @@ export function ScrubMedia({
     element.currentTime = ratio * element.duration;
     clearTimeout(rest.current);
     rest.current = setTimeout(() => element.play().catch(() => undefined), 450);
-  }
-
-  function leave() {
-    clearTimeout(rest.current);
-    setLive(false);
-    video.current?.pause();
   }
 
   function tick() {
@@ -94,10 +101,8 @@ export function ScrubMedia({
           muted
           loop
           playsInline
+          autoPlay
           preload="none"
-          onLoadedData={(event) => {
-            if (live) event.currentTarget.play().catch(() => undefined);
-          }}
           onTimeUpdate={tick}
           onSeeked={tick}
           className={`absolute inset-0 size-full transition-opacity duration-(--duration-exit) ${fitClass} ${live ? "opacity-100" : "opacity-0"}`}

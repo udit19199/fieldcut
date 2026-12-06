@@ -27,7 +27,13 @@ const controls = new Map<string, AbortController>();
 let listed = false;
 
 export function subscribeLibrary(listener: () => void) {
-  if (!listed) listClips().then((clips) => library.set(clips));
+  if (!listed)
+    listClips().then(
+      (clips) => library.set(clips),
+      () => {
+        listed = false;
+      },
+    );
   listed = true;
   return library.subscribe(listener);
 }
