@@ -28,8 +28,9 @@ export function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } = {}) {
       });
       return fs.createReadStream(file).pipe(res);
     }
-    if (req.method === "POST") return json({ request_id: `mock-${submitted++}` });
-    const id = url.split("/requests/")[1]?.split("/")[0] ?? "mock-0";
+    if (req.method === "POST")
+      return json({ request_id: `00000000-0000-4000-8000-${String(submitted++).padStart(12, "0")}` });
+    const id = url.split("/requests/")[1]?.split("/")[0] ?? "";
     if (url.endsWith("/status")) {
       const count = (polls.get(id) ?? 0) + 1;
       polls.set(id, count);
@@ -37,7 +38,7 @@ export function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } = {}) {
         status: count <= POLLS_QUEUED ? "IN_QUEUE" : count <= POLLS_RUNNING ? "IN_PROGRESS" : "COMPLETED",
       });
     }
-    json({ video: { url: `http://127.0.0.1:${port}/media/${id.split("-")[1]}` } });
+    json({ video: { url: `http://127.0.0.1:${port}/media/${Number(id.split("-")[4])}` } });
   });
   return new Promise((resolve, reject) => {
     server.once("error", reject);

@@ -58,7 +58,6 @@ The agent then calls `editor_status` first. Tools:
 - Editor: `editor_status`, `open_editor`, `sequence_inspect`, `render_frame`, `undo`, `command_batch`.
 - Edits: `edit_split_at`, `edit_trim_clip`, `edit_delete_clip`, `edit_move_clip`, `edit_set_speed`, `edit_zoom`, `edit_grade`, `edit_add_text`, `edit_fade`, `edit_set_volume`, `edit_set_aspect`. They are generated from the editor's own tool list.
 - Jobs: `export_video`, `cut_hooks`, `apply_hook`, `jobs_wait`.
-- Generation: `models_explore`, `estimate_cost`, `list_presets`, `generate_video`, `generate_image`, `media_to_editor`.
 
 ## Testing
 
