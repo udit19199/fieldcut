@@ -213,4 +213,6 @@ export type GalleryItem = {
   poster: string;
   aspect: string;
   durationS: number;
+  kind?: "generated" | "edit";
+  before?: string;
 };
