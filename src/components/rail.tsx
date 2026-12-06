@@ -22,7 +22,7 @@ type Glyph = typeof IconCompass;
 
 const ITEM =
   "press relative flex flex-1 flex-col items-center justify-center gap-1 text-tag outline-offset-[-2px] md:h-14 md:w-14 md:flex-none md:rounded-md md:border md:border-transparent";
-const IDLE = "text-faint hover:text-text md:hover:bg-raised";
+const IDLE = "text-muted hover:text-text md:hover:bg-raised";
 const CURRENT = "text-text md:border-line md:bg-raised";
 
 export const BAR = "flex flex-1 md:flex-col md:items-center md:gap-1 md:pt-1";

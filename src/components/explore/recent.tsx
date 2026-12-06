@@ -14,11 +14,11 @@ export function Recent() {
     <>
       {shown && (
         <section id="recent" aria-labelledby="recent-title" className="fade-in scroll-mt-6">
-          <div className="mb-3 flex items-baseline justify-between">
+          <div className="mb-4 flex items-baseline justify-between">
             <h2 id="recent-title" className="text-h2">
               Your recent
             </h2>
-            <Link href="/library" className="text-label text-muted hover:text-text">
+            <Link href="/library" className="text-meta text-muted hover:text-text">
               See all
             </Link>
           </div>

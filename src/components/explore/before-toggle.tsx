@@ -2,7 +2,7 @@
 
 import { Toggle } from "@ui-sdk/react/toggle";
 import { useRef } from "react";
-import { type BeforeToggleProps, TOGGLE } from "./gallery-grid";
+import { type BeforeToggleProps, TOGGLE, toggleState } from "./gallery-grid";
 
 const TAP_MS = 250;
 
@@ -32,7 +32,7 @@ export default function BeforeToggle({ shown, pinned, onPinned, onHolding }: Bef
         onHolding(false);
       }}
       onContextMenu={(event) => event.preventDefault()}
-      className={`${TOGGLE} ${shown ? "bg-white text-black" : "bg-black/60 text-white hover:bg-black/75"}`}
+      className={`${TOGGLE} ${toggleState(shown)}`}
     >
       {shown ? "Showing before" : "See before"}
     </Toggle>

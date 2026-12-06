@@ -8,7 +8,7 @@ import { formatDuration } from "../format";
 import { IconRefresh, IconScissors } from "../icons";
 import { island } from "../island";
 import { ScrubMedia } from "../media/scrub-media";
-import { button } from "../ui";
+import { button, tag } from "../ui";
 
 const ratio = (item: GalleryItem) => item.aspect.replace(":", " / ");
 
@@ -20,12 +20,21 @@ export type BeforeToggleProps = {
 };
 
 export const TOGGLE =
-  "press absolute top-2 right-2 h-7 touch-none rounded-full px-2.5 text-meta font-medium select-none";
+  "press absolute top-2 right-2 flex h-6 touch-none items-center rounded-sm border px-2 text-tag select-none";
+
+export function toggleState(shown: boolean): string {
+  return shown
+    ? "border-transparent bg-text text-bg"
+    : "border-line bg-bg/85 text-text opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100";
+}
+
+const TILE =
+  "press-soft media-frame relative overflow-hidden rounded-lg bg-raised group-hover:border-line-strong";
 
 const BeforeToggle = island<BeforeToggleProps>(
   () => import("./before-toggle"),
   ({ shown }) => (
-    <button type="button" className={`${TOGGLE} bg-black/60 text-white`}>
+    <button type="button" className={`${TOGGLE} ${toggleState(shown)}`}>
       {shown ? "Showing before" : "See before"}
     </button>
   ),
@@ -33,7 +42,7 @@ const BeforeToggle = island<BeforeToggleProps>(
 
 function Length({ seconds }: { seconds: number }) {
   return (
-    <span className="pointer-events-none absolute bottom-2 left-2 rounded-full bg-black/60 px-1.5 py-0.5 font-mono text-[11px] leading-none text-white tnum">
+    <span className={`pointer-events-none absolute bottom-2 left-2 ${tag} bg-bg/85`}>
       {formatDuration(seconds)}
     </span>
   );
@@ -41,11 +50,8 @@ function Length({ seconds }: { seconds: number }) {
 
 function GeneratedCard({ item, eager }: { item: GalleryItem; eager: boolean }) {
   return (
-    <article className="group mb-5 break-inside-avoid">
-      <div
-        className="press-soft media-frame relative overflow-hidden rounded-xl bg-raised"
-        style={{ aspectRatio: ratio(item) }}
-      >
+    <article className="group mb-6 break-inside-avoid" title={`${item.model} · ${item.aspect}`}>
+      <div className={TILE} style={{ aspectRatio: ratio(item) }}>
         <ScrubMedia
           poster={item.poster}
           source={() => item.src}
@@ -55,15 +61,10 @@ function GeneratedCard({ item, eager }: { item: GalleryItem; eager: boolean }) {
           <Length seconds={item.durationS} />
         </ScrubMedia>
       </div>
-      <div className="flex items-start gap-2 px-0.5 pt-2.5">
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-label font-medium" title={item.prompt}>
-            {item.title}
-          </h3>
-          <p className="truncate text-meta text-faint tnum">
-            {item.model} · {item.aspect}
-          </p>
-        </div>
+      <div className="flex items-center gap-2 pt-3">
+        <h3 className="min-w-0 flex-1 truncate text-meta text-soft" title={item.prompt}>
+          {item.title}
+        </h3>
         <Link href={`/create?from=${encodeURIComponent(item.id)}`} className={button("secondary", "xs")}>
           <IconRefresh />
           Recreate
@@ -108,11 +109,8 @@ function EditCard({ item, before, eager }: { item: GalleryItem; before: string; 
   const shown = holding || pinned;
 
   return (
-    <article className="group mb-5 break-inside-avoid">
-      <div
-        className="press-soft media-frame relative overflow-hidden rounded-xl bg-raised"
-        style={{ aspectRatio: ratio(item) }}
-      >
+    <article className="group mb-6 break-inside-avoid">
+      <div className={TILE} style={{ aspectRatio: ratio(item) }}>
         <ScrubMedia
           poster={item.poster}
           source={() => item.src}
@@ -124,22 +122,17 @@ function EditCard({ item, before, eager }: { item: GalleryItem; before: string; 
         <BeforeLayer src={before} shown={shown} />
         <BeforeToggle shown={shown} pinned={pinned} onPinned={setPinned} onHolding={setHolding} />
       </div>
-      <div className="flex flex-col gap-2 px-0.5 pt-2.5">
-        <blockquote className="line-clamp-3 text-label break-words" title={item.prompt}>
+      <div className="flex flex-col items-start gap-3 pt-3">
+        <blockquote
+          className="line-clamp-2 text-meta break-words text-soft"
+          title={`${item.prompt}\n\nEdited by ${item.model}`}
+        >
           “{item.prompt}”
         </blockquote>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-2">
-          <p
-            className="min-w-0 flex-1 basis-full truncate text-meta text-faint tnum sm:basis-0"
-            title={`Edited by ${item.model}`}
-          >
-            Edited by {item.model} · {formatDuration(item.durationS)}
-          </p>
-          <Link href={`/edit?gallery=${encodeURIComponent(item.id)}`} className={button("secondary", "xs")}>
-            <IconScissors />
-            Try this edit
-          </Link>
-        </div>
+        <Link href={`/edit?gallery=${encodeURIComponent(item.id)}`} className={button("secondary", "xs")}>
+          <IconScissors />
+          Try this edit
+        </Link>
       </div>
     </article>
   );
@@ -155,7 +148,7 @@ const COLUMNS: Record<number, string> = {
 
 export function GalleryGrid({ items }: { items: GalleryItem[] }) {
   return (
-    <div className={`gap-3 ${COLUMNS[items.length] ?? "columns-2 md:columns-3 xl:columns-4"}`}>
+    <div className={`gap-4 ${COLUMNS[items.length] ?? "columns-2 md:columns-3 xl:columns-4"}`}>
       {items.map((item, index) =>
         item.kind !== "edit" ? (
           <GeneratedCard key={item.id} item={item} eager={index < 4} />
@@ -171,13 +164,13 @@ const SKELETON = ["16 / 9", "9 / 16", "16 / 9", "16 / 9", "16 / 9", "9 / 16", "1
 
 function GallerySkeleton() {
   return (
-    <div aria-hidden="true" className="columns-2 gap-3 md:columns-3 xl:columns-4">
+    <div aria-hidden="true" className="columns-2 gap-4 md:columns-3 xl:columns-4">
       {SKELETON.map((ratio, index) => (
-        <div key={`${ratio}-${String(index)}`} className="mb-5 break-inside-avoid">
-          <div className="shimmer rounded-xl" style={{ aspectRatio: ratio }} />
-          <div className="flex flex-col gap-1.5 px-0.5 pt-2.5">
-            <div className="h-3 w-4/5 rounded bg-raised" />
-            <div className="h-2.5 w-1/2 rounded bg-raised" />
+        <div key={`${ratio}-${String(index)}`} className="mb-6 break-inside-avoid">
+          <div className="shimmer rounded-lg" style={{ aspectRatio: ratio }} />
+          <div className="flex flex-col gap-2 pt-3">
+            <div className="h-3 w-4/5 rounded-sm bg-raised" />
+            <div className="h-7 w-28 rounded-md bg-raised" />
           </div>
         </div>
       ))}
@@ -198,26 +191,12 @@ export function Gallery() {
   }, []);
 
   if (items?.length === 0) return null;
-  const all = items ?? [];
-  const edits = all.filter((item) => item.kind === "edit").length;
-  const counts = [
-    edits > 0 ? `${edits} ${edits === 1 ? "edit" : "edits"} by the agent` : null,
-    all.length > edits ? `${all.length - edits} generated` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
     <section aria-labelledby="gallery" aria-busy={items === null}>
-      <div className="mb-3 flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between">
-        <h2 id="gallery" className="text-h2">
-          From the gallery
-        </h2>
-        <span className="text-label text-faint tnum">
-          {counts}
-          {items && <span className="max-md:hidden"> · hover to preview</span>}
-        </span>
-      </div>
+      <h2 id="gallery" className="mb-4 text-h2">
+        From the gallery
+      </h2>
       {items ? <GalleryGrid items={items} /> : <GallerySkeleton />}
     </section>
   );

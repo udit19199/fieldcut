@@ -92,7 +92,7 @@ export function ScrubMedia({
       <span
         ref={line}
         aria-hidden="true"
-        className={`absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 bg-accent transition-opacity duration-(--duration-exit) ${live ? "opacity-100" : "opacity-0"}`}
+        className={`absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 bg-text transition-opacity duration-(--duration-exit) ${live ? "opacity-100" : "opacity-0"}`}
       />
     </div>
   );
