@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 
 export type Store<T> = {
   get(): T;
@@ -26,4 +26,26 @@ export function createStore<T>(initial: T): Store<T> {
 
 export function useStore<T>(store: Store<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, () => store.initial);
+}
+
+const nothing = () => null;
+
+export function useSubscription(subscribe: () => () => void) {
+  useSyncExternalStore(subscribe, nothing, nothing);
+}
+
+export function useClock(step: number, ticking = true): number {
+  const subscribe = useCallback(
+    (tick: () => void) => {
+      if (!ticking) return () => undefined;
+      const timer = setInterval(tick, step);
+      return () => clearInterval(timer);
+    },
+    [step, ticking],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => Math.floor(Date.now() / step) * step,
+    () => 0,
+  );
 }

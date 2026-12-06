@@ -1,6 +1,6 @@
 "use client";
 
-import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useRef, useState } from "react";
 import { Picture } from "../picture";
 
 export function ScrubMedia({
@@ -24,23 +24,32 @@ export function ScrubMedia({
   const [src, setSrc] = useState<string | null>(null);
   const [live, setLive] = useState(false);
 
-  useEffect(() => () => clearTimeout(rest.current), []);
-  useEffect(
-    () => () => {
-      if (src?.startsWith("blob:")) URL.revokeObjectURL(src);
-    },
-    [src],
-  );
-
   function mouse(event: PointerEvent) {
     return event.pointerType === "mouse";
   }
 
-  function enter(event: PointerEvent) {
-    if (!mouse(event)) return;
-    if (!src) setSrc(source());
+  function start() {
+    setSrc((current) => current ?? source());
     setLive(true);
     video.current?.play().catch(() => undefined);
+  }
+
+  function enter(event: PointerEvent) {
+    if (mouse(event)) start();
+  }
+
+  function follow(element: HTMLDivElement) {
+    const card = element.closest("article") ?? element;
+    const blur = (event: FocusEvent) => {
+      if (!card.contains(event.relatedTarget as Node | null)) leave();
+    };
+    card.addEventListener("focusin", start);
+    card.addEventListener("focusout", blur);
+    return () => {
+      clearTimeout(rest.current);
+      card.removeEventListener("focusin", start);
+      card.removeEventListener("focusout", blur);
+    };
   }
 
   function move(event: PointerEvent<HTMLDivElement>) {
@@ -70,7 +79,13 @@ export function ScrubMedia({
   const fitClass = fit === "cover" ? "object-cover" : "object-contain";
 
   return (
-    <div className="absolute inset-0" onPointerEnter={enter} onPointerMove={move} onPointerLeave={leave}>
+    <div
+      ref={follow}
+      className="absolute inset-0"
+      onPointerEnter={enter}
+      onPointerMove={move}
+      onPointerLeave={leave}
+    >
       {poster && <Picture src={poster} alt="" sizes={sizes} eager={eager} className={fitClass} />}
       {src && (
         <video
@@ -79,7 +94,7 @@ export function ScrubMedia({
           muted
           loop
           playsInline
-          preload="auto"
+          preload="none"
           onLoadedData={(event) => {
             if (live) event.currentTarget.play().catch(() => undefined);
           }}

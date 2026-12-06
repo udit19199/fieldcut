@@ -10,8 +10,6 @@ export type KeyFieldProps = {
   onChange(value: string): void;
 };
 
-export const preloadKeyField = () => import("./key-field-view");
-
 export const KeyField = island<KeyFieldProps>(
   () => import("./key-field-view"),
   () => <div aria-hidden="true" className="h-[106px] w-72" />,

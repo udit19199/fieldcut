@@ -11,7 +11,7 @@ import {
 } from "@ui-sdk/react/command";
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { IconSearch } from "../icons";
 import { useStore } from "../store";
 import { kbd } from "../ui";
@@ -55,10 +55,6 @@ export default function CommandPalette({
   const router = useRouter();
   const sources = useStore(commandSources);
   const all = useMemo(() => [...Object.values(sources).flat(), ...BASE], [sources]);
-  const [query, setQuery] = useState("");
-  useEffect(() => {
-    if (open) setQuery("");
-  }, [open]);
 
   function run(id: string) {
     const entry = all.find((candidate) => candidate.id === id);
@@ -76,12 +72,7 @@ export default function CommandPalette({
         className="fixed inset-x-0 top-[12dvh] mx-auto w-[min(92vw,560px)] text-text outline-none"
       >
         <DialogTitle className="sr-only">Command menu</DialogTitle>
-        <Command
-          query={query}
-          onQueryChange={setQuery}
-          onAction={run}
-          className="float flex flex-col overflow-hidden rounded-lg"
-        >
+        <Command onAction={run} className="float flex flex-col overflow-hidden rounded-lg">
           <div className="flex h-12 items-center gap-2.5 border-b border-line px-4 text-muted">
             <IconSearch />
             <CommandInput

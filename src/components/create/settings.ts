@@ -22,6 +22,14 @@ export const settings = createStore<Settings>({
   presetId: null,
 });
 
+settings.subscribe(() => {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(settings.get()));
+  } catch {
+    return;
+  }
+});
+
 export function restoreSettings(params: URLSearchParams) {
   let saved: Partial<Settings> = {};
   try {
@@ -37,14 +45,6 @@ export function restoreSettings(params: URLSearchParams) {
   if (params.get("aspect")) fromUrl.aspect = params.get("aspect") ?? undefined;
   if (params.get("resolution")) fromUrl.resolution = params.get("resolution") ?? undefined;
   settings.set((value) => ({ ...value, ...saved, ...fromUrl, prompt: value.prompt || saved.prompt || "" }));
-}
-
-export function saveSettings(value: Settings) {
-  try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(value));
-  } catch {
-    return;
-  }
 }
 
 function choose<T>(options: T[], preferred: T, fallback: T): T {

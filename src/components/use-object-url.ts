@@ -1,15 +1,7 @@
-import { useEffect, useState } from "react";
+const urls = new WeakMap<Blob, string>();
 
-export function useObjectUrl(blob: Blob | null): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!blob) {
-      setUrl(null);
-      return;
-    }
-    const next = URL.createObjectURL(blob);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [blob]);
+export function objectUrl(blob: Blob): string {
+  const url = urls.get(blob) ?? URL.createObjectURL(blob);
+  urls.set(blob, url);
   return url;
 }

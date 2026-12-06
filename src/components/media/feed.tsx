@@ -1,9 +1,9 @@
 "use client";
 
-import { lazy, type ReactNode, Suspense, useEffect, useState } from "react";
+import { lazy, type ReactNode, Suspense, useSyncExternalStore } from "react";
 import type { Clip } from "@/lib/contract";
-import { jobs, library, loadLibrary } from "../create/use-generation";
-import { useStore } from "../store";
+import { jobs, library, subscribeLibrary } from "../create/use-generation";
+import { useClock, useStore } from "../store";
 import { FRAME } from "../ui";
 
 const FeedList = lazy(() => import("./feed-list"));
@@ -26,21 +26,11 @@ export function SkeletonCard() {
 }
 
 export function useNow(): number {
-  const [now, setNow] = useState(0);
-  useEffect(() => {
-    setNow(Date.now());
-    const timer = setInterval(() => setNow(Date.now()), 60000);
-    return () => clearInterval(timer);
-  }, []);
-  return now;
+  return useClock(60000);
 }
 
 export function useLibrary(): Clip[] | null {
-  const clips = useStore(library);
-  useEffect(() => {
-    if (library.get() === null) loadLibrary();
-  }, []);
-  return clips;
+  return useSyncExternalStore(subscribeLibrary, library.get, () => null);
 }
 
 export function Feed({

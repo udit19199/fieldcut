@@ -1,56 +1,29 @@
 "use client";
 
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { useIdlePreload } from "../island";
-import { focusPrompt } from "./commands";
+import { useShortcut } from "@ui-sdk/react/shortcuts";
+import { lazy, Suspense } from "react";
+import { createStore, useStore } from "../store";
+import { focusPrompt, promptField } from "./commands";
 
 const CommandPalette = lazy(() => import("./command-palette"));
 
-const preloadShell = () =>
-  Promise.all([import("./command-palette"), import("./toast-region"), import("../dialog-view")]);
+const menu = createStore({ open: false, session: 0 });
 
-function typing(target: EventTarget | null): boolean {
-  return (
-    target instanceof HTMLElement &&
-    (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
-  );
+function show(open: boolean) {
+  menu.set((value) => ({ open, session: open && !value.open ? value.session + 1 : value.session }));
 }
 
-export const openCommandMenu = () => window.dispatchEvent(new Event("fieldcut:commands"));
+export const openCommandMenu = () => show(true);
 
 export function CommandMenu() {
-  const [open, setOpen] = useState(false);
-  const [used, setUsed] = useState(false);
-  const warm = useCallback(() => preloadShell().then(() => setUsed(true)), []);
-  useIdlePreload(warm);
+  const { open, session } = useStore(menu);
+  useShortcut("mod+k", () => show(!menu.get().open));
+  useShortcut("/", focusPrompt, { when: () => promptField() !== null });
 
-  useEffect(() => {
-    const show = (next: boolean) => {
-      setUsed(true);
-      setOpen(next);
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setUsed(true);
-        setOpen((value) => !value);
-      } else if (event.key === "/" && !typing(event.target) && !event.metaKey && !event.ctrlKey) {
-        if (focusPrompt()) event.preventDefault();
-      }
-    };
-    const onOpen = () => show(true);
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("fieldcut:commands", onOpen);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("fieldcut:commands", onOpen);
-    };
-  }, []);
-
-  if (!used) return null;
+  if (session === 0) return null;
   return (
     <Suspense fallback={null}>
-      <CommandPalette open={open} onOpenChange={setOpen} />
+      <CommandPalette key={session} open={open} onOpenChange={show} />
     </Suspense>
   );
 }

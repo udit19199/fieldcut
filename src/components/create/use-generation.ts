@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
 import type { Clip, FalStatusResponse, FalSubmitRequest, FalSubmitResponse } from "@/lib/contract";
 import { clipFromFile, listClips, removeClip, saveClip } from "@/lib/library";
 import { toast } from "../shell/toasts";
-import { createStore } from "../store";
+import { createStore, useClock } from "../store";
 import { plainError } from "./fal-error";
 
 export type JobPhase = "submitting" | "queued" | "running" | "saving" | "done" | "failed";
@@ -25,8 +24,12 @@ export const library = createStore<Clip[] | null>(null);
 export const finished = new Set<string>();
 const controls = new Map<string, AbortController>();
 
-export function loadLibrary() {
-  listClips().then((clips) => library.set(clips));
+let listed = false;
+
+export function subscribeLibrary(listener: () => void) {
+  if (!listed) listClips().then((clips) => library.set(clips));
+  listed = true;
+  return library.subscribe(listener);
 }
 
 export function addClip(clip: Clip) {
@@ -169,12 +172,5 @@ export function dismissJob(id: string) {
 }
 
 export function useElapsed(since: number, active: boolean): number {
-  const [now, setNow] = useState(since);
-  useEffect(() => {
-    setNow(Date.now());
-    if (!active) return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [active]);
-  return Math.max(0, Math.floor((now - since) / 1000));
+  return Math.max(0, Math.floor((useClock(1000, active) - since) / 1000));
 }

@@ -1,19 +1,19 @@
 "use client";
 
-import { type ComponentProps, useEffect, useRef, useState } from "react";
+import { type ComponentProps, useRef, useState, useSyncExternalStore } from "react";
 import type { Clip } from "@/lib/contract";
 import { imageDataUrl } from "@/lib/library";
 import { MODELS, priceUsd } from "@/lib/models";
 import { CAMERA_PRESETS, withPreset } from "@/lib/presets";
 import { formatPrice } from "../format";
 import { IconCamera, IconKey, IconPaperclip } from "../icons";
-import { island, useIdlePreload } from "../island";
-import { KeyField, preloadKeyField } from "../key-field";
-import { useStore } from "../store";
+import { island } from "../island";
+import { KeyField } from "../key-field";
+import { createStore, useStore } from "../store";
 import { Ticker } from "../ticker";
 import { chip } from "../ui";
 import { ChipMenu, ChipPopover, type Option } from "./chip-group";
-import { resolve, type Settings, saveSettings, settings } from "./settings";
+import { resolve, type Settings, settings } from "./settings";
 import type { StartImage as StartImageView } from "./start-image";
 import { FAL_KEY, jobs, startJob } from "./use-generation";
 
@@ -47,11 +47,13 @@ const MODEL_OPTIONS: Option<string>[] = [...MODELS]
         : `${formatPrice(model.pricePerSecond ?? 0)}/s`,
   }));
 
+const keySaved = createStore(0);
+const readKey = () => localStorage.getItem(FAL_KEY) ?? "";
+
 export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
-  useIdlePreload(preloadKeyField);
   const value = useStore(settings);
   const pending = useStore(jobs).some((job) => job.phase === "submitting");
-  const [falKey, setFalKey] = useState("");
+  const falKey = useSyncExternalStore(keySaved.subscribe, readKey, () => "");
   const [problem, setProblem] = useState<string | null>(null);
   const [image, setImage] = useState<Clip | null>(null);
   const [picking, setPicking] = useState(false);
@@ -61,17 +63,14 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   const cost = priceUsd(model, input);
   const isImage = model.kind === "text-to-image";
 
-  useEffect(() => setFalKey(localStorage.getItem(FAL_KEY) ?? ""), []);
-  useEffect(() => saveSettings(value), [value]);
-
   function update(change: Partial<Settings>) {
     settings.set((current) => ({ ...current, ...change }));
     setProblem(null);
   }
 
   function changeKey(next: string) {
-    setFalKey(next);
     localStorage.setItem(FAL_KEY, next);
+    keySaved.set((count) => count + 1);
     setProblem(null);
   }
 

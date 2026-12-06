@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { createStore } from "../store";
+import { useCallback } from "react";
+import { createStore, useSubscription } from "../store";
 
 export type Command = {
   id: string;
@@ -13,19 +13,21 @@ export type Command = {
 export const commandSources = createStore<Record<string, Command[]>>({});
 
 export function useCommands(source: string, commands: Command[]) {
-  useEffect(() => {
-    commandSources.set((all) => ({ ...all, [source]: commands }));
-    return () =>
-      commandSources.set((all) => {
-        const { [source]: _, ...rest } = all;
-        return rest;
-      });
-  }, [source, commands]);
+  useSubscription(
+    useCallback(() => {
+      commandSources.set((all) => ({ ...all, [source]: commands }));
+      return () => commandSources.set(({ [source]: _, ...rest }) => rest);
+    }, [source, commands]),
+  );
+}
+
+export function promptField(): HTMLTextAreaElement | null {
+  const prompt = document.querySelector<HTMLTextAreaElement>("[data-prompt]:not(:disabled)");
+  return prompt && prompt.offsetParent !== null ? prompt : null;
 }
 
 export function focusPrompt(): boolean {
-  const prompt = document.querySelector<HTMLTextAreaElement>("[data-prompt]:not(:disabled)");
-  if (!prompt || prompt.offsetParent === null) return false;
-  prompt.focus();
-  return true;
+  const prompt = promptField();
+  prompt?.focus();
+  return prompt !== null;
 }
