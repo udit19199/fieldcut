@@ -83,7 +83,7 @@ before(async () => {
         ranker: "attentiongrab",
         result: {
           leaderboard: [standing(2, 2, 0), standing(1, 1, 1), standing(3, 0, 2)],
-          comparisons: [{ a: 1, b: 2, winner: "b", reasoning: "Hook 2 shows a face in the first second." }],
+          comparisons: [{ a: 1, b: 2, winner: "b", reasoning: "Hook 2 shows a face in the first second, unlike hook 3." }],
         },
       },
     });
@@ -377,7 +377,7 @@ test("cut_hooks runs the Hook Lab and apply_hook keeps an opening", async () => 
   assert.deepEqual(best.standing, { wins: 2, ties: 0, losses: 0, inconclusive: 0 });
   for (const field of ["picture", "on_screen_text", "speech", "sound"])
     assert.equal(typeof best[field], "string");
-  assert.match(job.result.rationale, /Opening B shows a face/);
+  assert.match(job.result.rationale, /Opening B shows a face in the first second, unlike Opening C/);
   const applied = await call("apply_hook", { id: "hook-2" });
   assert.ok(!applied.isError, text(applied));
   assert.ok(applied.structuredContent.timeline.titles.some((title) => title.text === "HOOK"));
