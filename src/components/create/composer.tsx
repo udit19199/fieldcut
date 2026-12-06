@@ -69,7 +69,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   }
 
   function changeKey(next: string) {
-    localStorage.setItem(FAL_KEY, next);
+    localStorage.setItem(FAL_KEY, next.trim());
     keySaved.set((count) => count + 1);
     setProblem(null);
   }
