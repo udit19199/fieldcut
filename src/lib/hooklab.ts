@@ -41,11 +41,15 @@ const DESCRIBE: ToolSpec = {
   parameters: {
     type: "object",
     properties: {
-      summary: { type: "string", description: "One sentence: what you changed." },
-      picture: { type: "string", description: "What the viewer sees in seconds 0 to 3." },
-      on_screen_text: { type: "string", description: "Text on screen in seconds 0 to 3, or 'none'." },
-      speech: { type: "string", description: "Spoken words in seconds 0 to 3, or 'none'." },
-      sound: { type: "string", description: "Music or sound in seconds 0 to 3." },
+      summary: { type: "string", minLength: 1, description: "One sentence: what you changed." },
+      picture: { type: "string", minLength: 1, description: "What the viewer sees in seconds 0 to 3." },
+      on_screen_text: {
+        type: "string",
+        minLength: 1,
+        description: "Text on screen in seconds 0 to 3, or 'none'.",
+      },
+      speech: { type: "string", minLength: 1, description: "Spoken words in seconds 0 to 3, or 'none'." },
+      sound: { type: "string", minLength: 1, description: "Music or sound in seconds 0 to 3." },
     },
     required: ["summary", "picture", "on_screen_text", "speech", "sound"],
   },
