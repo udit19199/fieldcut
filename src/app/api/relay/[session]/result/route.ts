@@ -10,8 +10,8 @@ export async function POST(
   if (!SESSION_PATTERN.test(session)) return fail(404, "Unknown link.");
   const text = await req.text();
   if (text.length > 4_000_000) return fail(413, "Result too large.");
-  const body = parseJson<{ id: string; outcome: RelayOutcome }>(text);
-  if (body === undefined) return fail(400, "The result is not JSON.");
+  const body = parseJson<{ id: string; outcome: RelayOutcome } | string | number | boolean | null>(text);
+  if (typeof body !== "object" || body === null) return fail(400, "The result is not a JSON object.");
   relay.resolve(session, body.id, body.outcome);
   return new Response(null, { status: 204 });
 }

@@ -106,9 +106,12 @@ export async function handleMcp(req: Request, session: string | null): Promise<R
   }
   const text = await req.text();
   if (text.length > MAX_BODY) return rpcError(null, -32600, "Request too large", 413);
-  const request = parseJson<RpcRequest | RpcRequest[]>(text);
+  const request = parseJson<RpcRequest | RpcRequest[] | string | number | boolean | null>(text);
   if (request === undefined) return rpcError(null, -32700, "Parse error: the body is not JSON");
   if (Array.isArray(request)) return rpcError(null, -32600, "Batches are not supported; send one request");
+  if (typeof request !== "object" || request === null) {
+    return rpcError(null, -32600, "Invalid Request: the body must be a JSON-RPC request object");
+  }
   const { id } = request;
   if (id === undefined) return new Response(null, { status: 202 });
   return dispatch(request, session, origin).then(

@@ -459,9 +459,15 @@ test("mcp: malformed JSON gets -32700 and a batch gets -32600, both answered at 
   const body = await batch.json();
   assert.equal(body.error.code, -32600);
   assert.equal(body.id, null);
-  const result = await relayResult.POST(
-    new Request(`http://localhost/api/relay/${TOKEN}/result`, { method: "POST", body: "{not json" }),
-    ctx(TOKEN),
-  );
-  assert.equal(result.status, 400);
+  for (const value of ["null", "5"]) {
+    const scalar = await (await mcpPost(TOKEN, value)).json();
+    assert.equal(scalar.error.code, -32600);
+  }
+  for (const body of ["{not json", "null"]) {
+    const result = await relayResult.POST(
+      new Request(`http://localhost/api/relay/${TOKEN}/result`, { method: "POST", body }),
+      ctx(TOKEN),
+    );
+    assert.equal(result.status, 400);
+  }
 });
