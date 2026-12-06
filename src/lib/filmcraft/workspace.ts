@@ -1,0 +1,36 @@
+import type { Engine } from "./engine";
+import type { DockLayout, DockNode } from "./types";
+
+const KEPT_PANELS = ["Program", "Timeline"];
+const NARROW_FRAME_PX = 1150;
+
+const groupsIn = (node: DockNode): string[][] =>
+  "Tabs" in node ? [node.Tabs.panels] : [...groupsIn(node.Split.first), ...groupsIn(node.Split.second)];
+
+const tidy = async (engine: Engine, frameWidth: number): Promise<void> => {
+  const scale = frameWidth < NARROW_FRAME_PX ? "75" : "auto";
+  if ((await engine.call("prefs.get", { key: "appearance.uiScale" })) !== scale) {
+    await engine.call("prefs.set", { key: "appearance.uiScale", value: scale });
+  }
+  const { layout } = await engine.ask<{ layout: DockLayout }>("ui.docking");
+  const groups = [...groupsIn(layout.root), ...layout.floating.map((f) => f.panels)];
+  for (const panels of groups) {
+    const extra = panels.filter((p) => !KEPT_PANELS.includes(p));
+    if (extra.length === panels.length) {
+      await engine.call("window.dockAction", { action: { CloseGroup: { panel: extra[0] } } });
+    } else {
+      for (const panel of extra) await engine.ask("ui.panel.close", { panel });
+    }
+  }
+};
+
+const turns = new WeakMap<Engine["api"], Promise<void>>();
+
+export const tidyWorkspace = (engine: Engine, frameWidth: number): Promise<void> => {
+  const turn = (turns.get(engine.api) ?? Promise.resolve()).then(() => tidy(engine, frameWidth));
+  turns.set(
+    engine.api,
+    turn.catch(() => undefined),
+  );
+  return turn;
+};

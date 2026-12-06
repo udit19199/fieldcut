@@ -2,6 +2,7 @@ export const TICKS_PER_SECOND = 254016000000;
 
 export type FilmcraftApi = {
   execute(command: string, params?: Record<string, unknown>): Promise<unknown>;
+  request(method: string, params?: Record<string, unknown>): Promise<unknown>;
   importFiles(files: File[]): Promise<{ items: number[]; errors: unknown[]; paths: string[] }>;
   openProject(file: File): Promise<unknown>;
   files(): Promise<{ path: string; size: number; kind: string }[]>;
@@ -60,3 +61,7 @@ export type Job = {
 };
 
 export type Args = Record<string, unknown>;
+
+export type DockNode = { Tabs: { panels: string[] } } | { Split: { first: DockNode; second: DockNode } };
+
+export type DockLayout = { root: DockNode; floating: { panels: string[] }[] };

@@ -853,3 +853,114 @@ describe("export", () => {
     assert.ok(meanDiff(reference, exported) < 4, `graded look matches: ${meanDiff(reference, exported)}`);
   });
 });
+
+describe("workspace", () => {
+  const frameCall = (method, params) =>
+    page.evaluate(
+      ([m, p]) => document.getElementById("fc").contentWindow.filmcraft.request(m, p),
+      [method, params],
+    );
+
+  const openPanels = async () => {
+    const { layout } = await frameCall("ui.docking");
+    const walk = (n) => (n.Tabs ? n.Tabs.panels : [...walk(n.Split.first), ...walk(n.Split.second)]);
+    return [...walk(layout.root), ...layout.floating.flatMap((f) => f.panels)].sort();
+  };
+
+  const headerGaps = async () => {
+    const elements = await frameCall("ui.elements");
+    const right = (id) => {
+      const e = elements.find((x) => x.id === id);
+      assert.ok(e, `${id} is on screen`);
+      return e.rect[0] + e.rect[2];
+    };
+    const left = (id) => elements.find((x) => x.id === id).rect[0];
+    const { window: size } = await frameCall("ui.inspect");
+    const rightGroup = ["header.workspaceName", "header.discord", "header.fullscreen"];
+    return {
+      menuToRight: Math.min(...rightGroup.map(left)) - right("menu.Help"),
+      beyondEdge: right("header.fullscreen") - size[0],
+    };
+  };
+
+  it("opens with only the Program monitor and the Timeline", async () => {
+    assert.deepEqual(await openPanels(), ["Program", "Timeline"]);
+  });
+
+  it("keeps that layout after every editor tool, a load, a restore and an export", async () => {
+    const clip = (await inspect()).video[0].id;
+    await ok("split_at", { seconds: 3 });
+    await ok("trim_clip", { clip, source_out_s: 2.5 });
+    await ok("set_speed", { clip, speed: 2 });
+    await ok("zoom", { clip, zoom: 150 });
+    await ok("grade", { exposure: 1 });
+    await ok("add_text", { text: "Panels", start_s: 0.5, end_s: 2 });
+    await ok("fade", { clip, type: "in", seconds: 0.5 });
+    await ok("set_volume", { clip, volume_percent: 50 });
+    await ok("move_clip", { clip, to_index: 1 });
+    await ok("set_aspect", { aspect: "9:16" });
+    await ok("undo");
+    await pixels(1);
+    await page.evaluate(() => window.editor.exportMp4({ startS: 0, endS: 1 }, () => undefined));
+    assert.deepEqual(await openPanels(), ["Program", "Timeline"]);
+    await page.evaluate(async () => {
+      const blob = await (await fetch("/fixtures/web-test.mp4")).blob();
+      await window.editor.load({
+        id: "clip3",
+        name: "third.mp4",
+        blob,
+        durationS: 8,
+        width: 640,
+        height: 360,
+        source: "sample",
+        createdAt: 2,
+      });
+    });
+    assert.deepEqual(await openPanels(), ["Program", "Timeline"]);
+    await page.evaluate((b) => window.editor.restore(b), await page.evaluate(() => window.base));
+    assert.deepEqual(await openPanels(), ["Program", "Timeline"]);
+  });
+
+  it("tidying again leaves the layout and the interface scale as they are", async () => {
+    const before = await frameCall("ui.docking");
+    await page.evaluate(() => window.editor.restore(window.base));
+    assert.deepEqual((await frameCall("ui.docking")).layout, before.layout);
+    assert.equal(
+      await page.evaluate(() =>
+        document
+          .getElementById("fc")
+          .contentWindow.filmcraft.execute("prefs.get", { key: "appearance.uiScale" }),
+      ),
+      "auto",
+    );
+  });
+
+  it("two editors started together on a reset layout both start and leave the tidy layout", async () => {
+    await page.evaluate(() =>
+      document.getElementById("fc").contentWindow.filmcraft.execute("window.workspace.editing", {}),
+    );
+    assert.ok((await openPanels()).length > 2);
+    await page.evaluate(() => {
+      const frame = document.getElementById("fc");
+      return Promise.all([FC.createEditor(frame), FC.createEditor(frame)]);
+    });
+    assert.deepEqual(await openPanels(), ["Program", "Timeline"]);
+  });
+
+  it("the header does not overlap at frame widths from 1024 to 1600 px", async () => {
+    for (const width of [1024, 1280, 1440, 1600]) {
+      await page.evaluate((w) => {
+        document.getElementById("fc").style.width = `${w}px`;
+      }, width);
+      await page.waitForTimeout(600);
+      const gaps = await headerGaps();
+      assert.ok(gaps.menuToRight >= 16, `${width}px: menus end ${-gaps.menuToRight} px past the right group`);
+      assert.ok(gaps.beyondEdge <= 0, `${width}px: the header runs ${gaps.beyondEdge} px past the frame`);
+      assert.deepEqual(await openPanels(), ["Program", "Timeline"]);
+    }
+    await page.evaluate(() => {
+      document.getElementById("fc").style.width = "1280px";
+    });
+    await page.waitForTimeout(600);
+  });
+});

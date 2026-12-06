@@ -114,6 +114,10 @@ export class Engine {
     return this.api.execute(command, params) as Promise<T>;
   }
 
+  ask<T = unknown>(method: string, params: Record<string, unknown> = {}): Promise<T> {
+    return this.api.request(method, params) as Promise<T>;
+  }
+
   sequence(): Promise<RawSequence> {
     return this.call<RawSequence>("sequence.inspect");
   }

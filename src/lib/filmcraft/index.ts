@@ -3,6 +3,7 @@ import { Engine, errorText, sleep } from "./engine";
 import { exportMp4, frame } from "./media";
 import { handlers, toolSpecs } from "./tools";
 import type { Args, FilmcraftApi, FilmcraftWindow } from "./types";
+import { tidyWorkspace } from "./workspace";
 
 const STARTUP_TIMEOUT_MS = 180000;
 const SNAPSHOT_PATH = "/snapshots/snapshot.fcproj";
@@ -35,6 +36,8 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
     return result;
   };
 
+  const tidy = (): Promise<void> => tidyWorkspace(engine, host.clientWidth);
+
   const undoSteps = async (count: number): Promise<void> => {
     for (let i = 0; i < count; i++) await engine.call("edit.undo");
   };
@@ -64,6 +67,9 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
     if (made > 0) steps.push(made);
     return { ok: true, result: await engine.state() };
   };
+
+  await exclusive(tidy);
+  new ResizeObserver(() => void exclusive(tidy)).observe(host);
 
   return {
     tools: toolSpecs,
@@ -107,6 +113,7 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
     restore: (project) =>
       exclusive(async () => {
         await api.openProject(new win.File([Uint8Array.from(project)], "snapshot.fcproj"));
+        await tidy();
         steps.length = 0;
         return engine.state();
       }),
