@@ -48,6 +48,8 @@ before(async () => {
     seen[area].push(entry);
     const reply = await upstream[area](entry);
     if (!reply) return res.socket.destroy();
+    if (typeof reply[1] === "string")
+      return res.writeHead(reply[0], { "content-type": "text/html" }).end(reply[1]);
     send(res, reply[0], reply[1]);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -159,6 +161,10 @@ test("fallback: an empty choices list and a dropped connection are answered by a
   const dropped = await (await llmCall(llmBody("glm-5.3-flash"))).json();
   assert.equal(dropped.model, "deepseek-v4.1-flash");
   assert.equal(dropped.message.content, "from deepseek");
+  upstream.opencode = (entry) =>
+    entry.body.model === "glm-5.3-flash" ? [200, "<html>gateway</html>"] : say("from deepseek");
+  const html = await (await llmCall(llmBody("glm-5.3-flash"))).json();
+  assert.equal(html.model, "deepseek-v4.1-flash");
 });
 
 test("errors: both models failing returns the upstream status as JSON", async () => {

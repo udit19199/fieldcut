@@ -39,5 +39,7 @@ export async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
     throw new HttpError(502, error.message);
   });
   if (!res.ok) throw new HttpError(res.status, (await res.text()).slice(0, 500));
-  return res.json();
+  return res.json().catch((error: Error) => {
+    throw new HttpError(502, error.message);
+  });
 }
