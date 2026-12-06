@@ -64,7 +64,7 @@ function Pending() {
   const count = useStore(jobs).filter(isActive).length;
   if (count === 0) return null;
   return (
-    <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-text px-1 font-mono text-meta leading-none text-bg tnum md:top-1 md:right-1">
+    <span className="absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-text px-1 text-meta leading-none text-bg tnum md:top-1 md:right-1">
       {count}
     </span>
   );

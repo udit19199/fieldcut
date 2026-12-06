@@ -1,6 +1,6 @@
 export function Ticker({ text }: { text: string }) {
   return (
-    <span className="inline-flex overflow-hidden font-mono tnum">
+    <span className="inline-flex overflow-hidden tnum">
       <span className="sr-only">{text}</span>
       {[...text].map((char, index) => (
         <span

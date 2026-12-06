@@ -47,7 +47,7 @@ export function ConnectAgent({ session }: { session: EditSession }) {
   const url = `${origin}/mcp/${link.token}`;
   const connected = link.client !== null;
   const offline = link.relay === "offline";
-  const tone = connected ? "bg-success" : offline ? "bg-danger" : "bg-accent";
+  const tone = connected ? "bg-success" : offline ? "bg-danger" : "bg-muted";
   const state = connected
     ? `${link.client} connected${link.lastCallAt ? ` · last call ${timeAgo(link.lastCallAt, now)}` : ""}`
     : offline

@@ -18,7 +18,7 @@ export default function SegmentedView({ label, value, options, onChange }: Segme
           key={option.value}
           value={option.value}
           title={option.title}
-          className={`${ITEM} outline-offset-0 hover:text-text data-checked:border-line data-checked:bg-hover data-checked:text-text`}
+          className={`${ITEM} border-transparent text-muted outline-offset-0 hover:text-text data-checked:border-line data-checked:bg-hover data-checked:text-text`}
         >
           {option.label}
         </SegmentedControlItem>

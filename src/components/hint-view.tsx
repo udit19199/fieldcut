@@ -14,7 +14,7 @@ export default function HintView({ label, shortcut, children }: HintProps) {
         className="pop float flex items-center gap-1.5 rounded-sm px-2 py-1 text-meta text-text data-instant:transition-none"
       >
         {label}
-        {shortcut && <TooltipShortcut aria-hidden="true" className="font-mono text-meta text-muted" />}
+        {shortcut && <TooltipShortcut aria-hidden="true" className="text-meta text-muted" />}
       </TooltipContent>
     </Tooltip>
   );

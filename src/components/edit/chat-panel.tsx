@@ -52,7 +52,7 @@ const ModelTools = memo(function ModelTools({
         align="end"
         label={userKey ? "Own model key saved" : "Use your own model key"}
         title="OpenCode Go key"
-        triggerClass={`${chip(false)} w-8 justify-center px-0 ${userKey ? "text-text" : ""}`}
+        triggerClass={`${chip(userKey !== "")} w-8 justify-center px-0`}
         trigger={<IconKey />}
       >
         <KeyField
