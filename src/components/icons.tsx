@@ -228,6 +228,14 @@ export function IconInfo({ size }: IconProps) {
   );
 }
 
+export function IconPlug({ size }: IconProps) {
+  return (
+    <Svg size={size}>
+      <path d="M9 3.5v4M15 3.5v4M6.5 7.5h11v3.5a5.5 5.5 0 0 1-11 0zM12 16.5v4" />
+    </Svg>
+  );
+}
+
 export function IconExpand({ size }: IconProps) {
   return (
     <Svg size={size}>

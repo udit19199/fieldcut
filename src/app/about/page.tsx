@@ -10,6 +10,7 @@ const SHORTCUTS: [string, string][] = [
   ["/", "Focus the prompt or the instruction box"],
   ["↵", "Generate, or send an instruction"],
   ["⇧ ↵", "New line"],
+  ["⌘ .", "Show or hide the assistant panel"],
   ["esc", "Close a menu or dialog"],
 ];
 

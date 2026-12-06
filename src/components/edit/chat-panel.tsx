@@ -1,12 +1,12 @@
 "use client";
 
-import { type FormEvent, useEffect, useRef, useState } from "react";
+import { type FormEvent, memo, useEffect, useRef, useState } from "react";
 import { CHAT_MODELS } from "@/lib/chat-models";
 import type { ChatItem } from "@/lib/contract";
 import type { EditSession } from "@/lib/session";
 import { ChipMenu, Popover } from "../create/chip-group";
 import { shortModel } from "../format";
-import { IconCheck, IconKey, IconRefresh, IconSend, IconStop, IconUndo, IconX } from "../icons";
+import { IconCheck, IconKey, IconRefresh, IconSend, IconStop, IconX } from "../icons";
 import { Modal } from "../modal";
 import { FullPicture } from "../picture";
 import { button, chip, field } from "../ui";
@@ -22,24 +22,29 @@ const EXAMPLES = [
   "End on a fade to black",
 ];
 
-type Progress = { done: number; finished: boolean; running: boolean };
-
-function planProgress(items: ChatItem[], index: number): Progress {
+function planState(items: ChatItem[], index: number, length: number): { ticked: number; running: boolean } {
   let done = 0;
   let running = false;
   for (const item of items.slice(index + 1)) {
     if (item.kind === "user" || item.kind === "plan") break;
-    if (item.kind === "assistant") return { done, finished: true, running: false };
+    if (item.kind === "assistant") return { ticked: length, running: false };
     if (item.kind === "step" && item.step.tool !== "get_timeline") {
       if (item.step.status === "ok") done += 1;
       running = item.step.status === "running";
     }
   }
-  return { done, finished: false, running };
+  return { ticked: Math.min(done, length - 1), running };
 }
 
-function Plan({ entries, progress }: { entries: string[]; progress: Progress }) {
-  const ticked = progress.finished ? entries.length : Math.min(progress.done, entries.length - 1);
+function retryText(items: ChatItem[], index: number): string | null {
+  for (let at = index - 1; at >= 0; at -= 1) {
+    const entry = items[at];
+    if (entry?.kind === "user") return entry.text;
+  }
+  return null;
+}
+
+function Plan({ entries, ticked, running }: { entries: string[]; ticked: number; running: boolean }) {
   return (
     <div className="enter rounded-xl p-3 shadow-[inset_0_0_0_1px_var(--color-line-2)]">
       <p className="mb-2 flex items-center justify-between text-caps font-medium text-faint uppercase">
@@ -51,7 +56,7 @@ function Plan({ entries, progress }: { entries: string[]; progress: Progress }) 
       <ol className="flex flex-col gap-1.5">
         {entries.map((entry, index) => {
           const done = index < ticked;
-          const current = index === ticked && progress.running;
+          const current = index === ticked && running;
           return (
             <li key={entry} className="flex gap-2.5">
               <span
@@ -69,16 +74,18 @@ function Plan({ entries, progress }: { entries: string[]; progress: Progress }) 
   );
 }
 
-function Item({
+const Item = memo(function Item({
   item,
-  items,
-  index,
+  ticked,
+  running,
+  retry,
   onZoom,
   onRetry,
 }: {
   item: ChatItem;
-  items: ChatItem[];
-  index: number;
+  ticked: number;
+  running: boolean;
+  retry: string | null;
   onZoom(url: string): void;
   onRetry(text: string): void;
 }) {
@@ -91,7 +98,7 @@ function Item({
       );
     case "assistant":
       return (
-        <div className="enter flex max-w-[94%] flex-col gap-1.5 py-1">
+        <div className="enter flex max-w-[94%] flex-col gap-1 py-1">
           <p className="leading-[21px] break-words">{item.text}</p>
           <p className="font-mono text-[11px] leading-4 text-faint" title={`Answered by ${item.servedBy}`}>
             {shortModel(item.servedBy)}
@@ -99,27 +106,23 @@ function Item({
         </div>
       );
     case "plan":
-      return <Plan entries={item.items} progress={planProgress(items, index)} />;
+      return <Plan entries={item.items} ticked={ticked} running={running} />;
     case "step":
       return <StepRow step={item.step} onZoom={onZoom} />;
-    case "error": {
-      const last = items
-        .slice(0, index)
-        .reverse()
-        .find((entry) => entry.kind === "user");
+    case "error":
       return (
-        <div className="enter flex flex-col gap-2 rounded-xl bg-danger/10 px-3.5 py-3">
+        <div className="enter flex flex-col gap-2 rounded-xl bg-danger/10 px-3 py-2.5">
           <p className="flex gap-2 break-words text-danger">
             <span className="mt-0.5">
               <IconX size={16} />
             </span>
             {item.text}
           </p>
-          {last?.kind === "user" && (
+          {retry !== null && (
             <button
               type="button"
-              className={`${button("secondary", "xs")} self-start`}
-              onClick={() => onRetry(last.text)}
+              className={`${button("secondary", "xs")} ml-6 self-start`}
+              onClick={() => onRetry(retry)}
             >
               <IconRefresh size={14} />
               Try again
@@ -127,14 +130,14 @@ function Item({
           )}
         </div>
       );
-    }
   }
-}
+});
 
 function Composer({ session, disabled }: { session: EditSession; disabled: boolean }) {
   const [text, setText] = useState("");
   const busy = session.status === "busy";
   const exporting = session.status === "exporting";
+  const ready = text.trim().length > 0 && !disabled && !exporting;
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -161,7 +164,7 @@ function Composer({ session, disabled }: { session: EditSession; disabled: boole
             disabled
               ? "Open a clip to start"
               : exporting
-                ? "Export is running. Send when it finishes."
+                ? "Exporting. Send when it finishes…"
                 : "Tell the editor what to change…"
           }
           className="field-sizing-content max-h-40 min-h-10 w-full resize-none bg-transparent px-2 pt-1.5 text-base outline-none placeholder:text-faint disabled:opacity-60 md:text-body"
@@ -190,32 +193,22 @@ function Composer({ session, disabled }: { session: EditSession; disabled: boole
                   id="own-model-key"
                   type="password"
                   autoComplete="off"
+                  spellCheck={false}
                   value={session.userKey}
                   onChange={(event) => session.setUserKey(event.target.value)}
                   placeholder="Optional"
                   className={`${field} font-mono`}
                 />
-                <p className="text-meta text-faint">
-                  Optional. Kept in this browser; used instead of the app key.
-                </p>
+                <p className="text-meta text-faint">Saved in this browser. Used instead of the app key.</p>
               </div>
             )}
           </Popover>
-          <button
-            type="button"
-            disabled={disabled || busy || exporting}
-            onClick={session.undo}
-            className={`${button("ghost", "sm")} px-2`}
-            aria-label="Undo the last edit"
-            title="Undo the last edit"
-          >
-            <IconUndo size={16} />
-          </button>
           {busy ? (
             <button
               type="button"
               onClick={session.stop}
               aria-label="Stop"
+              title="Stop"
               className={`${button("secondary", "sm")} ml-auto w-8 px-0`}
             >
               <IconStop size={14} />
@@ -225,7 +218,8 @@ function Composer({ session, disabled }: { session: EditSession; disabled: boole
               type="submit"
               disabled={disabled || exporting}
               aria-label="Send"
-              className={`${button("primary", "sm")} ml-auto w-8 px-0`}
+              title="Send (↵)"
+              className={`${button(ready ? "primary" : "secondary", "sm")} ml-auto w-8 px-0`}
             >
               <IconSend size={16} />
             </button>
@@ -240,12 +234,10 @@ export function ChatPanel({
   session,
   hidden,
   opening,
-  onOpenSample,
 }: {
   session: EditSession;
   hidden: boolean;
   opening: string | null;
-  onOpenSample(): void;
 }) {
   const log = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState<string | null>(null);
@@ -266,29 +258,19 @@ export function ChatPanel({
         ref={log}
         role="log"
         aria-live="polite"
-        className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-3 [scrollbar-gutter:stable]"
+        className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-3 [scrollbar-gutter:stable]"
       >
-        {items.length === 0 && session.clip === null && opening && (
-          <div className="my-auto flex w-full flex-col items-center gap-2 text-center text-muted">
-            <span className="spinner size-4" />
-            Opening {opening}…
-          </div>
-        )}
         {items.length === 0 && session.clip === null && !opening && (
-          <div className="m-auto flex max-w-[30ch] flex-col items-center gap-3 text-center">
-            <p className="text-body font-medium">Open a clip to start</p>
-            <p className="text-muted">The open model edits whatever is on the FilmCraft timeline.</p>
-            <button type="button" className={button("secondary", "sm")} onClick={onOpenSample}>
-              Use the sample advert
-            </button>
-          </div>
+          <p className="m-auto text-muted">Open a clip to start editing.</p>
         )}
         {items.length === 0 && session.clip !== null && (
           <div className="mt-auto flex flex-col gap-3 px-1 pb-1">
-            <p className="text-body font-medium">What should change?</p>
-            <p className="text-muted">
-              Write an instruction. The model plans it, calls editor tools one by one and checks the frame.
-            </p>
+            <div className="flex flex-col gap-1">
+              <p className="text-body font-medium">What should change?</p>
+              <p className="text-muted">
+                The model plans the edit, runs each editor tool and checks a frame.
+              </p>
+            </div>
             <div className="flex flex-wrap gap-1.5">
               {EXAMPLES.map((example) => (
                 <button
@@ -304,16 +286,20 @@ export function ChatPanel({
             </div>
           </div>
         )}
-        {items.map((item, index) => (
-          <Item
-            key={item.id}
-            item={item}
-            items={items}
-            index={index}
-            onZoom={setZoom}
-            onRetry={session.send}
-          />
-        ))}
+        {items.map((item, index) => {
+          const plan = item.kind === "plan" ? planState(items, index, item.items.length) : null;
+          return (
+            <Item
+              key={item.id}
+              item={item}
+              ticked={plan?.ticked ?? 0}
+              running={plan?.running ?? false}
+              retry={item.kind === "error" ? retryText(items, index) : null}
+              onZoom={setZoom}
+              onRetry={session.send}
+            />
+          );
+        })}
       </div>
       <Composer session={session} disabled={disabled} />
       <Modal open={zoom !== null} onClose={() => setZoom(null)} label="Checked frame">
@@ -324,9 +310,7 @@ export function ChatPanel({
               alt="Frame the model checked"
               className="h-auto max-h-[84dvh] w-auto max-w-[92vw] rounded-xl"
             />
-            <figcaption className="text-center text-meta text-muted">
-              The frame the model looked at
-            </figcaption>
+            <figcaption className="text-center text-meta text-muted">The frame the model checked</figcaption>
           </figure>
         )}
       </Modal>

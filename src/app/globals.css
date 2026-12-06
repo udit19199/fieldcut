@@ -320,8 +320,7 @@ dialog.instant[open] {
 }
 
 dialog::backdrop {
-  background: rgb(3 3 5 / 0.72);
-  backdrop-filter: blur(2px);
+  background: rgb(3 3 5 / 0.78);
 }
 
 input[type="range"] {

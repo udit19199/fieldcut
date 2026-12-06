@@ -49,7 +49,7 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
             className={VIDEO}
             muted
             playsInline
-            preload="auto"
+            preload="metadata"
             onLoadedMetadata={measure}
             onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
             onPlay={() => setPlaying(true)}
@@ -65,7 +65,7 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
             className={VIDEO}
             muted
             playsInline
-            preload="auto"
+            preload="metadata"
             onLoadedMetadata={measure}
           />
           <figcaption className="text-caps font-medium text-faint uppercase">After</figcaption>

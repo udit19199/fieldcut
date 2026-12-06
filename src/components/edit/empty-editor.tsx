@@ -50,14 +50,14 @@ export function EmptyEditor({
       <div className="flex w-full max-w-[640px] flex-col gap-2 text-center">
         <h1 className="text-h1">Open a clip to edit</h1>
         <p className="text-muted">
-          An open model edits it inside FilmCraft from plain instructions, and Hook Lab cuts new openings.
+          Tell an open model what to change and it edits in FilmCraft. Hook Lab cuts new openings.
         </p>
       </div>
       <div className="grid w-full max-w-[640px] gap-3 sm:grid-cols-2">
         <button
           type="button"
           onClick={onSample}
-          className="press-soft group card media-frame relative isolate flex aspect-[4/3] flex-col justify-end overflow-hidden rounded-xl p-4 text-left"
+          className="press-soft group card media-frame relative isolate flex aspect-video flex-col justify-end overflow-hidden rounded-xl p-4 text-left sm:aspect-[4/3]"
         >
           <Picture
             src="/samples/car-fragrance.jpg"
@@ -78,14 +78,15 @@ export function EmptyEditor({
         <DropZone
           accept="video/*"
           onFiles={open}
-          className="flex aspect-[4/3] flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 text-center hover:bg-surface"
+          className="flex h-32 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 text-center hover:bg-surface sm:h-auto sm:aspect-[4/3]"
           overClassName="border-accent bg-accent/10"
         >
           <span className="text-faint">
             <IconUpload size={24} />
           </span>
-          <span className="text-body font-medium">Drop a video</span>
-          <span className="text-meta text-muted">or click to choose a file</span>
+          <span className="text-body font-medium pointer-coarse:hidden">Drop a video</span>
+          <span className="text-meta text-muted pointer-coarse:hidden">or click to choose a file</span>
+          <span className="hidden text-body font-medium pointer-coarse:inline">Choose a video</span>
         </DropZone>
       </div>
       {shown && <p className="text-danger">{shown}</p>}

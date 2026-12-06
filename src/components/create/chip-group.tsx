@@ -20,6 +20,7 @@ export function Popover({
   children(close: () => void): ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const [shown, setShown] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -66,7 +67,10 @@ export function Popover({
         aria-controls={id}
         aria-label={label}
         className={triggerClass}
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          setShown(true);
+          setOpen(!open);
+        }}
       >
         {trigger}
       </button>
@@ -75,9 +79,12 @@ export function Popover({
         id={id}
         inert={!open}
         style={{ transformOrigin: origin }}
+        onTransitionEnd={(event) => {
+          if (!open && event.target === event.currentTarget) setShown(false);
+        }}
         className={`float absolute z-30 rounded-xl p-1 transition-[opacity,transform,visibility] ${place} ${open ? "visible scale-100 opacity-100 duration-(--duration-pop) ease-(--ease-out)" : "invisible scale-[0.97] opacity-0 duration-(--duration-exit) ease-(--ease-out)"}`}
       >
-        {children(() => setOpen(false))}
+        {(open || shown) && children(() => setOpen(false))}
       </div>
     </div>
   );

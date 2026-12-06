@@ -37,9 +37,7 @@ export function ExportPanel({ session, hidden }: { session: EditSession; hidden:
     <div role="tabpanel" hidden={hidden} className={`${hidden ? "hidden" : "flex"} min-h-0 flex-1 flex-col`}>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 [scrollbar-gutter:stable]">
         {session.clip === null ? (
-          <p className="m-auto max-w-[28ch] text-center text-muted">
-            Open a clip, edit it, then export an MP4 here.
-          </p>
+          <p className="m-auto max-w-[28ch] text-center text-muted">Open a clip to export it as an MP4.</p>
         ) : exporting ? (
           <div className="flex flex-col gap-3 rounded-xl p-4 shadow-[inset_0_0_0_1px_var(--color-line-2)]">
             <div className="flex items-baseline justify-between">
@@ -62,8 +60,7 @@ export function ExportPanel({ session, hidden }: { session: EditSession; hidden:
               />
             </div>
             <p className="text-meta text-faint">
-              The render runs inside the editor. This page stays usable: switch tabs, read the chat or leave
-              this panel open.
+              The render runs in this browser. The page stays usable while it works.
             </p>
           </div>
         ) : session.exportUrl && session.originalUrl ? (
@@ -72,7 +69,7 @@ export function ExportPanel({ session, hidden }: { session: EditSession; hidden:
               <p className="mr-auto text-label font-medium">Export ready</p>
               <button type="button" className={button("ghost", "sm")} onClick={session.exportMp4}>
                 <IconRefresh size={14} />
-                Again
+                Export again
               </button>
               <a href={session.exportUrl} download="fieldcut-export.mp4" className={button("primary", "sm")}>
                 <IconDownload size={16} />
@@ -83,11 +80,11 @@ export function ExportPanel({ session, hidden }: { session: EditSession; hidden:
           </div>
         ) : (
           <div className="flex flex-col gap-4">
-            <dl className="grid grid-cols-2 gap-2">
+            <dl className="card grid grid-cols-4 divide-x divide-line rounded-xl py-2.5">
               {facts.map(([name, value]) => (
-                <div key={name} className="card rounded-lg px-3 py-2.5">
+                <div key={name} className="flex min-w-0 flex-col gap-1 px-3">
                   <dt className="text-caps font-medium text-faint uppercase">{name}</dt>
-                  <dd className="mt-1 font-mono text-label tnum">{value}</dd>
+                  <dd className="truncate font-mono text-label tnum">{value}</dd>
                 </div>
               ))}
             </dl>
@@ -101,7 +98,7 @@ export function ExportPanel({ session, hidden }: { session: EditSession; hidden:
               Export MP4
             </button>
             <p className="text-meta text-faint">
-              Renders the current timeline in your browser, then shows it next to the original.
+              Renders the timeline in this browser, then plays it next to the original.
             </p>
           </div>
         )}

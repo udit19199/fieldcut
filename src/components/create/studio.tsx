@@ -25,8 +25,7 @@ function Empty() {
       <div className="flex flex-col gap-2">
         <h2 className="text-h1">Describe a shot</h2>
         <p className="mx-auto max-w-[46ch] text-muted">
-          Pick a model and length below, then generate. Every result is saved to your library and opens in the
-          editor.
+          Each result is saved to your library and opens in the editor.
         </p>
       </div>
       <ul className="flex max-w-[720px] flex-wrap justify-center gap-2">

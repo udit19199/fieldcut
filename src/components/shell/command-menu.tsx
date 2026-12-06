@@ -10,7 +10,8 @@ import { type Command, commandSources, focusPrompt } from "./commands";
 const BASE: Command[] = [
   { id: "go-explore", label: "Explore", group: "Go to", href: "/" },
   { id: "go-create", label: "Create", group: "Go to", href: "/create" },
-  { id: "go-edit", label: "Editor", group: "Go to", href: "/edit" },
+  { id: "go-edit", label: "Edit", group: "Go to", href: "/edit" },
+  { id: "go-hooks", label: "Hook Lab", group: "Go to", href: "/edit?sample=car-fragrance&tab=hooks" },
   { id: "go-library", label: "Library", group: "Go to", href: "/library" },
   { id: "go-about", label: "About and credits", group: "Go to", href: "/about" },
   {
@@ -136,7 +137,9 @@ export function CommandMenu() {
           <span className={kbd}>esc</span>
         </div>
         <div id="command-list" role="listbox" className="max-h-[min(60dvh,420px)] overflow-y-auto p-1.5">
-          {results.length === 0 && <p className="px-3 py-6 text-center text-muted">No matching action.</p>}
+          {results.length === 0 && (
+            <p className="px-3 py-6 text-center text-muted">No page or action matches “{query}”.</p>
+          )}
           {results.map((command, index) => {
             const header = command.group !== lastGroup;
             lastGroup = command.group;

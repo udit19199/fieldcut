@@ -7,11 +7,11 @@ import { button } from "../ui";
 
 function Nothing() {
   return (
-    <div className="card flex h-full flex-col items-start justify-center gap-3 rounded-xl px-6">
-      <p className="text-body font-medium">Nothing here yet</p>
-      <p className="max-w-[52ch] text-muted">
-        Shots you generate and clips you upload land here, ready to open in the editor.
-      </p>
+    <div className="flex h-full flex-col items-start justify-center gap-3 rounded-xl border border-dashed border-line-strong px-6">
+      <div className="flex flex-col gap-1">
+        <p className="text-body font-medium">No clips yet</p>
+        <p className="text-muted">Generate a shot or upload a clip, then open it in the editor.</p>
+      </div>
       <div className="flex gap-2">
         <button
           type="button"

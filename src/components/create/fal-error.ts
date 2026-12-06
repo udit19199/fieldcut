@@ -24,5 +24,8 @@ export function plainError(raw: string): string {
   if (/authenticat|unauthori|forbidden|invalid.*(key|credential)|cannot access application/i.test(text)) {
     return "fal rejected this key. Check it in the key menu.";
   }
+  if (/fetch failed|failed to fetch|network|ECONN|ETIMEDOUT/i.test(text)) {
+    return "Could not reach fal.ai. Try again in a moment.";
+  }
   return text || "The model could not make this.";
 }

@@ -67,9 +67,10 @@ export function LibraryView() {
             <span className="text-faint">
               <IconUpload size={24} />
             </span>
-            <span className="text-h2">Drop a video here</span>
+            <span className="text-h2 pointer-coarse:hidden">Drop a video here</span>
+            <span className="hidden text-h2 pointer-coarse:inline">No clips yet</span>
             <span className="max-w-[44ch] text-muted">
-              Clips stay in this browser. Shots you generate are saved here too, ready to open in the editor.
+              Videos and images stay in this browser. Shots you generate are saved here too.
             </span>
             <span className="mt-2 flex gap-2">
               <span className={button("secondary", "sm")}>Choose a file</span>
