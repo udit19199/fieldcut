@@ -60,6 +60,7 @@ export function ScrubMedia({
         card.removeEventListener("focusout", blur);
         if (made.current?.startsWith("blob:")) URL.revokeObjectURL(made.current);
         made.current = null;
+        setSrc(null);
       };
     },
     [start, leave],
