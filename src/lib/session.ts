@@ -4,6 +4,7 @@ import { createLocalStorage } from "@ui-sdk/core";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { type RestoredRun, readRun, saveRun } from "@/components/edit/saved-run";
 import { type AgentEvent, runAgent } from "./agent";
+import { type AgentLink, createAgentLink } from "./agent-link";
 import type { AgentStep, ChatItem, Clip, Editor, HookVariant, ModelId, TimelineState } from "./contract";
 import { createEditor } from "./filmcraft";
 import { type LabResult, runLab } from "./hooklab";
@@ -52,6 +53,7 @@ export type EditSession = {
   exportProgress: number | null;
   exportMp4(): void;
   link: SessionLink;
+  agent: AgentLink;
 };
 
 type SampleFacts = { brief: string; shots: { start: number; end: number; description: string }[] };
@@ -75,6 +77,7 @@ export function useEditSession(): EditSession {
   const loadedRef = useRef("");
   const clipRef = useRef<Clip | null>(null);
   const busyRef = useRef(false);
+  const selfRef = useRef<EditSession>(null);
 
   const [status, setStatus] = useState<EditSession["status"]>("loading");
   const [clip, setClip] = useState<Clip | null>(null);
@@ -97,6 +100,7 @@ export function useEditSession(): EditSession {
     setBriefState(next);
   }, []);
   const [ready] = useState(() => Promise.withResolvers<void>());
+  const [agent] = useState(() => createAgentLink(() => selfRef.current as EditSession));
 
   const frameRef = useCallback(
     (frame: HTMLIFrameElement) => {
@@ -107,6 +111,7 @@ export function useEditSession(): EditSession {
           editorRef.current = editor;
           ready.resolve();
           setStatus("ready");
+          agent.resume();
         },
         (error: unknown) =>
           setItems([{ kind: "error", id: "editor", text: `The editor did not start: ${String(error)}` }]),
@@ -114,9 +119,10 @@ export function useEditSession(): EditSession {
       return () => {
         live = false;
         abortRef.current?.abort();
+        agent.stop();
       };
     },
-    [ready],
+    [ready, agent],
   );
 
   const push = useCallback((item: ChatItem) => setItems((list) => [...list, item]), []);
@@ -361,7 +367,7 @@ export function useEditSession(): EditSession {
     [work, exportRange],
   );
 
-  return {
+  const session: EditSession = {
     frameRef,
     status,
     clip,
@@ -411,5 +417,8 @@ export function useEditSession(): EditSession {
       keepVariant: (id, project) => projectsRef.current.set(id, project),
       exportRange,
     },
+    agent,
   };
+  selfRef.current = session;
+  return session;
 }

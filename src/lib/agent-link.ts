@@ -1,27 +1,30 @@
 "use client";
 
 import { createSessionStorage } from "@ui-sdk/core";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { type LinkBook, newBook, noteTimeline, runCommand } from "./agent-link-run";
 import type { AgentStep } from "./contract";
-import type { RelayCommand, RelayOutcome, RelayPoll } from "./mcp-tools";
+import type { RelayCommand, RelayPoll } from "./mcp-tools";
 import type { EditSession } from "./session";
 
-export type AgentLink = {
-  token: string;
+export type LinkState = {
   relay: "connecting" | "online" | "offline";
   client: string | null;
   lastCallAt: number | null;
-  reset(): void;
 };
 
-type LinkState = Pick<AgentLink, "relay" | "client" | "lastCallAt">;
+export type AgentLink = {
+  get(): LinkState;
+  subscribe(listener: () => void): () => void;
+  connect(): void;
+  resume(): void;
+  stop(): void;
+  reset(): void;
+};
 
 const tokenStore = createSessionStorage("fieldcut.agentLink");
 const RETRY_MS = 2000;
 const FRESH: LinkState = { relay: "connecting", client: null, lastCallAt: null };
-
-let minted = "";
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -31,12 +34,11 @@ function mintToken(): string {
     .replace(/\+/g, "-")
     .replace(/\//g, "_")
     .replace(/=+$/, "");
-  minted = token;
   tokenStore.set(token);
   return token;
 }
 
-const readToken = () => tokenStore.get() ?? (minted || mintToken());
+const readToken = () => tokenStore.get() ?? "";
 
 async function serve(session: EditSession, book: LinkBook, command: RelayCommand) {
   if (session.timeline) noteTimeline(book, session.timeline);
@@ -64,8 +66,10 @@ async function serve(session: EditSession, book: LinkBook, command: RelayCommand
   return outcome;
 }
 
-function createLink(serveCommand: (command: RelayCommand) => Promise<RelayOutcome>) {
+export function createAgentLink(current: () => EditSession): AgentLink {
+  const book = newBook();
   let state = FRESH;
+  let abort: AbortController | null = null;
   const listeners = new Set<() => void>();
   const update = (next: Partial<LinkState>) => {
     if ((Object.keys(next) as (keyof LinkState)[]).every((key) => next[key] === state[key])) return;
@@ -91,7 +95,7 @@ function createLink(serveCommand: (command: RelayCommand) => Promise<RelayOutcom
           continue;
         }
         update({ client: next.command.client, lastCallAt: Date.now() });
-        const outcome = await serveCommand(next.command);
+        const outcome = await serve(current(), book, next.command);
         await fetch(`${base}/result`, {
           method: "POST",
           headers: { "content-type": "application/json" },
@@ -106,38 +110,38 @@ function createLink(serveCommand: (command: RelayCommand) => Promise<RelayOutcom
     }
   }
 
+  function start(token: string) {
+    abort?.abort();
+    abort = new AbortController();
+    poll(token, abort.signal);
+  }
+
   return {
     get: () => state,
-    idle: (listener: () => void) => {
+    subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    polling: (token: string) => (listener: () => void) => {
-      listeners.add(listener);
-      const abort = new AbortController();
-      poll(token, abort.signal);
-      return () => {
-        listeners.delete(listener);
-        abort.abort();
-      };
+    connect() {
+      const token = tokenStore.get() ?? mintToken();
+      if (!abort && current().link.editor()) start(token);
+    },
+    resume() {
+      const token = tokenStore.get();
+      if (token) start(token);
+    },
+    stop() {
+      abort?.abort();
+      abort = null;
     },
     reset() {
       update(FRESH);
-      mintToken();
+      const token = mintToken();
+      if (abort) start(token);
     },
   };
 }
 
-export function useAgentLink(session: EditSession): AgentLink {
-  const token = useSyncExternalStore(tokenStore.subscribe, readToken, () => "");
-  const latest = useRef(session);
-  latest.current = session;
-  const [link] = useState(() => {
-    const book = newBook();
-    return createLink((command) => serve(latest.current, book, command));
-  });
-  const ready = session.status !== "loading";
-  const subscribe = useMemo(() => (token && ready ? link.polling(token) : link.idle), [link, token, ready]);
-  const state = useSyncExternalStore(subscribe, link.get, link.get);
-  return { token, ...state, reset: link.reset };
+export function useAgentToken(): string {
+  return useSyncExternalStore(tokenStore.subscribe, readToken, () => "");
 }

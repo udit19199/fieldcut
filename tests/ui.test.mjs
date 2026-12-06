@@ -36,6 +36,15 @@ const link = {
   },
   exportRange: () => Promise.reject(new Error("fixture")),
 } as EditSession["link"];
+const linkState = { relay: "connecting", client: null, lastCallAt: null } as const;
+const agent: EditSession["agent"] = {
+  get: () => linkState,
+  subscribe: () => () => undefined,
+  connect() {},
+  resume() {},
+  stop() {},
+  reset() {},
+};
 const still = () => () => undefined;
 let reading: Promise<RestoredRun | null> | null = null;
 const readSaved = () => {
@@ -62,7 +71,7 @@ async function writeFixture() {
     .replace("function Fixture() {", LINK_FIXTURE)
     .replace(
       "    exportMp4() {},\n  };",
-      '    exportMp4() {},\n    preview: state === "edited" ? { url: frame, seconds: 1.5 } : null,\n    link,\n    cutHooks,\n    savedRun: useSyncExternalStore(still, () => true, () => false) && state === "chat" ? use(readSaved()) : null,\n  };',
+      '    exportMp4() {},\n    preview: state === "edited" ? { url: frame, seconds: 1.5 } : null,\n    link,\n    agent,\n    cutHooks,\n    savedRun: useSyncExternalStore(still, () => true, () => false) && state === "chat" ? use(readSaved()) : null,\n  };',
     );
   await mkdir(FIXTURE_DIR, { recursive: true });
   await writeFile(path.join(FIXTURE_DIR, "page.tsx"), patched);

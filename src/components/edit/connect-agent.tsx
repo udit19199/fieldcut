@@ -1,6 +1,7 @@
 "use client";
 
-import { useAgentLink } from "@/lib/agent-link";
+import { useSyncExternalStore } from "react";
+import { useAgentToken } from "@/lib/agent-link";
 import type { EditSession } from "@/lib/session";
 import { timeAgo } from "../format";
 import { IconPlug } from "../icons";
@@ -12,6 +13,7 @@ export type AgentPopoverProps = {
   tone: string;
   state: string;
   url: string;
+  onOpen(): void;
   onReset(): void;
 };
 
@@ -33,11 +35,13 @@ const AgentPopover = island<AgentPopoverProps>(
 );
 
 export function ConnectAgent({ session }: { session: EditSession }) {
-  const link = useAgentLink(session);
+  const { agent } = session;
+  const token = useAgentToken();
+  const link = useSyncExternalStore(agent.subscribe, agent.get, agent.get);
   const now = useClock(15000);
   const origin = useHydrated() ? window.location.origin : "";
 
-  const url = `${origin}/mcp/${link.token}`;
+  const url = `${origin}/mcp/${token}`;
   const connected = link.client !== null;
   const offline = link.relay === "offline";
   const tone = connected ? "bg-success" : offline ? "bg-danger" : "bg-muted";
@@ -47,5 +51,14 @@ export function ConnectAgent({ session }: { session: EditSession }) {
       ? "Link offline. Retrying…"
       : "Waiting for an agent";
 
-  return <AgentPopover connected={connected} tone={tone} state={state} url={url} onReset={link.reset} />;
+  return (
+    <AgentPopover
+      connected={connected}
+      tone={tone}
+      state={state}
+      url={url}
+      onOpen={agent.connect}
+      onReset={agent.reset}
+    />
+  );
 }

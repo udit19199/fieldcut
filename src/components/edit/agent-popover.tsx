@@ -43,11 +43,12 @@ function CopyLine({ name, text }: { name: string; text: string }) {
   );
 }
 
-export default function AgentPopover({ connected, tone, state, url, onReset }: AgentPopoverProps) {
+export default function AgentPopover({ connected, tone, state, url, onOpen, onReset }: AgentPopoverProps) {
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => open && onOpen()}>
       <PopoverTrigger
         aria-label="Connect an agent"
+        data-agent-trigger
         className={`${TRIGGER} ${connected ? "text-text" : "text-muted"}`}
       >
         <IconPlug />

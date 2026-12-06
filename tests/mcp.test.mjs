@@ -133,7 +133,15 @@ before(async () => {
     });
   });
   await page.goto(`${BASE}/edit?sample=car-fragrance`);
-  await page.waitForFunction(() => sessionStorage.getItem("fieldcut.agentLink"), null, { timeout: 60000 });
+  await page.waitForFunction(
+    () => {
+      document.querySelector("[data-agent-trigger]")?.click();
+      return sessionStorage.getItem("fieldcut.agentLink");
+    },
+    null,
+    { timeout: 60000, polling: 500 },
+  );
+  await page.keyboard.press("Escape");
   session = await page.evaluate(() => sessionStorage.getItem("fieldcut.agentLink"));
 });
 
