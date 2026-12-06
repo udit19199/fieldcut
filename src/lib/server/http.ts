@@ -12,7 +12,7 @@ export const fail = (status: number, message: string): Response =>
 
 export const foreignOrigin = (req: Request): boolean => {
   const from = req.headers.get("origin");
-  const host = req.headers.get("host") ?? new URL(req.url).host;
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
   return from !== null && URL.parse(from)?.host !== host;
 };
 
