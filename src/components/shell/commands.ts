@@ -1,5 +1,3 @@
-import { preloadAssistant } from "../edit/tabs";
-
 export type Command = {
   id: string;
   label: string;
@@ -9,7 +7,11 @@ export type Command = {
   run?(): void;
 };
 
-const press = (name: string) => document.querySelector<HTMLElement>(`[data-command="${name}"]`)?.click();
+function press(name: string, frames = 0) {
+  const target = document.querySelector<HTMLElement>(`[data-command="${name}"]`);
+  if (target) target.click();
+  else if (frames > 0) requestAnimationFrame(() => press(name, frames - 1));
+}
 
 export const PAGE_COMMANDS: Record<string, Command[]> = {
   "/edit": [
@@ -26,8 +28,8 @@ export const PAGE_COMMANDS: Record<string, Command[]> = {
       label: "Cut 3 hooks for this clip",
       group: "Editor",
       run: () => {
-        press("tab-hooks");
-        preloadAssistant().then(() => requestAnimationFrame(() => press("cut-hooks")));
+        press("tab-hooks", 120);
+        press("cut-hooks", 120);
       },
     },
     { id: "edit-export", label: "Export MP4", group: "Editor", run: () => press("export") },
