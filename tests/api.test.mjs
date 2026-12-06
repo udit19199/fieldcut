@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
-import { after, before, test } from "node:test";
+import { after, before, mock, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
@@ -19,6 +19,9 @@ let server;
 let llm;
 let hooks;
 let fal;
+let relayNext;
+let relayResult;
+let mcp;
 let ipCounter = 0;
 
 const newIp = () => `10.0.0.${++ipCounter}`;
@@ -57,6 +60,9 @@ before(async () => {
       llm: `${root}src/app/api/llm/route.ts`,
       hooks: `${root}src/app/api/hooks/route.ts`,
       fal: `${root}src/app/api/fal/route.ts`,
+      "relay-next": `${root}src/app/api/relay/[session]/next/route.ts`,
+      "relay-result": `${root}src/app/api/relay/[session]/result/route.ts`,
+      mcp: `${root}src/app/mcp/[session]/route.ts`,
     },
     bundle: true,
     platform: "node",
@@ -66,7 +72,9 @@ before(async () => {
     logLevel: "silent",
   });
   const load = (name) => import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
-  [llm, hooks, fal] = await Promise.all([load("llm"), load("hooks"), load("fal")]);
+  [llm, hooks, fal, relayNext, relayResult, mcp] = await Promise.all(
+    ["llm", "hooks", "fal", "relay-next", "relay-result", "mcp"].map(load),
+  );
 });
 
 after(() => server.close());
@@ -379,4 +387,50 @@ test("fal: failures are reported as failed", async () => {
   assert.equal(json.status, "failed");
   upstream.fal = () => [401, { detail: "invalid key" }];
   assert.equal((await falGet("wan-3-t2v", "r6")).status, 401);
+});
+
+const TOKEN = "t".repeat(43);
+
+const ctx = (session) => ({ params: Promise.resolve({ session }) });
+
+const mcpPost = (session, body) =>
+  mcp.POST(
+    new Request(`http://localhost/mcp/${session}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: typeof body === "string" ? body : JSON.stringify(body),
+    }),
+    ctx(session),
+  );
+
+test("relay: a session id that is not an editor link is refused before it is stored", async () => {
+  const long = "x".repeat(8000);
+  const next = await relayNext.GET(new Request(`http://localhost/api/relay/${long}/next`), ctx(long));
+  assert.equal(next.status, 404);
+  const result = await relayResult.POST(
+    new Request(`http://localhost/api/relay/bad/result`, { method: "POST", body: "{}" }),
+    ctx("bad"),
+  );
+  assert.equal(result.status, 404);
+  const init = await mcpPost(long, { jsonrpc: "2.0", id: 1, method: "ping" });
+  assert.equal(init.status, 404);
+  assert.equal(globalThis.relayStore.client(long), null);
+});
+
+test("relay: an idle session is evicted", async () => {
+  mock.timers.enable({ apis: ["Date"], now: Date.now() });
+  try {
+    await mcpPost(TOKEN, {
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-11-25", capabilities: {}, clientInfo: { name: "idle", version: "1" } },
+    });
+    assert.equal(globalThis.relayStore.client(TOKEN), "idle");
+    mock.timers.tick(3_700_000);
+    globalThis.relayStore.hello("o".repeat(43), "other");
+    assert.equal(globalThis.relayStore.client(TOKEN), null);
+  } finally {
+    mock.timers.reset();
+  }
 });

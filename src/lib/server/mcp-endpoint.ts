@@ -1,6 +1,6 @@
 import { EDITOR_TOOLS, MCP_TOOLS } from "@/lib/mcp-tools";
 import { callTool } from "./mcp-calls";
-import { relay } from "./relay";
+import { relay, SESSION_PATTERN } from "./relay";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_BODY = 256_000;
@@ -146,6 +146,9 @@ export async function handleMcp(req: Request, session: string | null): Promise<R
   const origin = new URL(req.url).origin;
   const from = req.headers.get("origin");
   if (from && from !== origin) return rpcError(null, -32600, "Origin not allowed", 403);
+  if (session !== null && !SESSION_PATTERN.test(session)) {
+    return rpcError(null, -32600, "This is not a Fieldcut editor link.", 404);
+  }
   const text = await req.text();
   if (text.length > MAX_BODY) return rpcError(null, -32600, "Request too large", 413);
   const request = JSON.parse(text) as RpcRequest;

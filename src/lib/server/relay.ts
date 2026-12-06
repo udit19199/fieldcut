@@ -1,9 +1,14 @@
 import type { RelayCommand, RelayOutcome, RelayPoll } from "@/lib/mcp-tools";
 
 const SEEN_MS = 30_000;
+const IDLE_MS = 3_600_000;
+const SWEEP_MS = 60_000;
+
+export const SESSION_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
 
 type Entry = {
   seenAt: number;
+  touchedAt: number;
   client: string | null;
   queue: RelayCommand[];
   waiter: ((command: RelayCommand | null) => void) | null;
@@ -12,15 +17,29 @@ type Entry = {
 
 function memoryStore() {
   const entries = new Map<string, Entry>();
+  let sweptAt = 0;
+
+  const sweep = (now: number) => {
+    if (now - sweptAt < SWEEP_MS) return;
+    sweptAt = now;
+    for (const [session, found] of entries) {
+      if (now - found.touchedAt > IDLE_MS && found.pending.size === 0 && !found.waiter)
+        entries.delete(session);
+    }
+  };
 
   const entry = (session: string): Entry => {
+    const now = Date.now();
+    sweep(now);
     const found = entries.get(session) ?? {
       seenAt: 0,
+      touchedAt: now,
       client: null,
       queue: [],
       waiter: null,
       pending: new Map(),
     };
+    found.touchedAt = now;
     entries.set(session, found);
     return found;
   };
