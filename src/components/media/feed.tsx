@@ -1,8 +1,8 @@
 "use client";
 
-import { lazy, type ReactNode, Suspense, useSyncExternalStore } from "react";
+import { lazy, type ReactNode, Suspense } from "react";
 import type { Clip } from "@/lib/contract";
-import { jobs, library, subscribeLibrary } from "../create/use-generation";
+import { jobs, library } from "../create/use-generation";
 import { useClock, useStore } from "../store";
 import { FRAME } from "../ui";
 
@@ -30,7 +30,7 @@ export function useNow(): number {
 }
 
 export function useLibrary(): Clip[] | null {
-  return useSyncExternalStore(subscribeLibrary, library.get, () => null);
+  return useStore(library);
 }
 
 export function Feed({

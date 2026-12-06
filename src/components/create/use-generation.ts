@@ -24,19 +24,7 @@ export const library = createStore<Clip[] | null>(null);
 export const finished = new Set<string>();
 const controls = new Map<string, AbortController>();
 
-let listed = false;
-
-export function subscribeLibrary(listener: () => void) {
-  if (!listed)
-    listClips().then(
-      (clips) => library.set(clips),
-      () => {
-        listed = false;
-      },
-    );
-  listed = true;
-  return library.subscribe(listener);
-}
+if (typeof window !== "undefined") listClips().then((clips) => library.set(clips));
 
 export function addClip(clip: Clip) {
   library.set((list) => [clip, ...(list ?? []).filter((entry) => entry.id !== clip.id)]);

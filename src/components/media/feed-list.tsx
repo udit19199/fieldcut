@@ -7,18 +7,18 @@ import { deleteClip, finished, type Job } from "../create/use-generation";
 import { ClipCard } from "../library/clip-card";
 import { Modal } from "../modal";
 import { FullPicture } from "../picture";
-import { useObjectUrl } from "../use-object-url";
 import { CardGrid } from "./card-grid-parts";
 import { useNow } from "./feed";
 
-function ImageView({ clip, onClose }: { clip: Clip | null; onClose(): void }) {
-  const url = useObjectUrl(clip?.blob ?? null);
+type Viewing = { clip: Clip; url: string };
+
+function ImageView({ viewing, onClose }: { viewing: Viewing | null; onClose(): void }) {
   return (
-    <Modal open={clip !== null} onClose={onClose} label={clip?.name ?? "Image"}>
-      {url && (
+    <Modal open={viewing !== null} onClose={onClose} label={viewing?.clip.name ?? "Image"}>
+      {viewing && (
         <FullPicture
-          src={url}
-          alt={clip?.prompt ?? clip?.name ?? ""}
+          src={viewing.url}
+          alt={viewing.clip.prompt ?? viewing.clip.name}
           className="h-auto max-h-[88dvh] w-auto max-w-[92vw] rounded-lg border border-line"
         />
       )}
@@ -38,7 +38,7 @@ export default function FeedList({
   className: string;
 }) {
   const now = useNow();
-  const [viewing, setViewing] = useState<Clip | null>(null);
+  const [viewing, setViewing] = useState<Viewing | null>(null);
   return (
     <>
       <CardGrid aria-label={label} className={className}>
@@ -53,13 +53,19 @@ export default function FeedList({
               clip={clip}
               now={now}
               fresh={finished.has(clip.id)}
-              onView={setViewing}
+              onView={(next) => setViewing({ clip: next, url: URL.createObjectURL(next.blob) })}
               onRemove={deleteClip}
             />
           </li>
         ))}
       </CardGrid>
-      <ImageView clip={viewing} onClose={() => setViewing(null)} />
+      <ImageView
+        viewing={viewing}
+        onClose={() => {
+          if (viewing) URL.revokeObjectURL(viewing.url);
+          setViewing(null);
+        }}
+      />
     </>
   );
 }
