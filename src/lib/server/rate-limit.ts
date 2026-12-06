@@ -4,11 +4,7 @@ const totals = new Map<string, number>();
 let countedDay = "";
 
 function clientIp(req: Request): string {
-  const header =
-    req.headers.get("x-vercel-forwarded-for") ??
-    req.headers.get("x-real-ip") ??
-    req.headers.get("x-forwarded-for");
-  return header?.split(",")[0]?.trim() ?? "unknown";
+  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
 }
 
 function ipv6Prefix(ip: string): string {
