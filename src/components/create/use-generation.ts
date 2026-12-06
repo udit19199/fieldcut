@@ -184,6 +184,14 @@ export function retryJob(id: string) {
 }
 
 export function dismissJob(id: string) {
+  const job = jobs.get().find((entry) => entry.id === id);
+  if (job?.requestId && isActive(job)) {
+    const query = new URLSearchParams({ modelId: job.request.modelId, requestId: job.requestId });
+    fetch(`/api/fal?${query}`, {
+      method: "PUT",
+      headers: { "x-fal-key": localStorage.getItem(FAL_KEY) ?? "" },
+    });
+  }
   controls.get(id)?.abort();
   drop(id);
 }

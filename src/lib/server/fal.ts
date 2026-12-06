@@ -48,11 +48,24 @@ async function output(model: GenModel, url: string, init: RequestInit): Promise<
   return { status: "done", videoUrl: video.url };
 }
 
-export async function falStatus(modelId: string, requestId: string, key: string): Promise<FalStatusResponse> {
-  const model = findModel(modelId);
+function requestUrl(model: GenModel, requestId: string): string {
   if (!REQUEST_ID.test(requestId)) throw new HttpError(400, "requestId must be a fal request UUID.");
   const app = model.endpoint.split("/").slice(0, 2).join("/");
-  const url = `${baseUrl()}/${app}/requests/${requestId}`;
+  return `${baseUrl()}/${app}/requests/${requestId}`;
+}
+
+export async function falCancel(
+  modelId: string,
+  requestId: string,
+  key: string,
+): Promise<{ status: string }> {
+  const url = `${requestUrl(findModel(modelId), requestId)}/cancel`;
+  return fetchJson<{ status: string }>(url, { method: "PUT", headers: { authorization: `Key ${key}` } });
+}
+
+export async function falStatus(modelId: string, requestId: string, key: string): Promise<FalStatusResponse> {
+  const model = findModel(modelId);
+  const url = requestUrl(model, requestId);
   const init = { headers: { authorization: `Key ${key}` } };
   const queue = await fetchJson<QueueStatus>(`${url}/status`, init);
   if (queue.status === "IN_QUEUE") return { status: "queued" };

@@ -1,5 +1,5 @@
 import type { FalSubmitRequest } from "@/lib/contract";
-import { falStatus, falSubmit } from "@/lib/server/fal";
+import { falCancel, falStatus, falSubmit } from "@/lib/server/fal";
 import { HttpError, handle, readJson } from "@/lib/server/http";
 
 function falKey(req: Request): string {
@@ -14,8 +14,17 @@ export const POST = handle(async (req) => {
   return falSubmit(await readJson<FalSubmitRequest>(req, 4_000_000), key);
 });
 
-export const GET = handle(async (req) => {
-  const key = falKey(req);
+function job(req: Request): { modelId: string; requestId: string } {
   const params = new URL(req.url).searchParams;
-  return falStatus(String(params.get("modelId")), String(params.get("requestId")), key);
+  return { modelId: String(params.get("modelId")), requestId: String(params.get("requestId")) };
+}
+
+export const GET = handle(async (req) => {
+  const { modelId, requestId } = job(req);
+  return falStatus(modelId, requestId, falKey(req));
+});
+
+export const PUT = handle(async (req) => {
+  const { modelId, requestId } = job(req);
+  return falCancel(modelId, requestId, falKey(req));
 });

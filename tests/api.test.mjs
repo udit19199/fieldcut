@@ -417,6 +417,20 @@ test("fal: submit sends the model input with the visitor key", async () => {
   });
 });
 
+test("fal: cancel sends PUT to the request's cancel URL with the visitor key", async () => {
+  seen.fal.length = 0;
+  upstream.fal = () => [202, { status: "CANCELLATION_REQUESTED" }];
+  const id = "00000000-0000-4000-8000-000000000001";
+  const res = await fal.PUT(
+    new Request(`http://localhost/api/fal?modelId=pixverse-v6-t2v&requestId=${id}`, { headers: falHeaders }),
+  );
+  assert.deepEqual(await res.json(), { status: "CANCELLATION_REQUESTED" });
+  const [call] = seen.fal;
+  assert.equal(call.method, "PUT");
+  assert.equal(call.url, `/fal/fal-ai/pixverse/requests/${id}/cancel`);
+  assert.equal(call.headers.authorization, "Key visitor-fal");
+});
+
 test("fal: image-to-video inputs carry the start image", async () => {
   seen.fal.length = 0;
   upstream.fal = () => [200, { request_id: "req-2" }];
