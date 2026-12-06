@@ -1,6 +1,6 @@
 import { EDITOR_TOOLS, MCP_TOOLS } from "@/lib/mcp-tools";
 import { callTool } from "./mcp-calls";
-import { relay, SESSION_PATTERN } from "./relay";
+import { relay } from "./relay";
 
 const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const MAX_BODY = 256_000;
@@ -11,21 +11,19 @@ Clip ids change after a split, so read ids from the latest result. Long work (ex
 
 type Id = string | number | null;
 
-type RpcRequest = { jsonrpc: "2.0"; id?: Id; method: string; params?: Record<string, unknown> };
+type RpcRequest = { id?: Id; method: string; params?: Record<string, unknown> };
 
 class RpcError extends Error {
-  readonly code: number;
-
-  constructor(code: number, message: string) {
+  constructor(
+    readonly code: number,
+    message: string,
+  ) {
     super(message);
-    this.code = code;
   }
 }
 
-const reply = (body: unknown, status = 200) => Response.json(body, { status });
-
 const rpcError = (id: Id, code: number, message: string, status = 200) =>
-  reply({ jsonrpc: "2.0", id, error: { code, message } }, status);
+  Response.json({ jsonrpc: "2.0", id, error: { code, message } }, { status });
 
 type Schema = {
   type?: string;
@@ -112,12 +110,12 @@ async function dispatch(request: RpcRequest, session: string | null, origin: str
   const params = request.params ?? {};
   switch (request.method) {
     case "initialize": {
-      const asked = String(params.protocolVersion ?? "");
-      const clientInfo = params.clientInfo as { name?: unknown } | undefined;
-      if (session && typeof clientInfo?.name === "string") relay.hello(session, clientInfo.name.slice(0, 40));
+      const asked = String(params.protocolVersion);
+      const clientInfo = params.clientInfo as { name?: string } | undefined;
+      if (session && clientInfo?.name) relay.hello(session, clientInfo.name.slice(0, 40));
       return {
         protocolVersion: VERSIONS.includes(asked) ? asked : VERSIONS[0],
-        capabilities: { tools: { listChanged: false }, resources: { listChanged: false } },
+        capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "fieldcut", title: "Fieldcut", version: "0.1.0" },
         instructions: INSTRUCTIONS,
       };
@@ -125,19 +123,7 @@ async function dispatch(request: RpcRequest, session: string | null, origin: str
     case "ping":
       return {};
     case "tools/list":
-      return {
-        tools: MCP_TOOLS.map(({ name, title, description, inputSchema, annotations }) => ({
-          name,
-          title,
-          description,
-          inputSchema,
-          annotations,
-        })),
-      };
-    case "resources/list":
-      return { resources: [] };
-    case "resources/templates/list":
-      return { resourceTemplates: [] };
+      return { tools: MCP_TOOLS.map(({ where, timeoutS, ...tool }) => tool) };
     case "tools/call": {
       const tool = MCP_TOOLS.find((entry) => entry.name === params.name);
       if (!tool) {
@@ -146,52 +132,28 @@ async function dispatch(request: RpcRequest, session: string | null, origin: str
           `Unknown tool ${String(params.name)}. Tools: ${MCP_TOOLS.map((entry) => entry.name).join(", ")}`,
         );
       }
-      const args = params.arguments ?? {};
-      if (!typeOk("object", args)) throw new RpcError(-32602, "arguments must be an object");
-      const record = args as Record<string, unknown>;
-      const problem = checkArgs(tool.name, tool.inputSchema as Schema, record);
+      const args = (params.arguments ?? {}) as Record<string, unknown>;
+      const problem = checkArgs(tool.name, tool.inputSchema as Schema, args);
       if (problem) throw new RpcError(-32602, `${tool.name}: ${problem}`);
-      return callTool({ session, origin }, tool, record);
+      return callTool(session, origin, tool, args);
     }
     default:
       throw new RpcError(-32601, `Method not found: ${request.method}`);
   }
 }
 
-export async function handleMcp(req: Request, sessionParam: string | null): Promise<Response> {
+export async function handleMcp(req: Request, session: string | null): Promise<Response> {
   const origin = new URL(req.url).origin;
   const from = req.headers.get("origin");
   if (from && from !== origin) return rpcError(null, -32600, "Origin not allowed", 403);
-  const version = req.headers.get("mcp-protocol-version");
-  if (version && !VERSIONS.includes(version)) {
-    return rpcError(null, -32600, `Unsupported MCP-Protocol-Version ${version}`, 400);
-  }
-  if (sessionParam !== null && !SESSION_PATTERN.test(sessionParam)) {
-    return rpcError(null, -32600, "This is not a Fieldcut editor link.", 404);
-  }
   const text = await req.text();
   if (text.length > MAX_BODY) return rpcError(null, -32600, "Request too large", 413);
-  let body: unknown;
-  try {
-    body = JSON.parse(text);
-  } catch {
-    return rpcError(null, -32700, "Parse error", 400);
-  }
-  if (Array.isArray(body)) return rpcError(null, -32600, "Batch requests are not supported", 400);
-  const request = body as Partial<RpcRequest>;
-  const id = request.id ?? null;
-  if (request.jsonrpc !== "2.0" || typeof request.method !== "string") {
-    return rpcError(id, -32600, "Invalid request", 400);
-  }
+  const request = JSON.parse(text) as RpcRequest;
   if (request.id === undefined) return new Response(null, { status: 202 });
+  const id = request.id;
   try {
-    return reply({ jsonrpc: "2.0", id, result: await dispatch(request as RpcRequest, sessionParam, origin) });
+    return Response.json({ jsonrpc: "2.0", id, result: await dispatch(request, session, origin) });
   } catch (error) {
-    if (error instanceof RpcError) return rpcError(id, error.code, error.message);
-    return rpcError(id, -32603, error instanceof Error ? error.message : "Internal error");
+    return rpcError(id, error instanceof RpcError ? error.code : -32603, (error as Error).message);
   }
-}
-
-export function methodNotAllowed(): Response {
-  return new Response(null, { status: 405, headers: { allow: "POST" } });
 }

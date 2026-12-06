@@ -3,7 +3,7 @@ import { toolSpecs } from "./filmcraft/tools";
 import { MODELS, priceUsd } from "./models";
 import { CAMERA_PRESETS, withPreset } from "./presets";
 
-export type ToolAnnotations = {
+type ToolAnnotations = {
   title: string;
   readOnlyHint: boolean;
   destructiveHint: boolean;
@@ -23,20 +23,16 @@ export type McpTool = {
 
 export type RelayCommand = { id: string; tool: string; args: Record<string, unknown>; client: string };
 
-export type RelayImage = { data: string; mimeType: string };
-
 export type RelayOutcome =
-  | { ok: true; result: Record<string, unknown>; image?: RelayImage }
+  | { ok: true; result: Record<string, unknown>; image?: { data: string; mimeType: string } }
   | { ok: false; error: string };
 
 export type RelayPoll = { command: RelayCommand | null; client: string | null };
 
-export type JobStatus = "queued" | "running" | "completed" | "failed";
-
 export type JobView = {
   job_id: string;
   kind: "export" | "hooks" | "video" | "image";
-  status: JobStatus;
+  status: "queued" | "running" | "completed" | "failed";
   progress: number;
   url?: string;
   error?: string;
@@ -303,10 +299,8 @@ export const MCP_TOOLS: McpTool[] = [
 export type GenPlan = { request: FalSubmitRequest; model: GenModel; costUsd: number };
 
 export function planGeneration(tool: string, args: Record<string, unknown>): GenPlan | string {
-  const model = MODELS.find((entry) => entry.id === args.model);
-  if (!model) return `Unknown model ${String(args.model)}. Call models_explore.`;
+  const model = MODELS.find((entry) => entry.id === args.model) as GenModel;
   const image = tool === "generate_image";
-  if ((model.kind === "text-to-image") !== image) return `${model.id} cannot be used with ${tool}.`;
   const aspect = String(args.aspect_ratio);
   if (!model.aspects.includes(aspect))
     return `${model.id} takes aspect_ratio ${model.aspects.join(", ")}, not ${aspect}.`;
