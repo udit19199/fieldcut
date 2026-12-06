@@ -7,15 +7,6 @@ import { galleryEdit, SAMPLE_NAME, sampleClip } from "./sample";
 
 export type Opening = { source: () => Promise<Clip | undefined> };
 
-function takeInstruction(): string | null {
-  const url = new URL(window.location.href);
-  const instruction = url.searchParams.get("instruction");
-  if (!instruction) return null;
-  url.searchParams.delete("instruction");
-  window.history.replaceState(window.history.state, "", url);
-  return instruction;
-}
-
 export function useParamLoader(session: EditSession, cut: () => void) {
   const params = useSearchParams();
   const clipId = params.get("clip");
@@ -24,7 +15,7 @@ export function useParamLoader(session: EditSession, cut: () => void) {
   const lab = params.get("lab") === "1";
   const tab = params.get("tab");
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraft] = useState(params.get("instruction"));
   const [opening, setOpening] = useState<Opening | null>(() => {
     if (clipId) return { source: () => getClip(clipId) };
     if (sample) return { source: () => sampleClip(sample) };
@@ -55,8 +46,6 @@ export function useParamLoader(session: EditSession, cut: () => void) {
         return;
       }
       if (!(await latest.current.loadClip(clip))) return;
-      const instruction = takeInstruction();
-      if (instruction) await latest.current.send(instruction);
       if (lab && !cutting.current) {
         cutting.current = true;
         cut();
