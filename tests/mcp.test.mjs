@@ -404,7 +404,10 @@ test("every outside call shows in the Chat list as a step row with the client na
     for (let top = 0; top <= log.scrollHeight; top += Math.max(100, log.clientHeight / 2)) {
       log.scrollTop = top;
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      for (const row of log.querySelectorAll(".card")) seen.add(row.textContent ?? "");
+      for (const row of log.querySelectorAll(".card")) {
+        const titles = [...row.querySelectorAll("[title]")].map((element) => element.title);
+        seen.add([row.textContent, ...titles].join(" "));
+      }
       frames = Math.max(
         frames,
         [...log.querySelectorAll("button")].filter((b) => b.textContent === "Open the checked frame").length,
