@@ -60,7 +60,6 @@ export type JobView = {
   kind: "export" | "hooks";
   status: "queued" | "running" | "completed" | "failed";
   progress: number;
-  url?: string;
   error?: string;
   result?: JsonObject;
 };
@@ -238,7 +237,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
   tool(
     "jobs_wait",
-    "Wait up to timeout_seconds (at most 15, 0 for a snapshot) for jobs from export_video or cut_hooks. Returns {jobs:[{job_id, status, progress, url?, error?, result?}], all_terminal, poll_after_seconds}. When all_terminal is false, wait poll_after_seconds and call again.",
+    "Wait up to timeout_seconds (at most 15, 0 for a snapshot) for jobs from export_video or cut_hooks. Returns {jobs:[{job_id, status, progress, error?, result?}], all_terminal, poll_after_seconds}. When all_terminal is false, wait poll_after_seconds and call again.",
     {
       jobs: { type: "array", minItems: 1, maxItems: 12, items: { type: "string" } },
       timeout_seconds: { type: "number", minimum: 0, maximum: 15, description: "Default 15." },
