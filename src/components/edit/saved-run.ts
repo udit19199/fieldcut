@@ -1,7 +1,6 @@
 import { get, set } from "idb-keyval";
-import { useEffect, useRef, useState } from "react";
 import type { HookVariant } from "@/lib/contract";
-import type { EditSession } from "@/lib/session";
+import type { LabResult } from "@/lib/hooklab";
 
 type SavedVariant = Pick<HookVariant, "id" | "label" | "idea" | "hook" | "status" | "rank" | "standing"> & {
   video: Blob | null;
@@ -9,32 +8,42 @@ type SavedVariant = Pick<HookVariant, "id" | "label" | "idea" | "hook" | "status
   project: Uint8Array | null;
 };
 
-export type SavedRun = {
-  savedAt: number;
-  rankedBy: EditSession["rankedBy"];
-  rationale: string | null;
-  variants: SavedVariant[];
-};
+type SavedRun = Omit<RestoredRun, "variants"> & { variants: SavedVariant[] };
 
 export type RestoredRun = {
   savedAt: number;
-  rankedBy: EditSession["rankedBy"];
+  rankedBy: LabResult["rankedBy"];
   rationale: string | null;
   variants: HookVariant[];
 };
 
+type Projects = Map<string, Uint8Array>;
+
 const key = (clipId: string) => `hooklab:${clipId}`;
+
+let shown: string[] = [];
 
 async function blobOf(url: string | null): Promise<Blob | null> {
   if (!url) return null;
   return (await fetch(url)).blob();
 }
 
-async function snapshotRun(
-  session: Pick<EditSession, "variants" | "rankedBy" | "rationale" | "link">,
-): Promise<SavedRun> {
+function cut(variant: { status: HookVariant["status"] }): boolean {
+  return variant.status === "ready" || variant.status === "ranked";
+}
+
+export async function saveRun(
+  clipId: string,
+  result: LabResult,
+  projects: Projects,
+): Promise<RestoredRun | null> {
+  if (result.variants.some(cut)) await keep(clipId, result, projects);
+  return readRun(clipId, projects);
+}
+
+async function keep(clipId: string, result: LabResult, projects: Projects): Promise<void> {
   const variants = await Promise.all(
-    session.variants.map(async ({ id, label, idea, hook, status, rank, standing, videoUrl, posterUrl }) => ({
+    result.variants.map(async ({ id, label, idea, hook, status, rank, standing, videoUrl, posterUrl }) => ({
       id,
       label,
       idea,
@@ -44,17 +53,26 @@ async function snapshotRun(
       standing,
       video: await blobOf(videoUrl),
       poster: await blobOf(posterUrl),
-      project: session.link.variant(id) ?? null,
+      project: projects.get(id) ?? null,
     })),
   );
-  return { savedAt: Date.now(), rankedBy: session.rankedBy, rationale: session.rationale, variants };
+  await set(key(clipId), {
+    savedAt: Date.now(),
+    rankedBy: result.rankedBy,
+    rationale: result.rationale,
+    variants,
+  } satisfies SavedRun);
 }
 
-function restore(run: SavedRun, session: EditSession, urls: string[]): RestoredRun {
+export async function readRun(clipId: string, projects: Projects): Promise<RestoredRun | null> {
+  for (const url of shown) URL.revokeObjectURL(url);
+  shown = [];
+  const run = await get<SavedRun>(key(clipId));
+  if (!run?.variants.every((variant) => !cut(variant) || variant.project)) return null;
   const url = (blob: Blob | null) => {
     if (!blob) return null;
     const made = URL.createObjectURL(blob);
-    urls.push(made);
+    shown.push(made);
     return made;
   };
   return {
@@ -62,57 +80,8 @@ function restore(run: SavedRun, session: EditSession, urls: string[]): RestoredR
     rankedBy: run.rankedBy,
     rationale: run.rationale,
     variants: run.variants.map(({ video, poster, project, ...rest }) => {
-      if (project) session.link.keepVariant(rest.id, project);
+      if (project) projects.set(rest.id, project);
       return { ...rest, videoUrl: url(video), posterUrl: url(poster), steps: [] };
     }),
   };
-}
-
-function cut(variant: { status: HookVariant["status"] }): boolean {
-  return variant.status === "ready" || variant.status === "ranked";
-}
-
-function applicable(run: SavedRun): boolean {
-  return run.variants.every((variant) => !cut(variant) || variant.project);
-}
-
-function finished(variants: HookVariant[]): boolean {
-  return (
-    variants.length > 0 && variants.every((variant) => variant.status !== "cutting") && variants.some(cut)
-  );
-}
-
-export function useSavedRun(session: EditSession): RestoredRun | null {
-  const [restored, setRestored] = useState<RestoredRun | null>(null);
-  const saved = useRef<HookVariant[] | null>(null);
-  const clipId = session.clip?.id ?? null;
-  const { variants, rankedBy, rationale, status } = session;
-  const latest = useRef(session);
-  latest.current = session;
-
-  useEffect(() => {
-    if (!clipId || status !== "ready" || !finished(variants) || saved.current === variants) return;
-    saved.current = variants;
-    snapshotRun({ variants, rankedBy, rationale, link: latest.current.link }).then((run) =>
-      set(key(clipId), run),
-    );
-  }, [clipId, status, variants, rankedBy, rationale]);
-
-  useEffect(() => {
-    if (!clipId || variants.length > 0) {
-      setRestored(null);
-      return;
-    }
-    let live = true;
-    const urls: string[] = [];
-    get<SavedRun>(key(clipId)).then((run) => {
-      if (live) setRestored(run && applicable(run) ? restore(run, latest.current, urls) : null);
-    });
-    return () => {
-      live = false;
-      for (const url of urls) URL.revokeObjectURL(url);
-    };
-  }, [clipId, variants.length]);
-
-  return restored;
 }

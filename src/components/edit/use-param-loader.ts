@@ -1,11 +1,20 @@
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Clip } from "@/lib/contract";
 import { getClip } from "@/lib/library";
 import type { EditSession } from "@/lib/session";
 import { galleryEdit, SAMPLE_NAME, sampleClip } from "./sample";
 
 export type Opening = { source: () => Promise<Clip | undefined> };
+
+function takeInstruction(): string | null {
+  const url = new URL(window.location.href);
+  const instruction = url.searchParams.get("instruction");
+  if (!instruction) return null;
+  url.searchParams.delete("instruction");
+  window.history.replaceState(window.history.state, "", url);
+  return instruction;
+}
 
 export function useParamLoader(session: EditSession, cut: () => void) {
   const params = useSearchParams();
@@ -36,26 +45,34 @@ export function useParamLoader(session: EditSession, cut: () => void) {
   const started = useRef<Opening | null>(null);
   const cutting = useRef(false);
 
-  useEffect(() => {
-    if (session.status !== "ready" || !opening || started.current === opening) return;
-    started.current = opening;
-    opening
-      .source()
-      .then((clip) => {
-        if (clip) latest.current.loadClip(clip);
-        else setError("That clip is not in this browser's library.");
-      })
-      .catch((failure: unknown) => setError(failure instanceof Error ? failure.message : String(failure)))
-      .finally(() => setOpening(null));
-  }, [session.status, opening]);
-
-  useEffect(() => {
-    if (!lab || cutting.current) return;
-    if (session.clip && session.timeline && session.status === "ready") {
-      cutting.current = true;
-      cut();
+  async function load(next: Opening) {
+    started.current = next;
+    setOpening(next);
+    try {
+      const clip = await next.source();
+      if (!clip) {
+        setError("That clip is not in this browser's library.");
+        return;
+      }
+      if (!(await latest.current.loadClip(clip))) return;
+      const instruction = takeInstruction();
+      if (instruction) await latest.current.send(instruction);
+      if (lab && !cutting.current) {
+        cutting.current = true;
+        cut();
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setOpening(null);
     }
-  }, [lab, session.clip, session.timeline, session.status, cut]);
+  }
+
+  function open(source: Opening["source"], title: string) {
+    setError(null);
+    setName(title);
+    load({ source });
+  }
 
   return {
     tab: lab ? "hooks" : tab,
@@ -63,15 +80,14 @@ export function useParamLoader(session: EditSession, cut: () => void) {
     draft,
     opening,
     name,
+    start() {
+      if (opening && started.current !== opening) load(opening);
+    },
     open(clip: Clip) {
-      setError(null);
-      setName(clip.name);
-      setOpening({ source: async () => clip });
+      open(async () => clip, clip.name);
     },
     openSample() {
-      setError(null);
-      setName("the sample advert");
-      setOpening({ source: () => sampleClip(SAMPLE_NAME) });
+      open(() => sampleClip(SAMPLE_NAME), "the sample advert");
     },
   };
 }

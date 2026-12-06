@@ -36,6 +36,16 @@ const link = {
   },
   exportRange: () => Promise.reject(new Error("fixture")),
 } as EditSession["link"];
+const still = () => () => undefined;
+let reading: Promise<RestoredRun | null> | null = null;
+const readSaved = () => {
+  reading ??= readRun("c", projects);
+  return reading;
+};
+const cutHooks = () =>
+  saveRun("c", { variants: ranked, rankedBy: "attentiongrab", rationale: "The question hook wins." }, projects).then(
+    () => undefined,
+  );
 
 function Fixture() {`;
 
@@ -52,7 +62,7 @@ async function writeFixture() {
     .replace("function Fixture() {", LINK_FIXTURE)
     .replace(
       "    exportMp4() {},\n  };",
-      '    exportMp4() {},\n    preview: state === "edited" ? { url: frame, seconds: 1.5 } : null,\n    link,\n  };',
+      '    exportMp4() {},\n    preview: state === "edited" ? { url: frame, seconds: 1.5 } : null,\n    link,\n    cutHooks,\n    savedRun: useSyncExternalStore(still, () => true, () => false) && state === "chat" ? use(readSaved()) : null,\n  };',
     );
   await mkdir(FIXTURE_DIR, { recursive: true });
   await writeFile(path.join(FIXTURE_DIR, "page.tsx"), patched);
@@ -435,6 +445,7 @@ describe("judge fixes", () => {
     const lost = await page.getByText("Won 0 of 2 comparisons").count();
     const line = await page.getByText("Ranked by AttentionGrab, pairwise").count();
     await page.screenshot({ path: path.join(FIXES, "lab-standing.png") });
+    await page.getByRole("button", { name: "Cut 3 new hooks" }).click();
     await page.waitForTimeout(2500);
     const stored = await page.evaluate(
       () =>

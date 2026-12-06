@@ -1,14 +1,13 @@
 "use client";
 
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { Hook, HookVariant } from "@/lib/contract";
 import type { EditSession } from "@/lib/session";
 import { IconCheck, IconChevron, IconX } from "../icons";
 import { Picture } from "../picture";
 import { toast } from "../shell/toasts";
 import { button, field, tag } from "../ui";
-import type { RestoredRun } from "./saved-run";
 import { StatusIcon } from "./status-icon";
 import { useFlip } from "./use-flip";
 
@@ -19,19 +18,16 @@ const FIELDS: { key: keyof Hook; title: string }[] = [
   { key: "sound", title: "Sound" },
 ];
 
-function Preview({ variant }: { variant: HookVariant }) {
-  const video = useRef<HTMLVideoElement>(null);
-  useEffect(() => {
-    const element = video.current;
-    if (!element) return;
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) element.play().catch(() => undefined);
-      else element.pause();
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+function playInView(video: HTMLVideoElement) {
+  const observer = new IntersectionObserver(([entry]) => {
+    if (entry?.isIntersecting) video.play().catch(() => undefined);
+    else video.pause();
+  });
+  observer.observe(video);
+  return () => observer.disconnect();
+}
 
+function Preview({ variant }: { variant: HookVariant }) {
   return (
     <div
       className={`media-frame relative aspect-video w-[44%] shrink-0 self-start overflow-hidden rounded-sm ${variant.status === "cutting" ? "shimmer" : "bg-black"}`}
@@ -39,7 +35,7 @@ function Preview({ variant }: { variant: HookVariant }) {
       {variant.posterUrl && <Picture src={variant.posterUrl} alt="" sizes="180px" className="object-cover" />}
       {variant.videoUrl && (
         <video
-          ref={video}
+          ref={playInView}
           src={variant.videoUrl}
           className="fade-in absolute inset-0 size-full object-cover"
           muted
@@ -262,29 +258,23 @@ function RankLine({ rankedBy, rationale }: { rankedBy: EditSession["rankedBy"]; 
 
 export function HookLab({
   session,
-  restored,
   running,
   onCut,
   onOpenSample,
 }: {
   session: EditSession;
-  restored: RestoredRun | null;
   running: boolean;
   onCut(): void;
   onOpenSample(): void;
 }) {
-  const [applied, setApplied] = useState<string | null>(null);
+  const [applied, setApplied] = useState<HookVariant | null>(null);
   const idle = session.clip !== null && session.status === "ready";
-  const saved = running ? null : restored;
+  const saved = running || session.variants.length > 0 ? null : session.savedRun;
   const run = saved ?? session;
   const ordered = [...run.variants].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
   const flip = useFlip(ordered.map((variant) => variant.id).join());
   const done = session.variants.filter((variant) => variant.status !== "cutting").length;
   const hasRun = run.variants.length > 0;
-
-  useEffect(() => {
-    if (session.variants.length === 0) setApplied(null);
-  }, [session.variants.length]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3 [scrollbar-gutter:stable]">
@@ -336,10 +326,10 @@ export function HookLab({
                 <VariantCard
                   variant={variant}
                   canUse={idle}
-                  applied={applied === variant.id}
+                  applied={applied === variant}
                   onUse={() => {
                     session.applyVariant(variant.id, variant.label);
-                    setApplied(variant.id);
+                    setApplied(variant);
                     toast({ tone: "ok", text: `${variant.label} is on the timeline` });
                   }}
                 />

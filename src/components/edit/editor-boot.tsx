@@ -1,6 +1,6 @@
 "use client";
 
-import { type RefObject, useEffect, useState } from "react";
+import { useCallback, useSyncExternalStore } from "react";
 import { warmth } from "../shell/warm";
 import { useStore } from "../store";
 import { button } from "../ui";
@@ -13,19 +13,28 @@ export type Boot = {
   error?: string;
 };
 
-export function useBoot(frame: RefObject<HTMLIFrameElement | null>, ready: boolean): Boot {
-  const warm = useStore(warmth);
-  const [load, setLoad] = useState<FrameLoad>({});
+const NONE: FrameLoad = {};
+let last = { json: "{}", load: NONE };
 
-  useEffect(() => {
-    if (ready) return;
-    const timer = setInterval(() => {
-      const next = (frame.current?.contentWindow as (Window & { filmcraftLoad?: FrameLoad }) | null)
-        ?.filmcraftLoad;
-      if (next) setLoad({ ...next });
-    }, 120);
-    return () => clearInterval(timer);
-  }, [frame, ready]);
+function readLoad(): FrameLoad {
+  const frame = document.querySelector<HTMLIFrameElement>("iframe[data-editor]");
+  const next = (frame?.contentWindow as (Window & { filmcraftLoad?: FrameLoad }) | null)?.filmcraftLoad;
+  const json = JSON.stringify(next ?? NONE);
+  if (json !== last.json) last = { json, load: { ...next } };
+  return last.load;
+}
+
+export function useBoot(ready: boolean): Boot {
+  const warm = useStore(warmth);
+  const subscribe = useCallback(
+    (tick: () => void) => {
+      if (ready) return () => undefined;
+      const timer = setInterval(tick, 120);
+      return () => clearInterval(timer);
+    },
+    [ready],
+  );
+  const load = useSyncExternalStore(subscribe, readLoad, () => NONE);
 
   if (ready || load.readyMs !== undefined) return { phase: "ready", ratio: 1 };
   if (load.error || load.fatal) return { phase: "failed", ratio: 0, error: load.error ?? load.fatal };

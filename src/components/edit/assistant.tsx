@@ -5,7 +5,6 @@ import { lazy, Suspense, useState } from "react";
 import type { EditSession } from "@/lib/session";
 import { ChatPanel } from "./chat-panel";
 import { ConnectAgent } from "./connect-agent";
-import type { RestoredRun } from "./saved-run";
 import { TABS, type Tab } from "./tabs";
 
 const HookLab = lazy(() => import("./hook-lab").then((module) => ({ default: module.HookLab })));
@@ -27,7 +26,6 @@ export function Assistant({
   tab,
   onTab,
   labRunning,
-  restored,
   onCut,
   onOpenSample,
   opening,
@@ -37,7 +35,6 @@ export function Assistant({
   tab: Tab;
   onTab(tab: Tab): void;
   labRunning: boolean;
-  restored: RestoredRun | null;
   onCut(): void;
   onOpenSample(): void;
   opening: string | null;
@@ -80,13 +77,7 @@ export function Assistant({
       <TabsPanel value="hooks" keepMounted className={PANEL}>
         {seen.includes("hooks") && (
           <Suspense fallback={<Pending />}>
-            <HookLab
-              session={session}
-              restored={restored}
-              running={cutting}
-              onCut={onCut}
-              onOpenSample={onOpenSample}
-            />
+            <HookLab session={session} running={cutting} onCut={onCut} onOpenSample={onOpenSample} />
           </Suspense>
         )}
       </TabsPanel>

@@ -1,29 +1,15 @@
-import { type RefObject, useEffect } from "react";
+import type { SyntheticEvent } from "react";
 
-export function useFrameFocus(frameRef: RefObject<HTMLIFrameElement | null>, src: string | null) {
-  useEffect(() => {
-    const frame = frameRef.current;
-    if (!frame || !src) return;
-    let engaged = false;
-    const release = () => {
-      if (!engaged && document.activeElement === frame) frame.blur();
-    };
-    const attach = () => {
-      const doc = frame.contentDocument;
-      const win = frame.contentWindow;
-      if (!doc || !win) return;
-      doc.addEventListener(
-        "pointerdown",
-        () => {
-          engaged = true;
-        },
-        { capture: true, once: true },
-      );
-      doc.addEventListener("focusin", () => setTimeout(release));
-      win.addEventListener("focus", () => setTimeout(release));
-      release();
-    };
-    frame.addEventListener("load", attach);
-    return () => frame.removeEventListener("load", attach);
-  }, [frameRef, src]);
+export function holdFrameFocus(event: SyntheticEvent<HTMLIFrameElement>) {
+  const win = event.currentTarget.contentWindow as Window & typeof globalThis;
+  const { prototype } = win.HTMLElement;
+  const focus = prototype.focus;
+  prototype.focus = () => undefined;
+  win.document.addEventListener(
+    "pointerdown",
+    () => {
+      prototype.focus = focus;
+    },
+    { capture: true, once: true },
+  );
 }

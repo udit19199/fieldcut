@@ -1,12 +1,15 @@
 "use client";
 
+import { createLocalStorage } from "@ui-sdk/core";
+import { resizableStorageKey } from "@ui-sdk/core/resizable";
 import {
   createResizableController,
   Resizable,
   ResizableHandle,
   ResizablePanel,
 } from "@ui-sdk/react/resizable";
-import { type ComponentProps, useCallback, useEffect, useMemo, useState } from "react";
+import { useShortcut } from "@ui-sdk/react/shortcuts";
+import { type ComponentProps, useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import type { EditSession } from "@/lib/session";
 import { island, useIdlePreload } from "../island";
 import { type Command, useCommands } from "../shell/commands";
@@ -15,12 +18,28 @@ import { useStore } from "../store";
 import type { Assistant as AssistantView } from "./assistant";
 import { ContextBar } from "./context-bar";
 import { useBoot } from "./editor-boot";
-import { useSavedRun } from "./saved-run";
 import { Stage } from "./stage";
 import { preloadAssistant, TABS, type Tab } from "./tabs";
 import { useParamLoader } from "./use-param-loader";
 
 const ASSISTANT = "assistant";
+const LAYOUT = "fieldcut.assistant";
+const savedLayout = createLocalStorage(resizableStorageKey(LAYOUT));
+
+const savedOpen = () =>
+  (JSON.parse(savedLayout.get() ?? "{}") as Record<string, number[]>)[`editor,${ASSISTANT}`]?.[1] !== 0;
+
+const PHONE = "(max-width: 1023px)";
+
+const isPhone = () => window.matchMedia(PHONE).matches;
+
+function watchPhone(onChange: () => void) {
+  const query = window.matchMedia(PHONE);
+  query.addEventListener("change", onChange);
+  return () => query.removeEventListener("change", onChange);
+}
+
+const pickTab = (id: string | null) => TABS.find((item) => item.id === id)?.id;
 
 const Assistant = island<ComponentProps<typeof AssistantView>>(
   () => import("./assistant").then((module) => ({ default: module.Assistant })),
@@ -42,41 +61,31 @@ const Assistant = island<ComponentProps<typeof AssistantView>>(
 
 export function EditView({ session }: { session: EditSession }) {
   const [labRunning, setLabRunning] = useState(false);
-  const [tab, setTab] = useState<Tab>("chat");
   const [resize] = useState(() => createResizableController());
-  const [panelOpen, setPanelOpen] = useState(true);
+  const [panelChoice, setPanelOpen] = useState<boolean | null>(null);
+  const openWhenSaved = useSyncExternalStore(savedLayout.subscribe, savedOpen, () => true);
+  const panelOpen = panelChoice ?? openWhenSaved;
   const warm = useStore(warmth);
-  const restored = useSavedRun(session);
   useIdlePreload(preloadAssistant, session.status !== "loading");
 
-  const cut = useCallback(() => {
+  const cut = useCallback(async () => {
     setLabRunning(true);
     setTab("hooks");
-    session.cutHooks();
+    await session.cutHooks();
+    setLabRunning(false);
   }, [session.cutHooks]);
 
   const loader = useParamLoader(session, cut);
-  const boot = useBoot(session.frameRef, session.status !== "loading");
+  const boot = useBoot(session.status !== "loading");
+  const [tab, setTab] = useState<Tab>(() => pickTab(loader.tab) ?? "chat");
+  const [askedTab, setAskedTab] = useState(loader.tab);
+  if (askedTab !== loader.tab) {
+    setAskedTab(loader.tab);
+    const wanted = pickTab(loader.tab);
+    if (wanted) setTab(wanted);
+  }
 
-  useEffect(() => {
-    const wanted = TABS.find((item) => item.id === loader.tab);
-    if (wanted) setTab(wanted.id);
-  }, [loader.tab]);
-
-  useEffect(() => {
-    if (labRunning && session.status === "ready") setLabRunning(false);
-  }, [labRunning, session.status]);
-
-  useEffect(() => {
-    const narrow = window.matchMedia("(max-width: 1023px)");
-    const sync = () => {
-      if (narrow.matches && resize.isCollapsed(ASSISTANT)) resize.expand(ASSISTANT);
-      setPanelOpen(!resize.isCollapsed(ASSISTANT));
-    };
-    sync();
-    narrow.addEventListener("change", sync);
-    return () => narrow.removeEventListener("change", sync);
-  }, [resize]);
+  const phone = useSyncExternalStore(watchPhone, isPhone, () => false);
 
   const showPanel = useCallback(
     (open: boolean) => {
@@ -113,17 +122,7 @@ export function EditView({ session }: { session: EditSession }) {
     [cut, exportNow, session.undo, togglePanel],
   );
   useCommands("editor", commands);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key === ".") {
-        event.preventDefault();
-        togglePanel();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [togglePanel]);
+  useShortcut("mod+.", togglePanel, { description: "Show or hide the assistant panel" });
 
   const { clip } = session;
   const loadingClip = clip === null && (loader.opening !== null || session.status === "busy");
@@ -133,7 +132,7 @@ export function EditView({ session }: { session: EditSession }) {
   return (
     <Resizable
       controller={resize}
-      autoSaveId="fieldcut.assistant"
+      autoSaveId={LAYOUT}
       onLayoutCommit={(layout) => setPanelOpen((layout[1] ?? 0) > 0)}
       className={`relative max-lg:flex-col! lg:h-dvh ${showEmpty ? "" : "h-[calc(100dvh-60px-env(safe-area-inset-bottom))] md:h-dvh"}`}
     >
@@ -169,7 +168,7 @@ export function EditView({ session }: { session: EditSession }) {
         defaultSize="392px"
         minSize="340px"
         maxSize="560px"
-        collapsible
+        collapsible={!phone}
         render={<aside aria-label="Assistant" />}
         className={`relative min-h-0 flex-col border-t border-line bg-bg max-lg:flex-1! lg:border-t-0 lg:max-xl:absolute lg:max-xl:top-11 lg:max-xl:right-0 lg:max-xl:bottom-0 lg:max-xl:z-30 lg:max-xl:w-[392px]! lg:max-xl:border-l lg:max-xl:shadow-[var(--shadow-float)] lg:max-xl:transition-[translate,visibility] lg:max-xl:duration-(--duration-panel) lg:max-xl:ease-(--ease-drawer) lg:data-collapsed:invisible lg:max-xl:data-collapsed:translate-x-full ${showEmpty ? "hidden lg:flex" : "flex"}`}
       >
@@ -178,7 +177,6 @@ export function EditView({ session }: { session: EditSession }) {
           tab={tab}
           onTab={setTab}
           labRunning={labRunning}
-          restored={restored}
           onCut={cut}
           onOpenSample={loader.openSample}
           opening={opening}

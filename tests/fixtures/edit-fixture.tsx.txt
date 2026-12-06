@@ -1,15 +1,16 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useRef } from "react";
+import { Suspense, use, useSyncExternalStore } from "react";
 import { EditView } from "@/components/edit/edit-view";
-import type { AgentStep, ChatItem, HookVariant } from "@/lib/contract";
+import { readRun, type RestoredRun, saveRun } from "@/components/edit/saved-run";
+import type { AgentStep, ChatItem, HookVariant, JsonObject } from "@/lib/contract";
 import type { EditSession } from "@/lib/session";
 
 const frame = "/samples/car-fragrance.jpg";
 const video = "/samples/car-fragrance.mp4";
 const served = "accounts/fireworks/models/glm-5p3-flash";
-const step = (id: string, tool: string, args: Record<string, unknown>, status: AgentStep["status"], extra: Partial<AgentStep> = {}): AgentStep => ({
+const step = (id: string, tool: string, args: JsonObject, status: AgentStep["status"], extra: Partial<AgentStep> = {}): AgentStep => ({
   id, tool, args, status, model: "deepseek-v4.1-flash", servedBy: served, ...extra,
 });
 
@@ -44,10 +45,9 @@ const cutting: HookVariant[] = [
 
 function Fixture() {
   const state = useSearchParams().get("state") ?? "chat";
-  const frameRef = useRef<HTMLIFrameElement | null>(null);
   const lab = state.startsWith("hooks");
   const session: EditSession = {
-    frameRef,
+    frameRef: () => () => undefined,
     status: state === "exporting" ? "exporting" : state === "hooks-cutting" ? "busy" : "ready",
     clip: { id: "c", name: "car-fragrance.mp4", blob: new Blob([]), durationS: 19.5, width: 1280, height: 720, source: "sample", createdAt: 0 },
     timeline: { durationS: 17.53, fps: 30, width: 1280, height: 720, video: [], audio: [], titles: [] },
@@ -56,16 +56,15 @@ function Fixture() {
     setModel() {},
     userKey: "",
     setUserKey() {},
-    send() {},
+    send: async () => {},
     stop() {},
     undo() {},
-    loadClip() {},
+    loadClip: async () => true,
     brief: "Tarnwick Drive Clip is a slim vent-clip car freshener with a slow-release cedar and citrus scent that lasts 60 days.",
     setBrief() {},
     variants: state === "hooks-cutting" ? cutting : lab ? ranked : [],
     rankedBy: state === "hooks" ? "attentiongrab" : null,
     rationale: state === "hooks" ? "The question hook makes the viewer answer in their head in the first second." : state === "hooks-unranked" ? "Ranking failed: AttentionGrab returned 503 and the open model did not answer." : null,
-    cutHooks() {},
     applyVariant() {},
     originalUrl: video,
     exportUrl: state === "export" ? video : null,
