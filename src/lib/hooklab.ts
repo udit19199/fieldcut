@@ -205,9 +205,13 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   }
   const rationale = result.comparisons
     .filter((comparison) => comparison.winner !== "inconclusive")
-    .map((comparison) => comparison.reasoning)
-    .join(" ")
-    .replace(/\bhook (\d)\b/gi, (text, index) => ready[Number(index) - 1]?.label ?? text);
+    .map(({ a, b, reasoning }) =>
+      reasoning.replace(/\b[Hh]ooks? #?([AB]|\d)\b/g, (text, ref: string) => {
+        const index = ref === "A" ? a : ref === "B" ? b : Number(ref);
+        return ready[index - 1]?.label ?? text;
+      }),
+    )
+    .join(" ");
   return { variants: [...variants], rankedBy: ranked.ranker, rationale };
 }
 

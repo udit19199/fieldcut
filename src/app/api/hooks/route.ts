@@ -3,6 +3,8 @@ import { runHook } from "@/lib/server/hooks";
 import { errorResponse, fail } from "@/lib/server/http";
 import { takeDaily, visitorIp } from "@/lib/server/rate-limit";
 
+export const maxDuration = 120;
+
 function valid(body: HookRequest): boolean {
   const short = (value: unknown, max: number) =>
     value === undefined || (typeof value === "string" && value.length <= max);

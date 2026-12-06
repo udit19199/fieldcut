@@ -203,21 +203,42 @@ function Lanes() {
   );
 }
 
+const WHY_SHOWN = 2;
+
+function Sentences({ items, className = "" }: { items: string[]; className?: string }) {
+  return (
+    <ul className={`flex flex-col gap-1.5 text-meta text-muted ${className}`}>
+      {items.map((sentence) => (
+        <li key={sentence}>{sentence}</li>
+      ))}
+    </ul>
+  );
+}
+
 function Why({ text }: { text: string }) {
   const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const rest = sentences.slice(WHY_SHOWN);
   return (
-    <div className="flex flex-col gap-1">
+    <Collapsible className="flex flex-col gap-1">
       <p className={label}>Why</p>
-      {sentences.length > 1 ? (
-        <ul className="flex flex-col gap-1.5 text-meta text-muted">
-          {sentences.map((sentence) => (
-            <li key={sentence}>{sentence}</li>
-          ))}
-        </ul>
-      ) : (
-        <p className="text-meta text-muted">{text}</p>
+      <Sentences items={sentences.slice(0, WHY_SHOWN)} />
+      {rest.length > 0 && (
+        <>
+          <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-(--duration-panel) ease-(--ease-out) data-ending-style:h-0 data-starting-style:h-0">
+            <Sentences items={rest} className="pt-0.5" />
+          </CollapsiblePanel>
+          <CollapsibleTrigger
+            className={`${button("ghost", "sm")} group/why -ml-2.5 gap-1 self-start px-2.5`}
+          >
+            <span className="group-data-open/why:hidden">Show {rest.length} more</span>
+            <span className="hidden group-data-open/why:inline">Show less</span>
+            <span className="transition-transform duration-(--duration) group-data-open/why:rotate-180">
+              <IconChevron size={14} />
+            </span>
+          </CollapsibleTrigger>
+        </>
       )}
-    </div>
+    </Collapsible>
   );
 }
 

@@ -10,7 +10,7 @@ export async function callTool<T>(name: string, args: object): Promise<T> {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(60000),
   });
   if (!res.ok) throw new Error(`Hook server answered ${res.status}`);
   const reply = (await res.json()) as ToolReply<T>;
