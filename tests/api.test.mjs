@@ -24,6 +24,7 @@ let relayResult;
 let mcp;
 let tools;
 let describeTools;
+let rateLimit;
 let ipCounter = 0;
 
 const newIp = () => `10.0.0.${++ipCounter}`;
@@ -71,6 +72,7 @@ before(async () => {
       agent: `${root}src/lib/agent.ts`,
       "editor-tools": `${root}src/lib/filmcraft/tools.ts`,
       hooklab: `${root}src/lib/hooklab.ts`,
+      "rate-limit": `${root}src/lib/server/rate-limit.ts`,
     },
     bundle: true,
     platform: "node",
@@ -83,10 +85,19 @@ before(async () => {
   let agent;
   let editorTools;
   let hooklab;
-  [llm, hooks, fal, relayNext, relayResult, mcp, agent, editorTools, hooklab] = await Promise.all(
-    ["llm", "hooks", "fal", "relay-next", "relay-result", "mcp", "agent", "editor-tools", "hooklab"].map(
-      load,
-    ),
+  [llm, hooks, fal, relayNext, relayResult, mcp, agent, editorTools, hooklab, rateLimit] = await Promise.all(
+    [
+      "llm",
+      "hooks",
+      "fal",
+      "relay-next",
+      "relay-result",
+      "mcp",
+      "agent",
+      "editor-tools",
+      "hooklab",
+      "rate-limit",
+    ].map(load),
   );
   tools = agent.agentTools(editorTools.toolSpecs);
   describeTools = agent.agentTools(editorTools.toolSpecs, hooklab.DESCRIBE);
@@ -243,6 +254,15 @@ test("rate limit: a site-wide daily cap stops many visitors together", async () 
   assert.ok(blocked);
   assert.match((await blocked.json()).error, /budget for today/);
   assert.equal((await llmCall(llmBody("glm-5.3-flash", { userKey: "visitor-key" }))).status, 200);
+});
+
+test("rate limit: the count map stops growing at 50 000 ids, known ids keep counting", () => {
+  const { takeDaily } = rateLimit;
+  assert.equal(takeDaily("mcp", "known", 2), true);
+  for (let i = 1; i < 50_000; i++) takeDaily("mcp", `fake-${i}`, 5);
+  assert.equal(takeDaily("mcp", "one-more", 5), false);
+  assert.equal(takeDaily("mcp", "known", 2), true);
+  assert.equal(takeDaily("mcp", "known", 2), false);
 });
 
 const mcpReply = (structured) => ({

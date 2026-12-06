@@ -1,3 +1,4 @@
+const MAX_KEYS = 50_000;
 const counts = new Map<string, number>();
 const totals = new Map<string, number>();
 let countedDay = "";
@@ -35,9 +36,10 @@ function today(): void {
 }
 
 function take(map: Map<string, number>, key: string, limit: number): boolean {
-  const used = map.get(key) ?? 0;
-  map.set(key, used + 1);
-  return used < limit;
+  const used = map.get(key);
+  if (used === undefined && map.size >= MAX_KEYS) return false;
+  map.set(key, (used ?? 0) + 1);
+  return (used ?? 0) < limit;
 }
 
 export function takeDaily(bucket: string, id: string, limit: number): boolean {
