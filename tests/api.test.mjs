@@ -255,13 +255,15 @@ test("rate limit: a site-wide daily cap stops many visitors together", async () 
   assert.equal((await llmCall(llmBody("glm-5.3-flash", { userKey: "visitor-key" }))).status, 200);
 });
 
-test("rate limit: the count map stops growing at 50 000 ids, known ids keep counting", () => {
-  const { takeDaily } = rateLimit;
-  assert.equal(takeDaily("mcp", "known", 2), true);
+test("rate limit: the count map stops at 50 000 ids by dropping the oldest", () => {
+  const { takeDaily, visitorIp } = rateLimit;
+  assert.equal(takeDaily("mcp", "oldest", 1), true);
+  assert.equal(takeDaily("mcp", "oldest", 1), false);
   for (let i = 1; i < 50_000; i++) takeDaily("mcp", `fake-${i}`, 5);
-  assert.equal(takeDaily("mcp", "one-more", 5), false);
-  assert.equal(takeDaily("mcp", "known", 2), true);
-  assert.equal(takeDaily("mcp", "known", 2), false);
+  assert.equal(takeDaily("mcp", "newest", 5), true);
+  assert.equal(takeDaily("mcp", "oldest", 1), true);
+  const odd = new Request("http://x/", { headers: { "x-forwarded-for": "1:2:3:4:5:6:7:8::9:a" } });
+  assert.equal(visitorIp(odd), "1:2:3:4::/64");
 });
 
 const mcpReply = (structured) => ({

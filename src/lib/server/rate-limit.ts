@@ -15,7 +15,7 @@ function ipv6Prefix(ip: string): string {
   const [head = "", tail = ""] = ip.split("::");
   const left = head ? head.split(":") : [];
   const right = tail ? tail.split(":") : [];
-  const gap = ip.includes("::") ? Array<string>(8 - left.length - right.length).fill("0") : [];
+  const gap = ip.includes("::") ? Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0") : [];
   const groups = [...left, ...gap, ...right].slice(0, 4);
   return `${groups.map((group) => Number.parseInt(group, 16).toString(16)).join(":")}::/64`;
 }
@@ -36,10 +36,10 @@ function today(): void {
 }
 
 function take(map: Map<string, number>, key: string, limit: number): boolean {
-  const used = map.get(key);
-  if (used === undefined && map.size >= MAX_KEYS) return false;
-  map.set(key, (used ?? 0) + 1);
-  return (used ?? 0) < limit;
+  const used = map.get(key) ?? 0;
+  if (used === 0 && map.size >= MAX_KEYS) map.delete(String(map.keys().next().value));
+  map.set(key, used + 1);
+  return used < limit;
 }
 
 export function takeDaily(bucket: string, id: string, limit: number): boolean {
