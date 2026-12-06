@@ -4,6 +4,9 @@ import type { DockLayout, DockNode } from "./types";
 const KEPT_PANELS = ["Program", "Timeline"];
 const NARROW_FRAME_PX = 1150;
 
+export const frameChrome = (frameWidth: number): { top: number; bottom: number } =>
+  frameWidth < NARROW_FRAME_PX ? { top: 29, bottom: 16 } : { top: 39, bottom: 22 };
+
 const groupsIn = (node: DockNode): string[][] =>
   "Tabs" in node ? [node.Tabs.panels] : [...groupsIn(node.Split.first), ...groupsIn(node.Split.second)];
 

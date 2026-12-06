@@ -5,45 +5,58 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { type ReactNode, Suspense } from "react";
 import { isActive, jobs } from "./create/use-generation";
 import { IconCompass, IconHooks, IconInfo, IconScissors, IconSearch, IconSpark, IconStack } from "./icons";
+import { island } from "./island";
 import { openCommandMenu } from "./shell/command-menu";
 import { useStore } from "./store";
 
-type Item = {
-  href: string;
+export type RailEntry = {
+  key: string;
+  href?: string;
   label: string;
   icon: ReactNode;
-  phone: boolean;
-  match(path: string, tab: string | null): boolean;
+  current: boolean;
+  className: string;
 };
 
-const ITEMS: Item[] = [
-  { href: "/", label: "Explore", icon: <IconCompass />, phone: true, match: (path) => path === "/" },
-  { href: "/create", label: "Create", icon: <IconSpark />, phone: true, match: (path) => path === "/create" },
-  {
-    href: "/edit",
-    label: "Edit",
-    icon: <IconScissors />,
-    phone: true,
-    match: (path, tab) => path === "/edit" && tab !== "hooks",
-  },
-  {
-    href: "/edit?sample=car-fragrance&tab=hooks",
-    label: "Hook Lab",
-    icon: <IconHooks />,
-    phone: false,
-    match: (path, tab) => path === "/edit" && tab === "hooks",
-  },
-  {
-    href: "/library",
-    label: "Library",
-    icon: <IconStack />,
-    phone: true,
-    match: (path) => path === "/library",
-  },
-];
-
 const ITEM =
-  "press relative flex flex-col items-center justify-center gap-1 text-[11px] leading-none font-medium md:h-14 md:w-14 md:rounded-xl";
+  "press relative flex flex-1 flex-col items-center justify-center gap-1 text-[11px] leading-none font-medium outline-offset-[-2px] md:h-14 md:w-14 md:flex-none md:rounded-xl";
+const IDLE = "text-faint hover:text-text md:hover:bg-raised";
+const CURRENT = "text-text md:bg-hover";
+
+export const BAR = "flex flex-1 md:flex-col md:items-center md:gap-1 md:pt-1";
+
+function entries(path: string, tab: string | null): RailEntry[] {
+  const item = (key: string, href: string, label: string, icon: ReactNode, current: boolean, extra = "") => ({
+    key,
+    href,
+    label,
+    icon,
+    current,
+    className: `${ITEM} ${current ? CURRENT : IDLE} ${extra}`,
+  });
+  return [
+    item("explore", "/", "Explore", <IconCompass />, path === "/"),
+    item("create", "/create", "Create", <IconSpark />, path === "/create"),
+    item("edit", "/edit", "Edit", <IconScissors />, path === "/edit" && tab !== "hooks"),
+    item(
+      "hooks",
+      "/edit?sample=car-fragrance&tab=hooks",
+      "Hook Lab",
+      <IconHooks />,
+      path === "/edit" && tab === "hooks",
+      "max-md:hidden",
+    ),
+    item("library", "/library", "Library", <IconStack />, path === "/library"),
+    {
+      key: "search",
+      label: "Search",
+      icon: <IconSearch />,
+      current: false,
+      className: `${ITEM} ${IDLE} md:mt-auto`,
+    },
+    item("about", "/about", "About", <IconInfo />, path === "/about", "max-md:hidden"),
+  ];
+}
 
 function Pending() {
   const count = useStore(jobs).filter(isActive).length;
@@ -54,6 +67,43 @@ function Pending() {
     </span>
   );
 }
+
+export function EntryContent({ entry }: { entry: RailEntry }) {
+  return (
+    <>
+      {entry.current && (
+        <span className="absolute top-0 h-0.5 w-6 rounded-full bg-accent md:top-1/2 md:left-[-4px] md:h-5 md:w-0.5 md:-translate-y-1/2" />
+      )}
+      {entry.icon}
+      {entry.label}
+      {entry.key === "create" && <Pending />}
+    </>
+  );
+}
+
+const RailBar = island<{ entries: RailEntry[] }>(
+  () => import("./rail-bar"),
+  ({ entries: list }) => (
+    <div className={BAR}>
+      {list.map((entry) =>
+        entry.href ? (
+          <Link
+            key={entry.key}
+            href={entry.href}
+            aria-current={entry.current ? "page" : undefined}
+            className={entry.className}
+          >
+            <EntryContent entry={entry} />
+          </Link>
+        ) : (
+          <button key={entry.key} type="button" onClick={openCommandMenu} className={entry.className}>
+            <EntryContent entry={entry} />
+          </button>
+        ),
+      )}
+    </div>
+  ),
+);
 
 function RailView({ tab }: { tab: string | null }) {
   const pathname = usePathname();
@@ -69,52 +119,7 @@ function RailView({ tab }: { tab: string | null }) {
       >
         Fieldcut
       </Link>
-      <ul className="flex flex-1 md:flex-none md:flex-col md:items-center md:gap-1 md:pt-1">
-        {ITEMS.map((item) => {
-          const active = item.match(pathname, tab);
-          return (
-            <li key={item.label} className={`flex-1 md:flex-none ${item.phone ? "" : "hidden md:block"}`}>
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`${ITEM} h-full ${active ? "text-text md:bg-hover" : "text-faint hover:text-text md:hover:bg-raised"}`}
-              >
-                {active && (
-                  <span className="absolute top-0 h-0.5 w-6 rounded-full bg-accent md:top-1/2 md:left-[-4px] md:h-5 md:w-0.5 md:-translate-y-1/2" />
-                )}
-                {item.icon}
-                {item.label}
-                {item.href === "/create" && <Pending />}
-              </Link>
-            </li>
-          );
-        })}
-        <li className="flex-1 md:hidden">
-          <button type="button" onClick={openCommandMenu} className={`${ITEM} h-full w-full text-faint`}>
-            <IconSearch />
-            Search
-          </button>
-        </li>
-      </ul>
-      <div className="mt-auto hidden flex-col items-center gap-1 md:flex">
-        <button
-          type="button"
-          onClick={openCommandMenu}
-          aria-keyshortcuts="Meta+K Control+K"
-          className={`${ITEM} text-faint hover:bg-raised hover:text-text`}
-        >
-          <IconSearch />
-          Search
-        </button>
-        <Link
-          href="/about"
-          aria-current={pathname === "/about" ? "page" : undefined}
-          className={`${ITEM} ${pathname === "/about" ? "bg-hover text-text" : "text-faint hover:bg-raised hover:text-text"}`}
-        >
-          <IconInfo />
-          About
-        </Link>
-      </div>
+      <RailBar entries={entries(pathname, tab)} />
     </nav>
   );
 }

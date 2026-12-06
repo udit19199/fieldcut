@@ -1,44 +1,53 @@
 "use client";
 
-import { type CSSProperties, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  createResizableController,
+  Resizable,
+  ResizableHandle,
+  ResizablePanel,
+} from "@ui-sdk/react/resizable";
+import { type ComponentProps, useCallback, useEffect, useMemo, useState } from "react";
 import type { EditSession } from "@/lib/session";
+import { island, useIdlePreload } from "../island";
 import { type Command, useCommands } from "../shell/commands";
 import { warmth } from "../shell/warm";
 import { useStore } from "../store";
-import { ChatPanel } from "./chat-panel";
-import { ConnectAgent } from "./connect-agent";
+import type { Assistant as AssistantView } from "./assistant";
 import { ContextBar } from "./context-bar";
-import { BootCard, StageSkeleton, useBoot } from "./editor-boot";
-import { EmptyEditor } from "./empty-editor";
-import { ExportPanel } from "./export-status";
-import { HookLab } from "./hook-lab";
-import { ResizeHandle, usePanel } from "./panel";
-import { PhonePreview } from "./phone-preview";
-import { useFrameFocus } from "./use-frame-focus";
+import { useBoot } from "./editor-boot";
+import { useSavedRun } from "./saved-run";
+import { Stage } from "./stage";
+import { preloadAssistant, TABS, type Tab } from "./tabs";
 import { useParamLoader } from "./use-param-loader";
 
-const FRAME_SRC = "/filmcraft/index.html?empty&fresh&norecover&nowebcodecs";
+const ASSISTANT = "assistant";
 
-type Tab = "chat" | "hooks" | "export";
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: "chat", label: "Chat" },
-  { id: "hooks", label: "Hook Lab" },
-  { id: "export", label: "Export" },
-];
+const Assistant = island<ComponentProps<typeof AssistantView>>(
+  () => import("./assistant").then((module) => ({ default: module.Assistant })),
+  ({ tab }) => (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-line px-2">
+        {TABS.map((item) => (
+          <span
+            key={item.id}
+            className={`flex h-8 items-center rounded-lg px-2.5 text-label font-medium ${item.id === tab ? "bg-hover text-text" : "text-muted"}`}
+          >
+            {item.label}
+          </span>
+        ))}
+      </div>
+    </div>
+  ),
+);
 
 export function EditView({ session }: { session: EditSession }) {
   const [labRunning, setLabRunning] = useState(false);
   const [tab, setTab] = useState<Tab>("chat");
-  const panel = usePanel();
+  const [resize] = useState(() => createResizableController());
+  const [panelOpen, setPanelOpen] = useState(true);
   const warm = useStore(warmth);
-  const [frameSrc, setFrameSrc] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (warm.state !== "loading") setFrameSrc((src) => src ?? FRAME_SRC);
-  }, [warm.state]);
-
-  useFrameFocus(session.frameRef, frameSrc);
+  const restored = useSavedRun(session);
+  useIdlePreload(preloadAssistant, session.status !== "loading");
 
   const cut = useCallback(() => {
     setLabRunning(true);
@@ -58,14 +67,34 @@ export function EditView({ session }: { session: EditSession }) {
     if (labRunning && session.status === "ready") setLabRunning(false);
   }, [labRunning, session.status]);
 
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 1023px)");
+    const sync = () => {
+      if (narrow.matches && resize.isCollapsed(ASSISTANT)) resize.expand(ASSISTANT);
+      setPanelOpen(!resize.isCollapsed(ASSISTANT));
+    };
+    sync();
+    narrow.addEventListener("change", sync);
+    return () => narrow.removeEventListener("change", sync);
+  }, [resize]);
+
+  const showPanel = useCallback(
+    (open: boolean) => {
+      if (open) resize.expand(ASSISTANT);
+      else resize.collapse(ASSISTANT);
+      setPanelOpen(open);
+    },
+    [resize],
+  );
+
+  const togglePanel = useCallback(() => showPanel(resize.isCollapsed(ASSISTANT)), [resize, showPanel]);
+
   const exporting = session.status === "exporting";
   const exportNow = useCallback(() => {
     setTab("export");
-    panel.setOpen(true);
+    showPanel(true);
     if (!exporting) session.exportMp4();
-  }, [exporting, session.exportMp4, panel.setOpen]);
-
-  const togglePanel = useCallback(() => panel.setOpen((open) => !open), [panel.setOpen]);
+  }, [exporting, session.exportMp4, showPanel]);
 
   const commands = useMemo<Command[]>(
     () => [
@@ -99,118 +128,63 @@ export function EditView({ session }: { session: EditSession }) {
   const { clip } = session;
   const loadingClip = clip === null && (loader.opening !== null || session.status === "busy");
   const showEmpty = clip === null && !loadingClip;
-  const booted = boot.phase === "ready";
-  const megabytes = Math.round(warm.total / 1e6);
-
-  const bootLine = booted
-    ? null
-    : boot.phase === "download" && boot.ratio >= 0
-      ? `Loading the editor in the background · ${Math.round(boot.ratio * 100)}%`
-      : "Loading the editor in the background…";
+  const opening = loadingClip ? loader.name : null;
 
   return (
-    <div
-      className={`relative flex flex-col lg:h-dvh lg:flex-row ${showEmpty ? "" : "h-[calc(100dvh-60px-env(safe-area-inset-bottom))] md:h-dvh"}`}
-      style={{ "--panel": `${panel.width}px` } as CSSProperties}
+    <Resizable
+      controller={resize}
+      autoSaveId="fieldcut.assistant"
+      onLayoutCommit={(layout) => setPanelOpen((layout[1] ?? 0) > 0)}
+      className={`relative max-lg:flex-col! lg:h-dvh ${showEmpty ? "" : "h-[calc(100dvh-60px-env(safe-area-inset-bottom))] md:h-dvh"}`}
     >
-      <section aria-label="Editor" className="relative flex min-w-0 shrink-0 flex-col lg:min-h-0 lg:flex-1">
+      <ResizablePanel
+        id="editor"
+        minSize="560px"
+        render={<section aria-label="Editor" />}
+        className="relative flex min-w-0 flex-col max-lg:flex-[0_0_auto]! lg:min-h-0 lg:max-xl:flex-1!"
+      >
         <ContextBar
           session={session}
           cutting={labRunning}
-          opening={loadingClip ? loader.name : null}
-          panelOpen={panel.open}
+          opening={opening}
+          panelOpen={panelOpen}
           onTogglePanel={togglePanel}
           onExport={exportNow}
         />
-        <div className="relative lg:min-h-0 lg:flex-1">
-          <iframe
-            ref={session.frameRef}
-            title="FilmCraft editor"
-            tabIndex={-1}
-            data-editor
-            src={frameSrc ?? undefined}
-            allow="fullscreen; clipboard-read; clipboard-write"
-            className="absolute top-0 -left-[9999px] h-[720px] w-[1280px] border-0 bg-[#1b1c1f] lg:inset-0 lg:left-0 lg:h-full lg:w-full"
-          />
-          {showEmpty && (
-            <div className="relative lg:absolute lg:inset-0 lg:z-10 lg:overflow-y-auto">
-              <EmptyEditor
-                onOpen={loader.open}
-                onSample={loader.openSample}
-                loadError={loader.error}
-                booting={bootLine}
-              />
-            </div>
-          )}
-          {!showEmpty && (!booted || loadingClip) && (
-            <div className="relative flex aspect-video items-center justify-center overflow-hidden lg:absolute lg:inset-0 lg:z-10 lg:aspect-auto">
-              <StageSkeleton />
-              <BootCard
-                boot={booted ? { phase: "start", ratio: 1 } : boot}
-                megabytes={megabytes}
-                opening={loadingClip ? loader.name : null}
-              />
-            </div>
-          )}
-          {clip && session.originalUrl && (
-            <PhonePreview originalUrl={session.originalUrl} preview={session.preview} />
-          )}
-        </div>
-      </section>
-      <aside
-        aria-label="Assistant"
-        className={`relative min-h-0 flex-1 flex-col border-t border-line bg-bg lg:absolute lg:top-11 lg:right-0 lg:bottom-0 lg:z-30 lg:w-(--panel) lg:flex-none lg:border-t-0 lg:border-l lg:shadow-[var(--shadow-float)] lg:transition-[translate,visibility] lg:duration-(--duration-panel) lg:ease-(--ease-drawer) xl:relative xl:inset-auto xl:z-auto xl:shadow-none xl:transition-none ${showEmpty ? "hidden lg:flex" : "flex"} ${panel.open ? "" : "lg:invisible lg:translate-x-full xl:hidden"}`}
-      >
-        <ResizeHandle width={panel.width} onResize={panel.setWidth} />
-        <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line px-2">
-          <div role="tablist" aria-label="Assistant" className="flex gap-0.5">
-            {TABS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === item.id}
-                tabIndex={tab === item.id ? 0 : -1}
-                onClick={() => setTab(item.id)}
-                onKeyDown={(event) => {
-                  const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
-                  if (step === 0) return;
-                  event.preventDefault();
-                  const next = TABS[(TABS.indexOf(item) + step + TABS.length) % TABS.length];
-                  if (!next) return;
-                  setTab(next.id);
-                  document.getElementById(`tab-${next.id}`)?.focus();
-                }}
-                id={`tab-${item.id}`}
-                className={`press relative h-8 rounded-lg px-2.5 text-label font-medium ${tab === item.id ? "bg-hover text-text" : "text-muted hover:text-text"}`}
-              >
-                {item.label}
-                {item.id === "hooks" && labRunning && (
-                  <span className="absolute top-1.5 right-1 size-1.5 rounded-full bg-accent" />
-                )}
-                {item.id === "export" && exporting && (
-                  <span className="absolute top-1.5 right-1 size-1.5 rounded-full bg-accent" />
-                )}
-              </button>
-            ))}
-          </div>
-          <ConnectAgent session={session} />
-        </header>
-        <ChatPanel
+        <Stage
           session={session}
-          hidden={tab !== "chat"}
-          opening={loadingClip ? loader.name : null}
-          draft={loader.draft}
+          warm={warm}
+          boot={boot}
+          showEmpty={showEmpty}
+          opening={opening}
+          loader={loader}
         />
-        <HookLab
+      </ResizablePanel>
+      <ResizableHandle
+        aria-label="Resize the assistant panel"
+        className="relative z-10 hidden w-px bg-line outline-none after:absolute after:inset-y-0 after:-left-px after:w-[3px] after:transition-colors data-dragging:after:bg-accent data-hovering:after:bg-line-strong focus-visible:after:bg-accent xl:block"
+      />
+      <ResizablePanel
+        id={ASSISTANT}
+        defaultSize="392px"
+        minSize="340px"
+        maxSize="560px"
+        collapsible
+        render={<aside aria-label="Assistant" />}
+        className={`relative min-h-0 flex-col border-t border-line bg-bg max-lg:flex-1! lg:border-t-0 lg:max-xl:absolute lg:max-xl:top-11 lg:max-xl:right-0 lg:max-xl:bottom-0 lg:max-xl:z-30 lg:max-xl:w-[392px]! lg:max-xl:border-l lg:max-xl:shadow-[var(--shadow-float)] lg:max-xl:transition-[translate,visibility] lg:max-xl:duration-(--duration-panel) lg:max-xl:ease-(--ease-drawer) lg:data-collapsed:invisible lg:max-xl:data-collapsed:translate-x-full ${showEmpty ? "hidden lg:flex" : "flex"}`}
+      >
+        <Assistant
           session={session}
-          hidden={tab !== "hooks"}
-          running={labRunning || session.variants.some((variant) => variant.status === "cutting")}
+          tab={tab}
+          onTab={setTab}
+          labRunning={labRunning}
+          restored={restored}
           onCut={cut}
           onOpenSample={loader.openSample}
+          opening={opening}
+          draft={loader.draft}
         />
-        <ExportPanel session={session} hidden={tab !== "export"} />
-      </aside>
-    </div>
+      </ResizablePanel>
+    </Resizable>
   );
 }

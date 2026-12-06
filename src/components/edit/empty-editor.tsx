@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Clip } from "@/lib/contract";
 import { clipFromFile, saveClip } from "@/lib/library";
 import { addClip } from "../create/use-generation";
-import { DropZone } from "../drop-zone";
+import { DropBox, Files } from "../drop-zone";
 import { formatDuration } from "../format";
 import { IconArrowRight, IconUpload } from "../icons";
 import { useLibrary } from "../media/feed";
@@ -75,19 +75,19 @@ export function EmptyEditor({
             </span>
           </span>
         </button>
-        <DropZone
-          accept="video/*"
-          onFiles={open}
-          className="flex h-32 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 text-center hover:bg-surface sm:h-auto sm:aspect-[4/3]"
-          overClassName="border-accent bg-accent/10"
-        >
-          <span className="text-faint">
-            <IconUpload size={24} />
-          </span>
-          <span className="text-body font-medium pointer-coarse:hidden">Drop a video</span>
-          <span className="text-meta text-muted pointer-coarse:hidden">or click to choose a file</span>
-          <span className="hidden text-body font-medium pointer-coarse:inline">Choose a video</span>
-        </DropZone>
+        <Files accept="video/*" onFiles={open} className="contents">
+          <DropBox
+            label="Choose a video"
+            className="flex h-32 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 text-center hover:bg-surface data-dragging:border-accent data-dragging:bg-accent/10 sm:aspect-[4/3] sm:h-auto"
+          >
+            <span className="text-faint">
+              <IconUpload size={24} />
+            </span>
+            <span className="text-body font-medium pointer-coarse:hidden">Drop a video</span>
+            <span className="text-meta text-muted pointer-coarse:hidden">or click to choose a file</span>
+            <span className="hidden text-body font-medium pointer-coarse:inline">Choose a video</span>
+          </DropBox>
+        </Files>
       </div>
       {shown && <p className="text-danger">{shown}</p>}
       {booting && <p className="text-meta text-faint">{booting}</p>}

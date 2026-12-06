@@ -384,11 +384,22 @@ test("cut_hooks runs the Hook Lab and apply_hook keeps an opening", async () => 
 });
 
 test("every outside call shows in the Chat list as a step row with the client name", async () => {
-  const rows = await page.evaluate(() =>
-    [...document.querySelectorAll(".card")]
-      .map((row) => row.textContent ?? "")
-      .filter((t) => t.includes("via MCP")),
-  );
+  await page.getByRole("tab", { name: "Chat" }).click();
+  const { rows, frames } = await page.evaluate(async () => {
+    const log = document.querySelector("[role='log']");
+    const seen = new Set();
+    let frames = 0;
+    for (let top = 0; top <= log.scrollHeight; top += Math.max(100, log.clientHeight / 2)) {
+      log.scrollTop = top;
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      for (const row of log.querySelectorAll(".card")) seen.add(row.textContent ?? "");
+      frames = Math.max(
+        frames,
+        [...log.querySelectorAll("button")].filter((b) => b.textContent === "Open the checked frame").length,
+      );
+    }
+    return { rows: [...seen].filter((t) => t.includes("via MCP")), frames };
+  });
   assert.ok(rows.length >= 10, `only ${rows.length} rows`);
   assert.ok(rows.every((row) => row.includes(`${"fieldcut-test"} via MCP`)));
   for (const tool of [
@@ -408,7 +419,7 @@ test("every outside call shows in the Chat list as a step row with the client na
       `no row for ${tool}`,
     );
   }
-  assert.ok((await page.getByRole("button", { name: "Open the checked frame" }).count()) >= 1);
+  assert.ok(frames >= 1);
   await page.getByRole("button", { name: "Connect an agent" }).click();
   const panel = page.locator("[data-connect-agent]");
   await panel.waitFor({ state: "visible" });

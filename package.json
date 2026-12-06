@@ -22,6 +22,8 @@
     "fake-fal": "node scripts/fake-fal.mjs"
   },
   "dependencies": {
+    "@ui-sdk/core": "0.1.0-beta.24",
+    "@ui-sdk/react": "0.1.0-beta.24",
     "idb-keyval": "^6.3.0",
     "mediabunny": "^1.66.5",
     "next": "^16.5.0",

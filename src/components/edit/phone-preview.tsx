@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { Preview } from "@/lib/session";
 import { Picture } from "../picture";
+import { Segmented } from "../segmented";
 
 const BOX = "media-frame relative aspect-video w-full overflow-hidden rounded-xl bg-black";
 
@@ -36,23 +37,15 @@ export function PhonePreview({ originalUrl, preview }: { originalUrl: string; pr
       )}
       <div className="flex items-center gap-2">
         {preview && (
-          <fieldset className="flex shrink-0 rounded-lg bg-raised p-0.5">
-            <legend className="sr-only">Show</legend>
-            {[
-              { name: "Edited", on: !showOriginal },
-              { name: "Original", on: showOriginal },
-            ].map((option) => (
-              <button
-                key={option.name}
-                type="button"
-                aria-pressed={option.on}
-                onClick={() => setShowOriginal(option.name === "Original")}
-                className={`press h-7 rounded-md px-2.5 text-meta font-medium ${option.on ? "bg-pressed text-text" : "text-muted"}`}
-              >
-                {option.name}
-              </button>
-            ))}
-          </fieldset>
+          <Segmented
+            label="Show"
+            value={showOriginal ? "original" : "edited"}
+            options={[
+              { value: "edited", label: "Edited" },
+              { value: "original", label: "Original" },
+            ]}
+            onChange={(next) => setShowOriginal(next === "original")}
+          />
         )}
         <figcaption className="min-w-0 text-meta text-faint tnum">
           {edited

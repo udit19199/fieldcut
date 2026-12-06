@@ -32,7 +32,7 @@ export function FeatureCard({ facts }: { facts: SampleFacts | null }) {
   }, []);
 
   return (
-    <section className="media-frame relative isolate flex min-h-[420px] overflow-hidden rounded-2xl bg-surface md:min-h-[360px]">
+    <section className="media-frame relative isolate flex min-h-[300px] overflow-hidden rounded-2xl bg-surface md:min-h-[216px]">
       <Picture
         src="/samples/car-fragrance.jpg"
         alt=""
@@ -52,7 +52,7 @@ export function FeatureCard({ facts }: { facts: SampleFacts | null }) {
         className={`absolute inset-0 -z-20 size-full object-cover transition-opacity duration-500 ${playing ? "opacity-100" : "opacity-0"}`}
       />
       <div className="absolute inset-0 -z-10 bg-linear-to-t from-black/90 via-black/55 to-black/5 md:bg-linear-to-r md:from-black/85 md:via-black/45 md:to-transparent" />
-      <div className="mt-auto flex max-w-xl flex-col gap-4 p-5 md:my-auto md:p-10">
+      <div className="mt-auto flex max-w-xl flex-col gap-3 p-5 md:my-auto md:px-8 md:py-6">
         <p className="flex items-center gap-2 text-caps font-medium text-white/70 uppercase tnum">
           <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-2 py-1 text-white backdrop-blur-sm">
             <IconHooks size={12} />
@@ -64,14 +64,14 @@ export function FeatureCard({ facts }: { facts: SampleFacts | null }) {
               : "Sample advert"}
           </span>
         </p>
-        <h1 className="text-[34px] leading-[1.05] font-semibold tracking-[-0.03em] md:text-[48px]">
+        <h1 className="text-[28px] leading-[1.08] font-semibold tracking-[-0.03em] md:text-[34px]">
           One advert, three openings
         </h1>
-        <p className="max-w-[46ch] text-[15px] leading-[22px] text-white/75">
+        <p className="max-w-[52ch] text-[14px] leading-[21px] text-white/75">
           An open model writes three different first 3 seconds for this advert, cuts each one in FilmCraft,
           and ranks them by how well they hold attention.
         </p>
-        <div className="flex flex-wrap gap-2 pt-1">
+        <div className="flex flex-wrap gap-2">
           <Link href="/edit?sample=car-fragrance&lab=1" className={button("primary")}>
             Cut 3 hooks
             <IconArrowRight size={16} />

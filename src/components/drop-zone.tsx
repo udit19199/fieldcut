@@ -1,62 +1,54 @@
 "use client";
 
-import { type DragEvent, type ReactNode, useState } from "react";
+import { FileInput, FileInputDropzone, FileInputTrigger } from "@ui-sdk/react/file-input";
+import type { ReactNode } from "react";
 
-export function DropZone({
+const NONE: File[] = [];
+
+export function Files({
   accept,
   onFiles,
   className,
-  overClassName = "",
-  clickable = true,
   children,
 }: {
   accept: string;
   onFiles(files: File[]): void;
-  className: string;
-  overClassName?: string;
-  clickable?: boolean;
+  className?: string;
   children: ReactNode;
 }) {
-  const [over, setOver] = useState(false);
-  const handlers = {
-    onDragOver(event: DragEvent) {
-      event.preventDefault();
-      setOver(true);
-    },
-    onDragLeave(event: DragEvent) {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOver(false);
-    },
-    onDrop(event: DragEvent) {
-      event.preventDefault();
-      event.stopPropagation();
-      setOver(false);
-      onFiles(Array.from(event.dataTransfer.files));
-    },
-  };
-  const classes = `${className} ${over ? overClassName : ""}`;
-  if (!clickable) {
-    return (
-      <div className={classes} {...handlers}>
-        {children}
-      </div>
-    );
-  }
   return (
-    <label
-      className={`${classes} cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent`}
-      {...handlers}
+    <FileInput
+      accept={accept}
+      multiple
+      value={NONE}
+      onValueChange={(_, details) => onFiles(details.added)}
+      onReject={(rejected) => onFiles(rejected.map((entry) => entry.file))}
+      className={className}
     >
-      <input
-        type="file"
-        accept={accept}
-        multiple
-        className="sr-only"
-        onChange={(event) => {
-          onFiles(Array.from(event.target.files ?? []));
-          event.target.value = "";
-        }}
-      />
       {children}
-    </label>
+    </FileInput>
   );
 }
+
+export function DropBox({
+  label,
+  className,
+  children,
+}: {
+  label: string;
+  className: string;
+  children: ReactNode;
+}) {
+  return (
+    <FileInputDropzone
+      className={`relative has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent ${className}`}
+    >
+      <FileInputTrigger className="absolute inset-0 cursor-pointer rounded-[inherit] outline-none">
+        <span className="sr-only">{label}</span>
+      </FileInputTrigger>
+      {children}
+    </FileInputDropzone>
+  );
+}
+
+export { FileInputDropzone as PageDrop, FileInputTrigger as PickFiles };

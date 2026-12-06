@@ -1,7 +1,26 @@
 import type { EditSession } from "@/lib/session";
 import { formatDuration } from "../format";
+import { Hint } from "../hint";
 import { IconDownload, IconSidebar, IconUndo } from "../icons";
+import { island } from "../island";
 import { button } from "../ui";
+
+export const PANEL_BUTTON = "w-8 px-0 max-lg:hidden data-pressed:text-text";
+
+const PanelToggle = island<{ open: boolean; onToggle(): void }>(
+  () => import("./panel-toggle"),
+  ({ open, onToggle }) => (
+    <button
+      type="button"
+      aria-label="Assistant panel"
+      aria-pressed={open}
+      onClick={onToggle}
+      className={`${button("ghost", "sm")} ${PANEL_BUTTON} ${open ? "text-text" : ""}`}
+    >
+      <IconSidebar size={16} />
+    </button>
+  ),
+);
 
 const STATUS: Record<EditSession["status"], string> = {
   loading: "Starting the editor",
@@ -61,16 +80,16 @@ export function ContextBar({
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {clip && (
           <>
-            <button
-              type="button"
-              disabled={working || status === "loading"}
-              onClick={session.undo}
-              aria-label="Undo the last edit"
-              title="Undo the last edit"
-              className={`${button("ghost", "sm")} w-8 px-0`}
-            >
-              <IconUndo size={16} />
-            </button>
+            <Hint label="Undo the last edit">
+              <button
+                type="button"
+                disabled={working || status === "loading"}
+                onClick={session.undo}
+                className={`${button("ghost", "sm")} w-8 px-0`}
+              >
+                <IconUndo size={16} />
+              </button>
+            </Hint>
             <button
               type="button"
               disabled={status !== "ready" && !exporting}
@@ -82,17 +101,7 @@ export function ContextBar({
             </button>
           </>
         )}
-        <button
-          type="button"
-          onClick={onTogglePanel}
-          aria-label={panelOpen ? "Hide the assistant panel" : "Show the assistant panel"}
-          aria-pressed={panelOpen}
-          aria-keyshortcuts="Meta+Period Control+Period"
-          title={panelOpen ? "Hide the assistant (⌘ .)" : "Show the assistant (⌘ .)"}
-          className={`${button("ghost", "sm")} w-8 px-0 max-lg:hidden ${panelOpen ? "text-text" : ""}`}
-        >
-          <IconSidebar size={16} />
-        </button>
+        <PanelToggle open={panelOpen} onToggle={onTogglePanel} />
       </div>
       {working && (
         <span className="indeterminate pointer-events-none absolute inset-x-0 -bottom-px h-px overflow-hidden" />

@@ -1,5 +1,6 @@
 "use client";
 
+import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
 import { useEffect, useRef, useState } from "react";
 import { formatDuration } from "../format";
 import { IconPause, IconPlay } from "../icons";
@@ -85,16 +86,26 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
         >
           {playing ? <IconPause size={16} /> : <IconPlay size={16} />}
         </button>
-        <input
-          type="range"
-          aria-label="Scrub both videos"
+        <Slider
+          value={time}
+          onValueChange={scrub}
           min={0}
           max={length || 1}
-          step={0.01}
-          value={time}
-          onChange={(event) => scrub(Number(event.target.value))}
-          className="h-8 min-w-0 flex-1"
-        />
+          step={0.05}
+          largeStep={1}
+          format={formatDuration}
+          className="min-w-0 flex-1"
+        >
+          <SliderControl className="flex h-8 cursor-pointer items-center">
+            <SliderTrack className="relative h-1 w-full rounded-full bg-pressed">
+              <SliderIndicator className="absolute inset-y-0 rounded-full bg-accent" />
+              <SliderThumb
+                aria-label="Scrub both videos"
+                className="absolute top-1/2 size-3.5 rounded-full bg-text shadow-[0_1px_3px_rgb(0_0_0/0.5)] transition-[scale] duration-(--duration-press) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent data-dragging:scale-110"
+              />
+            </SliderTrack>
+          </SliderControl>
+        </Slider>
         <span className="shrink-0 font-mono text-meta text-muted tnum">
           {formatDuration(time)} / {formatDuration(length)}
         </span>

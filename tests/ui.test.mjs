@@ -273,7 +273,9 @@ describe("gallery and generation", () => {
     await page.getByText("Queued").waitFor({ timeout: 10000 });
     await page.screenshot({ path: path.join(SHOTS, "create-queued-desktop.png") });
     await page.getByText("Generating", { exact: true }).waitFor({ timeout: 10000 });
-    const link = page.getByRole("status").getByRole("link", { name: "Edit", exact: true });
+    const link = page
+      .getByRole("region", { name: "Notifications" })
+      .getByRole("link", { name: "Edit", exact: true });
     await link.waitFor({ timeout: 20000 });
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(SHOTS, "create-done-desktop.png") });
@@ -326,7 +328,7 @@ describe("judge fixes", () => {
     await page.reload({ waitUntil: "networkidle" });
     await page.getByLabel("Prompt").fill("A red car");
     await page.getByLabel("Prompt").press("Enter");
-    const toast = page.getByRole("status").first();
+    const toast = page.getByRole("region", { name: "Notifications" }).locator("[data-slot=toast]").first();
     await toast.waitFor();
     await page.waitForTimeout(600);
     const text = await toast.textContent();
@@ -497,12 +499,12 @@ describe("judge fixes", () => {
     const picture = await page.getByAltText("A frame of the edited timeline").count();
     const label = await page.getByText("Edited", { exact: true }).count();
     await page.screenshot({ path: path.join(FIXES, "phone-edited.png") });
-    await page.getByRole("button", { name: "Original" }).click();
+    await page.getByRole("radio", { name: "Original" }).click();
     await page.waitForTimeout(400);
     const video = await page.locator("figure video").count();
     await page.screenshot({ path: path.join(FIXES, "phone-original.png") });
     await page.goto(`${BASE}/shot-fixture?state=chat`, { waitUntil: "networkidle" });
-    const untouched = await page.getByRole("button", { name: "Original" }).count();
+    const untouched = await page.getByRole("radio", { name: "Original" }).count();
     await context.close();
     assert.equal(picture, 1);
     assert.ok(label >= 1);
@@ -521,6 +523,7 @@ describe("judge fixes", () => {
     const width = (await thumb.boundingBox()).width;
     await page.screenshot({ path: path.join(FIXES, "chat-undo-thumbs.png") });
     await thumb.click();
+    await page.getByAltText("Frame the model checked").waitFor({ timeout: 5000 });
     const zoomed = await page.getByAltText("Frame the model checked").count();
     await page.keyboard.press("Escape");
     const box = page.getByLabel("Instruction");

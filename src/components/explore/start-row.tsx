@@ -26,19 +26,19 @@ const ENTRIES: { href: string; title: string; line: string; icon: ReactNode }[] 
 
 export function StartRow() {
   return (
-    <ul className="grid grid-cols-1 gap-2 md:grid-cols-3 md:gap-3">
+    <ul className="no-scrollbar -mx-4 -my-1 flex gap-2 overflow-x-auto px-4 py-1 md:mx-0 md:my-0 md:py-0 md:grid md:grid-cols-3 md:gap-3 md:overflow-visible md:px-0">
       {ENTRIES.map((entry) => (
-        <li key={entry.href}>
+        <li key={entry.href} className="shrink-0">
           <Link
             href={entry.href}
-            className="press-soft group card flex h-full items-start gap-3 rounded-xl px-4 py-3 hover:bg-raised md:py-4"
+            className="press-soft group card flex h-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 whitespace-nowrap hover:bg-raised md:gap-3 md:px-4 md:py-3"
           >
-            <span className="mt-px text-muted group-hover:text-text">{entry.icon}</span>
-            <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="text-body font-medium">{entry.title}</span>
-              <span className="text-meta text-faint max-md:hidden">{entry.line}</span>
+            <span className="text-muted group-hover:text-text">{entry.icon}</span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="text-label font-medium">{entry.title}</span>
+              <span className="truncate text-meta text-faint max-md:hidden">{entry.line}</span>
             </span>
-            <span className="mt-0.5 text-faint opacity-0 transition-opacity duration-(--duration-exit) group-hover:opacity-100">
+            <span className="text-faint opacity-0 transition-opacity duration-(--duration-exit) group-hover:opacity-100">
               <IconArrowRight size={16} />
             </span>
           </Link>

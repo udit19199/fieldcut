@@ -2,8 +2,8 @@
 
 import { formatDuration, formatPrice } from "../format";
 import { IconRefresh, IconX } from "../icons";
-import { FRAME } from "../library/clip-card";
-import { button } from "../ui";
+import { CardGridItem } from "../media/card-grid-parts";
+import { button, FRAME } from "../ui";
 import { dismissJob, isActive, type Job, type JobPhase, retryJob, useElapsed } from "./use-generation";
 
 const PHASE_TEXT: Record<JobPhase, string> = {
@@ -59,14 +59,15 @@ export function PendingTile({ job }: { job: Job }) {
               {formatDuration(elapsed)}
             </span>
             <span className="indeterminate absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" />
-            <button
+            <CardGridItem
+              value={`${job.id}:cancel`}
               type="button"
               aria-label="Cancel this generation"
               onClick={() => dismissJob(job.id)}
               className="press hit absolute top-3 right-3 flex size-7 items-center justify-center rounded-md bg-black/50 text-muted backdrop-blur-sm hover:bg-black/70 hover:text-text"
             >
               <IconX size={16} />
-            </button>
+            </CardGridItem>
           </>
         ) : (
           <div className="absolute inset-0 flex flex-col gap-1.5 p-3">
@@ -78,13 +79,23 @@ export function PendingTile({ job }: { job: Job }) {
               {job.error}
             </p>
             <div className="mt-auto flex gap-1.5">
-              <button type="button" className={button("secondary", "xs")} onClick={() => retryJob(job.id)}>
+              <CardGridItem
+                value={`${job.id}:retry`}
+                type="button"
+                className={button("secondary", "xs")}
+                onClick={() => retryJob(job.id)}
+              >
                 <IconRefresh size={14} />
                 Retry
-              </button>
-              <button type="button" className={button("ghost", "xs")} onClick={() => dismissJob(job.id)}>
+              </CardGridItem>
+              <CardGridItem
+                value={`${job.id}:dismiss`}
+                type="button"
+                className={button("ghost", "xs")}
+                onClick={() => dismissJob(job.id)}
+              >
                 Dismiss
-              </button>
+              </CardGridItem>
             </div>
           </div>
         )}

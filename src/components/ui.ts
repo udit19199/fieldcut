@@ -32,3 +32,5 @@ export const label = "text-caps font-medium uppercase text-faint";
 
 export const kbd =
   "inline-flex h-5 min-w-5 items-center justify-center rounded-[5px] bg-white/[0.06] px-1 font-mono text-[11px] text-muted shadow-[inset_0_0_0_1px_var(--color-line)]";
+
+export const FRAME = "media-frame relative block aspect-video w-full overflow-hidden rounded-xl bg-raised";

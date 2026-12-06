@@ -3,7 +3,7 @@
 import { useState } from "react";
 import type { Clip } from "@/lib/contract";
 import { clipFromFile, saveClip } from "@/lib/library";
-import { DropZone } from "../drop-zone";
+import { DropBox, Files, PickFiles } from "../drop-zone";
 import { IconPaperclip, IconUpload, IconX } from "../icons";
 import { useLibrary } from "../media/feed";
 import { Modal } from "../modal";
@@ -70,25 +70,27 @@ export function StartImage({
         </button>
       )}
       <Modal open={open} onClose={() => setOpen(false)} label="Choose a start image">
-        <div className="float flex w-[min(92vw,600px)] flex-col gap-4 rounded-2xl p-5">
+        <Files
+          accept="image/*"
+          onFiles={upload}
+          className="float flex w-[min(92vw,600px)] flex-col gap-4 rounded-2xl p-5"
+        >
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-h2">Start image</h2>
-            <DropZone accept="image/*" onFiles={upload} className={button("primary", "sm")}>
+            <PickFiles className={button("primary", "sm")}>
               <IconUpload size={16} />
               Upload an image
-            </DropZone>
+            </PickFiles>
           </div>
           <p className="text-muted">Image to video models animate from this frame.</p>
           {choices.length === 0 ? (
-            <DropZone
-              accept="image/*"
-              onFiles={upload}
-              className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-center text-muted"
-              overClassName="border-accent bg-accent/10"
+            <DropBox
+              label="Choose an image"
+              className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-center text-muted data-dragging:border-accent data-dragging:bg-accent/10"
             >
               <IconUpload size={24} />
               Drop an image here, or make one with FLUX 2
-            </DropZone>
+            </DropBox>
           ) : (
             <ul className="grid max-h-[50dvh] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
               {choices.map((clip) => (
@@ -110,7 +112,7 @@ export function StartImage({
             </ul>
           )}
           {error && <p className="text-danger">{error}</p>}
-        </div>
+        </Files>
       </Modal>
     </>
   );

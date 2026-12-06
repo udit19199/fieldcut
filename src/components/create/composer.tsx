@@ -1,19 +1,31 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type ComponentProps, useEffect, useRef, useState } from "react";
 import type { Clip } from "@/lib/contract";
 import { imageDataUrl } from "@/lib/library";
 import { MODELS, priceUsd } from "@/lib/models";
 import { CAMERA_PRESETS, withPreset } from "@/lib/presets";
 import { formatPrice } from "../format";
-import { IconCamera, IconKey } from "../icons";
+import { IconCamera, IconKey, IconPaperclip } from "../icons";
+import { island, useIdlePreload } from "../island";
+import { KeyField, preloadKeyField } from "../key-field";
 import { useStore } from "../store";
 import { Ticker } from "../ticker";
-import { chip, field } from "../ui";
-import { ChipMenu, type Option, Popover } from "./chip-group";
+import { chip } from "../ui";
+import { ChipMenu, ChipPopover, type Option } from "./chip-group";
 import { resolve, type Settings, saveSettings, settings } from "./settings";
-import { StartImage } from "./start-image";
+import type { StartImage as StartImageView } from "./start-image";
 import { FAL_KEY, jobs, startJob } from "./use-generation";
+
+const StartImage = island<ComponentProps<typeof StartImageView>>(
+  () => import("./start-image").then((module) => ({ default: module.StartImage })),
+  () => (
+    <button type="button" className={chip(false)}>
+      <IconPaperclip size={16} />
+      Start image
+    </button>
+  ),
+);
 
 const KIND_GROUP = {
   "text-to-video": "Text to video",
@@ -47,6 +59,7 @@ function AspectGlyph({ aspect }: { aspect: string }) {
 }
 
 export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
+  useIdlePreload(preloadKeyField);
   const value = useStore(settings);
   const pending = useStore(jobs).some((job) => job.phase === "submitting");
   const [falKey, setFalKey] = useState("");
@@ -54,7 +67,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   const [image, setImage] = useState<Clip | null>(null);
   const [picking, setPicking] = useState(false);
   const prompt = useRef<HTMLTextAreaElement>(null);
-  const keyButton = useRef<HTMLDivElement>(null);
+  const [keyOpen, setKeyOpen] = useState(false);
   const { model, input } = resolve(value);
   const cost = priceUsd(model, input);
   const isImage = model.kind === "text-to-image";
@@ -81,7 +94,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
     }
     if (!falKey) {
       setProblem("Add your fal.ai key to generate.");
-      keyButton.current?.querySelector("button")?.click();
+      setKeyOpen(true);
       return;
     }
     if (model.kind === "image-to-video" && !image) {
@@ -99,7 +112,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   return (
     <form
       aria-label="Generate"
-      className="glass grid grid-cols-[1fr_auto] items-end gap-1 rounded-[20px] p-2"
+      className="glass grid grid-cols-[1fr_auto] items-end gap-1 rounded-[20px] p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -188,42 +201,31 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
             }}
           />
         )}
-        <div ref={keyButton}>
-          <Popover
-            label={falKey ? "fal.ai key saved" : "Add your fal.ai key"}
-            triggerClass={`${chip(false)} relative`}
-            trigger={
-              <>
-                <IconKey size={16} />
-                <span className="hidden sm:inline">fal key</span>
-                <span
-                  aria-hidden="true"
-                  className={`size-1.5 rounded-full ${falKey ? "bg-accent" : "bg-faint/50"}`}
-                />
-              </>
-            }
-          >
-            {() => (
-              <div className="flex w-72 flex-col gap-2 p-2.5">
-                <label htmlFor="fal-key" className="text-label font-medium">
-                  Your fal.ai key
-                </label>
-                <input
-                  id="fal-key"
-                  type="password"
-                  autoComplete="off"
-                  value={falKey}
-                  onChange={(event) => changeKey(event.target.value)}
-                  placeholder="Paste the key"
-                  className={`${field} font-mono`}
-                />
-                <p className="text-meta text-faint">
-                  Kept in this browser. Sent only as a header to this app&apos;s /api/fal route.
-                </p>
-              </div>
-            )}
-          </Popover>
-        </div>
+        <ChipPopover
+          open={keyOpen}
+          onOpenChange={setKeyOpen}
+          label={falKey ? "fal.ai key saved" : "Add your fal.ai key"}
+          title="fal.ai key"
+          triggerClass={`${chip(false)} relative`}
+          trigger={
+            <>
+              <IconKey size={16} />
+              <span className="hidden sm:inline">fal key</span>
+              <span
+                aria-hidden="true"
+                className={`size-1.5 rounded-full ${falKey ? "bg-accent" : "bg-faint/50"}`}
+              />
+            </>
+          }
+        >
+          <KeyField
+            label="Your fal.ai key"
+            placeholder="Paste the key"
+            description="Kept in this browser. Sent only as a header to this app's /api/fal route."
+            value={falKey}
+            onChange={changeKey}
+          />
+        </ChipPopover>
       </div>
       <button
         type="submit"

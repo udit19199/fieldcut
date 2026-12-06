@@ -1,5 +1,6 @@
 "use client";
 
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import { useEffect, useRef, useState } from "react";
 import type { Hook, HookVariant } from "@/lib/contract";
 import type { EditSession } from "@/lib/session";
@@ -7,7 +8,7 @@ import { IconCheck, IconChevron, IconHooks, IconX } from "../icons";
 import { Picture } from "../picture";
 import { toast } from "../shell/toasts";
 import { button, field, label } from "../ui";
-import { useSavedRun } from "./saved-run";
+import type { RestoredRun } from "./saved-run";
 import { StatusIcon } from "./status-icon";
 import { useFlip } from "./use-flip";
 
@@ -98,14 +99,14 @@ function VariantCard({
   applied: boolean;
   onUse(): void;
 }) {
-  const [open, setOpen] = useState(false);
   const usable = variant.status === "ready" || variant.status === "ranked";
   const top = variant.rank === 1;
   const { hook } = variant;
   const headline = hook?.on_screen_text || hook?.picture || variant.idea;
   const won = record(variant);
   return (
-    <article
+    <Collapsible
+      render={<article />}
       className={`flex flex-col gap-2.5 rounded-xl bg-surface p-2 transition-shadow duration-(--duration) ${top ? "shadow-[0_0_0_1px_var(--color-accent)]" : "shadow-[0_0_0_1px_var(--color-line-2)]"}`}
     >
       <div className="flex gap-3">
@@ -140,15 +141,17 @@ function VariantCard({
           {won && <p className="text-meta text-muted tnum">{won}</p>}
         </div>
       </div>
-      {hook && open && (
-        <dl className="grid grid-cols-[72px_1fr] gap-x-3 gap-y-1.5 border-t border-line px-1 pt-2.5">
-          {FIELDS.map(({ key, title }) => (
-            <div key={key} className="contents">
-              <dt className="pt-px text-caps font-medium text-faint uppercase">{title}</dt>
-              <dd className="text-meta break-words">{hook[key] || "None"}</dd>
-            </div>
-          ))}
-        </dl>
+      {hook && (
+        <CollapsiblePanel className="h-(--collapsible-panel-height) overflow-hidden transition-[height] duration-(--duration-panel) ease-(--ease-out) data-ending-style:h-0 data-starting-style:h-0">
+          <dl className="grid grid-cols-[72px_1fr] gap-x-3 gap-y-1.5 border-t border-line px-1 pt-2.5">
+            {FIELDS.map(({ key, title }) => (
+              <div key={key} className="contents">
+                <dt className="pt-px text-caps font-medium text-faint uppercase">{title}</dt>
+                <dd className="text-meta break-words">{hook[key] || "None"}</dd>
+              </div>
+            ))}
+          </dl>
+        </CollapsiblePanel>
       )}
       {(usable || hook) && (
         <div className="flex gap-1.5">
@@ -164,21 +167,16 @@ function VariantCard({
             </button>
           )}
           {hook && (
-            <button
-              type="button"
-              aria-expanded={open}
-              onClick={() => setOpen(!open)}
-              className={`${button("ghost", "sm")} gap-1 px-2.5`}
-            >
+            <CollapsibleTrigger className={`${button("ghost", "sm")} group/details gap-1 px-2.5`}>
               Details
-              <span className={`transition-transform duration-(--duration) ${open ? "rotate-180" : ""}`}>
+              <span className="transition-transform duration-(--duration) group-data-open/details:rotate-180">
                 <IconChevron size={14} />
               </span>
-            </button>
+            </CollapsibleTrigger>
           )}
         </div>
       )}
-    </article>
+    </Collapsible>
   );
 }
 
@@ -260,20 +258,19 @@ function RankLine({ rankedBy, rationale }: { rankedBy: EditSession["rankedBy"]; 
 
 export function HookLab({
   session,
-  hidden,
+  restored,
   running,
   onCut,
   onOpenSample,
 }: {
   session: EditSession;
-  hidden: boolean;
+  restored: RestoredRun | null;
   running: boolean;
   onCut(): void;
   onOpenSample(): void;
 }) {
   const [applied, setApplied] = useState<string | null>(null);
   const idle = session.clip !== null && session.status === "ready";
-  const restored = useSavedRun(session);
   const saved = running ? null : restored;
   const run = saved ?? session;
   const ordered = [...run.variants].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
@@ -286,80 +283,74 @@ export function HookLab({
   }, [session.variants.length]);
 
   return (
-    <div role="tabpanel" hidden={hidden} className={`${hidden ? "hidden" : "flex"} min-h-0 flex-1 flex-col`}>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 [scrollbar-gutter:stable]">
-        {session.clip === null ? (
-          <div className="m-auto flex max-w-[32ch] flex-col items-center gap-3 text-center">
-            <span className="text-faint">
-              <IconHooks size={24} />
-            </span>
-            <p className="text-body font-medium">Three openings, ranked</p>
-            <p className="text-muted">
-              Hook Lab re-cuts the first 3 seconds of an advert three ways and ranks the previews.
-            </p>
-            <button type="button" className={button("secondary", "sm")} onClick={onOpenSample}>
-              Use the sample advert
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3 [scrollbar-gutter:stable]">
+      {session.clip === null ? (
+        <div className="m-auto flex max-w-[32ch] flex-col items-center gap-3 text-center">
+          <span className="text-faint">
+            <IconHooks size={24} />
+          </span>
+          <p className="text-body font-medium">Three openings, ranked</p>
+          <p className="text-muted">
+            Hook Lab re-cuts the first 3 seconds of an advert three ways and ranks the previews.
+          </p>
+          <button type="button" className={button("secondary", "sm")} onClick={onOpenSample}>
+            Use the sample advert
+          </button>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-col gap-2">
+            <label htmlFor="brief" className={label}>
+              Brief
+            </label>
+            <textarea
+              id="brief"
+              rows={3}
+              value={session.brief}
+              onChange={(event) => session.setBrief(event.target.value)}
+              placeholder="What is the advert for, who is it for, and what is the offer?"
+              className={`${field} resize-y leading-[20px]`}
+            />
+            <button
+              type="button"
+              disabled={!idle}
+              onClick={onCut}
+              className={`${button(running ? "secondary" : "primary")} w-full ${running ? "disabled:opacity-100" : ""}`}
+            >
+              {running && <span className="spinner size-3.5" />}
+              {running
+                ? session.variants.length === 0
+                  ? "Writing three openings…"
+                  : `Cutting · ${done} of ${session.variants.length} done`
+                : hasRun
+                  ? "Cut 3 new hooks"
+                  : "Cut 3 hooks"}
             </button>
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-col gap-2">
-              <label htmlFor="brief" className={label}>
-                Brief
-              </label>
-              <textarea
-                id="brief"
-                rows={3}
-                value={session.brief}
-                onChange={(event) => session.setBrief(event.target.value)}
-                placeholder="What is the advert for, who is it for, and what is the offer?"
-                className={`${field} resize-y leading-[20px]`}
-              />
-              <button
-                type="button"
-                disabled={!idle}
-                onClick={onCut}
-                className={`${button(running ? "secondary" : "primary")} w-full ${running ? "disabled:opacity-100" : ""}`}
-              >
-                {running && <span className="spinner size-3.5" />}
-                {running
-                  ? session.variants.length === 0
-                    ? "Writing three openings…"
-                    : `Cutting · ${done} of ${session.variants.length} done`
-                  : hasRun
-                    ? "Cut 3 new hooks"
-                    : "Cut 3 hooks"}
-              </button>
-              {!running && !hasRun && (
-                <p className="text-meta text-faint">
-                  Takes about 3 minutes. The editor is busy while it runs.
-                </p>
-              )}
-            </div>
-            {saved && (
-              <p className="-mb-2 text-meta text-faint">Saved run from {savedAtText(saved.savedAt)}</p>
+            {!running && !hasRun && (
+              <p className="text-meta text-faint">Takes about 3 minutes. The editor is busy while it runs.</p>
             )}
-            <RankLine rankedBy={run.rankedBy} rationale={run.rationale} />
-            {running && session.variants.length === 0 && <Lanes />}
-            <ul className="flex flex-col gap-2">
-              {ordered.map((variant) => (
-                <li key={variant.id} ref={flip(variant.id)} className="enter">
-                  <VariantCard
-                    variant={variant}
-                    canUse={idle}
-                    applied={applied === variant.id}
-                    onUse={() => {
-                      session.applyVariant(variant.id, variant.label);
-                      setApplied(variant.id);
-                      toast({ tone: "ok", text: `${variant.label} is on the timeline` });
-                    }}
-                  />
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
+          </div>
+          {saved && <p className="-mb-2 text-meta text-faint">Saved run from {savedAtText(saved.savedAt)}</p>}
+          <RankLine rankedBy={run.rankedBy} rationale={run.rationale} />
+          {running && session.variants.length === 0 && <Lanes />}
+          <ul className="flex flex-col gap-2">
+            {ordered.map((variant) => (
+              <li key={variant.id} ref={flip(variant.id)} className="enter">
+                <VariantCard
+                  variant={variant}
+                  canUse={idle}
+                  applied={applied === variant.id}
+                  onUse={() => {
+                    session.applyVariant(variant.id, variant.label);
+                    setApplied(variant.id);
+                    toast({ tone: "ok", text: `${variant.label} is on the timeline` });
+                  }}
+                />
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   );
 }

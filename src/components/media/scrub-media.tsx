@@ -8,12 +8,14 @@ export function ScrubMedia({
   source,
   fit = "cover",
   sizes,
+  eager = false,
   children,
 }: {
   poster: string | undefined;
   source(): string;
   fit?: "cover" | "contain";
   sizes?: string;
+  eager?: boolean;
   children?: ReactNode;
 }) {
   const video = useRef<HTMLVideoElement>(null);
@@ -69,7 +71,7 @@ export function ScrubMedia({
 
   return (
     <div className="absolute inset-0" onPointerEnter={enter} onPointerMove={move} onPointerLeave={leave}>
-      {poster && <Picture src={poster} alt="" sizes={sizes} className={fitClass} />}
+      {poster && <Picture src={poster} alt="" sizes={sizes} eager={eager} className={fitClass} />}
       {src && (
         <video
           ref={video}

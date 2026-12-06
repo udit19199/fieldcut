@@ -2,15 +2,34 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { preload } from "react-dom";
 import type { GalleryItem } from "@/lib/contract";
 import { formatDuration } from "../format";
 import { IconRefresh, IconScissors } from "../icons";
+import { island } from "../island";
 import { ScrubMedia } from "../media/scrub-media";
 import { button } from "../ui";
 
 const ratio = (item: GalleryItem) => item.aspect.replace(":", " / ");
 
-const TAP_MS = 250;
+export type BeforeToggleProps = {
+  shown: boolean;
+  pinned: boolean;
+  onPinned(pinned: boolean): void;
+  onHolding(holding: boolean): void;
+};
+
+export const TOGGLE =
+  "press absolute top-2 right-2 h-7 touch-none rounded-full px-2.5 text-meta font-medium select-none";
+
+const BeforeToggle = island<BeforeToggleProps>(
+  () => import("./before-toggle"),
+  ({ shown }) => (
+    <button type="button" className={`${TOGGLE} bg-black/60 text-white`}>
+      {shown ? "Showing before" : "See before"}
+    </button>
+  ),
+);
 
 function Length({ seconds }: { seconds: number }) {
   return (
@@ -20,14 +39,19 @@ function Length({ seconds }: { seconds: number }) {
   );
 }
 
-function GeneratedCard({ item }: { item: GalleryItem }) {
+function GeneratedCard({ item, eager }: { item: GalleryItem; eager: boolean }) {
   return (
     <article className="group mb-5 break-inside-avoid">
       <div
         className="press-soft media-frame relative overflow-hidden rounded-xl bg-raised"
         style={{ aspectRatio: ratio(item) }}
       >
-        <ScrubMedia poster={item.poster} source={() => item.src} sizes="(max-width: 768px) 50vw, 360px">
+        <ScrubMedia
+          poster={item.poster}
+          source={() => item.src}
+          sizes="(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 360px"
+          eager={eager}
+        >
           <Length seconds={item.durationS} />
         </ScrubMedia>
       </div>
@@ -51,6 +75,8 @@ function GeneratedCard({ item }: { item: GalleryItem }) {
 
 function BeforeLayer({ src, shown }: { src: string; shown: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
+  const [wanted, setWanted] = useState(false);
+  if (shown && !wanted) setWanted(true);
 
   useEffect(() => {
     const element = video.current;
@@ -61,6 +87,7 @@ function BeforeLayer({ src, shown }: { src: string; shown: boolean }) {
     } else element.pause();
   }, [shown]);
 
+  if (!wanted) return null;
   return (
     <video
       ref={video}
@@ -68,16 +95,16 @@ function BeforeLayer({ src, shown }: { src: string; shown: boolean }) {
       muted
       loop
       playsInline
-      preload="metadata"
+      autoPlay
+      preload="auto"
       className={`pointer-events-none absolute inset-0 size-full bg-black object-cover transition-opacity duration-(--duration-exit) ${shown ? "opacity-100" : "opacity-0"}`}
     />
   );
 }
 
-function EditCard({ item, before }: { item: GalleryItem; before: string }) {
+function EditCard({ item, before, eager }: { item: GalleryItem; before: string; eager: boolean }) {
   const [holding, setHolding] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const pressed = useRef(0);
   const shown = holding || pinned;
 
   return (
@@ -86,33 +113,16 @@ function EditCard({ item, before }: { item: GalleryItem; before: string }) {
         className="press-soft media-frame relative overflow-hidden rounded-xl bg-raised"
         style={{ aspectRatio: ratio(item) }}
       >
-        <ScrubMedia poster={item.poster} source={() => item.src} sizes="(max-width: 768px) 50vw, 360px">
+        <ScrubMedia
+          poster={item.poster}
+          source={() => item.src}
+          sizes="(max-width: 768px) 50vw, (max-width: 1280px) 33vw, 360px"
+          eager={eager}
+        >
           <Length seconds={item.durationS} />
         </ScrubMedia>
         <BeforeLayer src={before} shown={shown} />
-        <button
-          type="button"
-          aria-pressed={pinned}
-          aria-live="polite"
-          title="Hold to see the source clip, or tap to keep it on"
-          onPointerDown={() => {
-            pressed.current = Date.now();
-            setHolding(true);
-          }}
-          onPointerUp={() => {
-            setHolding(false);
-            if (Date.now() - pressed.current < TAP_MS) setPinned(!pinned);
-          }}
-          onPointerCancel={() => setHolding(false)}
-          onPointerLeave={() => setHolding(false)}
-          onClick={(event) => {
-            if (event.detail === 0) setPinned(!pinned);
-          }}
-          onContextMenu={(event) => event.preventDefault()}
-          className={`press absolute top-2 right-2 h-7 touch-none rounded-full px-2.5 text-meta font-medium select-none ${shown ? "bg-white text-black" : "bg-black/60 text-white hover:bg-black/75"}`}
-        >
-          {shown ? "Showing before" : "See before"}
-        </button>
+        <BeforeToggle shown={shown} pinned={pinned} onPinned={setPinned} onHolding={setHolding} />
       </div>
       <div className="flex flex-col gap-2 px-0.5 pt-2.5">
         <blockquote className="line-clamp-3 text-label break-words" title={item.prompt}>
@@ -146,47 +156,69 @@ const COLUMNS: Record<number, string> = {
 export function GalleryGrid({ items }: { items: GalleryItem[] }) {
   return (
     <div className={`gap-3 ${COLUMNS[items.length] ?? "columns-2 md:columns-3 xl:columns-4"}`}>
-      {items.map((item) =>
+      {items.map((item, index) =>
         item.kind !== "edit" ? (
-          <GeneratedCard key={item.id} item={item} />
+          <GeneratedCard key={item.id} item={item} eager={index < 4} />
         ) : (
-          item.before && <EditCard key={item.id} item={item} before={item.before} />
+          item.before && <EditCard key={item.id} item={item} before={item.before} eager={index < 4} />
         ),
       )}
     </div>
   );
 }
 
+const SKELETON = ["16 / 9", "9 / 16", "16 / 9", "16 / 9", "16 / 9", "9 / 16", "16 / 9", "9 / 16"];
+
+function GallerySkeleton() {
+  return (
+    <div aria-hidden="true" className="columns-2 gap-3 md:columns-3 xl:columns-4">
+      {SKELETON.map((ratio, index) => (
+        <div key={`${ratio}-${String(index)}`} className="mb-5 break-inside-avoid">
+          <div className="shimmer rounded-xl" style={{ aspectRatio: ratio }} />
+          <div className="flex flex-col gap-1.5 px-0.5 pt-2.5">
+            <div className="h-3 w-4/5 rounded bg-raised" />
+            <div className="h-2.5 w-1/2 rounded bg-raised" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const SOURCE = "/samples/gallery.json";
+
 export function Gallery() {
-  const [items, setItems] = useState<GalleryItem[]>([]);
+  const [items, setItems] = useState<GalleryItem[] | null>(null);
+  preload(SOURCE, { as: "fetch", crossOrigin: "anonymous" });
 
   useEffect(() => {
-    fetch("/samples/gallery.json", { cache: "no-store" })
+    fetch(SOURCE)
       .then((response) => (response.ok ? (response.json() as Promise<GalleryItem[]>) : []))
       .then(setItems, () => setItems([]));
   }, []);
 
-  if (items.length === 0) return null;
-  const edits = items.filter((item) => item.kind === "edit").length;
+  if (items?.length === 0) return null;
+  const all = items ?? [];
+  const edits = all.filter((item) => item.kind === "edit").length;
   const counts = [
     edits > 0 ? `${edits} ${edits === 1 ? "edit" : "edits"} by the agent` : null,
-    items.length > edits ? `${items.length - edits} generated` : null,
+    all.length > edits ? `${all.length - edits} generated` : null,
   ]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <section aria-labelledby="gallery" className="fade-in">
+    <section aria-labelledby="gallery" aria-busy={items === null}>
       <div className="mb-3 flex flex-col gap-1 md:flex-row md:items-baseline md:justify-between">
         <h2 id="gallery" className="text-h2">
           From the gallery
         </h2>
         <span className="text-label text-faint tnum">
           {counts}
-          <span className="max-md:hidden"> · hover to preview</span>
+          {items && <span className="max-md:hidden"> · hover to preview</span>}
         </span>
       </div>
-      <GalleryGrid items={items} />
+      {items ? <GalleryGrid items={items} /> : <GallerySkeleton />}
     </section>
   );
 }

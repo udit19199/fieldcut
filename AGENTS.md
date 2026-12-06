@@ -23,6 +23,7 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - Jank: load `animation-performance` when an animation drops frames.
 - Audit: load `web-design-guidelines` when reviewing UI for accessibility, forms or focus.
 - React: load `vercel-react-best-practices` for data fetching or bundle size, `vercel-composition-patterns` when a component's props multiply.
+- Controls: load `ui-sdk` before building or changing any menu, popover, dialog, tabs, list or other interactive control; they come from `@ui-sdk/react`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
