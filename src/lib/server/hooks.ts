@@ -50,6 +50,8 @@ const RESULT_SCHEMAS: Record<HookTool, ObjectSchema> = {
   compare_hooks: object({ winner, reasoning: text }),
 };
 
+export const isHookTool = (tool: string): tool is HookTool => Object.hasOwn(RESULT_SCHEMAS, tool);
+
 const SYSTEM =
   "You judge and write the first three seconds of short-form video ads. Reply with one JSON object and no other text.";
 

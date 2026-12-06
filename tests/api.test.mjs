@@ -386,6 +386,15 @@ test("hooks: an MCP HTTP failure falls back", async () => {
   assert.equal(json.ranker, "open-model");
 });
 
+test("hooks: a tool that is not a known AttentionGrab tool is refused before any upstream call", async () => {
+  seen.mcp.length = 0;
+  seen.opencode.length = 0;
+  for (const tool of ["delete_account", "toString", "__proto__", undefined]) {
+    assert.equal((await hookCall({ tool, brief: "x" })).status, 400);
+  }
+  assert.equal(seen.mcp.length + seen.opencode.length, 0);
+});
+
 test("hooks: 20 per IP per day", async () => {
   upstream.mcp = () => [200, mcpReply({ winner: "A", reasoning: "x" })];
   const ip = newIp();
