@@ -39,7 +39,7 @@ export function StartRow() {
               <span className="truncate text-meta text-faint max-md:hidden">{entry.line}</span>
             </span>
             <span className="text-faint opacity-0 transition-opacity duration-(--duration-exit) group-hover:opacity-100">
-              <IconArrowRight size={16} />
+              <IconArrowRight />
             </span>
           </Link>
         </li>

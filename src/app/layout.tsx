@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Inter } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 import { Rail } from "@/components/rail";
 import { CommandMenu } from "@/components/shell/command-menu";
@@ -9,7 +9,6 @@ import { Warmup } from "@/components/shell/warm";
 import { filmcraftAssets } from "./filmcraft-assets";
 import "./globals.css";
 
-const sans = Inter({ subsets: ["latin"], variable: "--font-inter", axes: ["opsz"] });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
 
 export const metadata: Metadata = {
@@ -18,14 +17,14 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#07070a",
+  themeColor: "#0c0c0e",
   viewportFit: "cover",
   colorScheme: "dark",
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={mono.variable}>
       <body className="min-h-dvh bg-bg text-text">
         <SkipLink />
         <Rail />

@@ -11,10 +11,10 @@ export default function HintView({ label, shortcut, children }: HintProps) {
         side="bottom"
         sideOffset={6}
         collisionPadding={8}
-        className="pop flex items-center gap-1.5 rounded-md bg-pressed px-2 py-1 text-meta text-text shadow-[var(--shadow-float)] data-instant:transition-none"
+        className="pop float flex items-center gap-1.5 rounded-sm px-2 py-1 text-meta text-text data-instant:transition-none"
       >
         {label}
-        {shortcut && <TooltipShortcut aria-hidden="true" className="font-mono text-[11px] text-muted" />}
+        {shortcut && <TooltipShortcut aria-hidden="true" className="font-mono text-meta text-muted" />}
       </TooltipContent>
     </Tooltip>
   );

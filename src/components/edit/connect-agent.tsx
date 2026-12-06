@@ -26,7 +26,7 @@ const AgentPopover = island<AgentPopoverProps>(
       aria-label="Connect an agent"
       className={`${TRIGGER} ${connected ? "text-text" : "text-muted"}`}
     >
-      <IconPlug size={16} />
+      <IconPlug />
       Agent
     </button>
   ),

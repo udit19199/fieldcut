@@ -65,7 +65,7 @@ function GeneratedCard({ item, eager }: { item: GalleryItem; eager: boolean }) {
           </p>
         </div>
         <Link href={`/create?from=${encodeURIComponent(item.id)}`} className={button("secondary", "xs")}>
-          <IconRefresh size={14} />
+          <IconRefresh />
           Recreate
         </Link>
       </div>
@@ -136,7 +136,7 @@ function EditCard({ item, before, eager }: { item: GalleryItem; before: string; 
             Edited by {item.model} · {formatDuration(item.durationS)}
           </p>
           <Link href={`/edit?gallery=${encodeURIComponent(item.id)}`} className={button("secondary", "xs")}>
-            <IconScissors size={14} />
+            <IconScissors />
             Try this edit
           </Link>
         </div>

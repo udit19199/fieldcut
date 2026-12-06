@@ -70,34 +70,34 @@ export default function CommandPalette({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogBackdrop className="fixed inset-0 bg-[rgb(3_3_5/0.6)] transition-opacity duration-(--duration-pop) data-ending-style:opacity-0 data-starting-style:opacity-0" />
+      <DialogBackdrop className="fixed inset-0 bg-[rgb(3_3_5/0.6)]" />
       <DialogContent
         keepMounted
-        className="pop fixed inset-x-0 top-[12dvh] mx-auto w-[min(92vw,560px)] text-text outline-none [--transform-origin:top]"
+        className="fixed inset-x-0 top-[12dvh] mx-auto w-[min(92vw,560px)] text-text outline-none"
       >
         <DialogTitle className="sr-only">Command menu</DialogTitle>
         <Command
           query={query}
           onQueryChange={setQuery}
           onAction={run}
-          className="float flex flex-col overflow-hidden rounded-2xl"
+          className="float flex flex-col overflow-hidden rounded-lg"
         >
           <div className="flex h-12 items-center gap-2.5 border-b border-line px-4 text-muted">
-            <IconSearch size={16} />
+            <IconSearch />
             <CommandInput
               aria-label="Search pages and actions"
               placeholder="Search pages and actions…"
-              className="h-full min-w-0 flex-1 bg-transparent text-base text-text outline-none placeholder:text-faint md:text-body"
+              className="h-full min-w-0 flex-1 bg-transparent text-field text-text outline-none placeholder:text-faint md:text-body"
             />
             <span className={kbd}>esc</span>
           </div>
           <CommandEmpty className="hidden px-3 py-6 text-center text-muted data-empty:block">
             No page or action matches.
           </CommandEmpty>
-          <CommandList className="max-h-[min(60dvh,420px)] overflow-y-auto p-1.5 empty:hidden">
+          <CommandList className="max-h-[min(60dvh,420px)] overflow-y-auto p-1 empty:hidden">
             {grouped(all).map((group) => (
               <CommandGroup key={group.name}>
-                <CommandGroupLabel className="px-2.5 pt-2.5 pb-1.5 text-caps font-medium text-faint uppercase">
+                <CommandGroupLabel className="px-2.5 pt-3 pb-1 text-tag text-muted">
                   {group.name}
                 </CommandGroupLabel>
                 {group.entries.map((entry) => (
@@ -105,7 +105,7 @@ export default function CommandPalette({
                     key={entry.id}
                     value={entry.id}
                     label={entry.label}
-                    className="flex h-10 cursor-default items-center justify-between gap-3 rounded-lg px-2.5 text-muted data-highlighted:bg-pressed data-highlighted:text-text"
+                    className="flex h-10 cursor-default items-center justify-between gap-3 rounded-sm px-2.5 text-meta text-soft data-highlighted:bg-hover data-highlighted:text-text"
                   >
                     <span className="truncate">{entry.label}</span>
                     {entry.keys && <span className={kbd}>{entry.keys}</span>}

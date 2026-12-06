@@ -66,13 +66,13 @@ export function PendingTile({ job }: { job: Job }) {
               onClick={() => dismissJob(job.id)}
               className="press hit absolute top-3 right-3 flex size-7 items-center justify-center rounded-md bg-black/50 text-muted backdrop-blur-sm hover:bg-black/70 hover:text-text"
             >
-              <IconX size={16} />
+              <IconX />
             </CardGridItem>
           </>
         ) : (
           <div className="absolute inset-0 flex flex-col gap-1.5 p-3">
             <span className="flex items-center gap-1.5 text-meta font-medium text-danger">
-              <IconX size={14} />
+              <IconX />
               Failed
             </span>
             <p className="line-clamp-2 text-meta break-words text-muted" title={job.error}>
@@ -85,7 +85,7 @@ export function PendingTile({ job }: { job: Job }) {
                 className={button("secondary", "xs")}
                 onClick={() => retryJob(job.id)}
               >
-                <IconRefresh size={14} />
+                <IconRefresh />
                 Retry
               </CardGridItem>
               <CardGridItem

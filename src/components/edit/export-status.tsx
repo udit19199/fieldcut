@@ -67,11 +67,11 @@ export function ExportPanel({ session }: { session: EditSession }) {
           <div className="flex items-center gap-2">
             <p className="mr-auto text-label font-medium">Export ready</p>
             <button type="button" className={button("ghost", "sm")} onClick={session.exportMp4}>
-              <IconRefresh size={14} />
+              <IconRefresh />
               Export again
             </button>
             <a href={session.exportUrl} download="fieldcut-export.mp4" className={button("primary", "sm")}>
-              <IconDownload size={16} />
+              <IconDownload />
               Download
             </a>
           </div>
@@ -93,7 +93,7 @@ export function ExportPanel({ session }: { session: EditSession }) {
             onClick={session.exportMp4}
             className={`${button("primary")} w-full`}
           >
-            <IconDownload size={16} />
+            <IconDownload />
             Export MP4
           </button>
           <p className="text-meta text-faint">

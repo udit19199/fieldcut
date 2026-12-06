@@ -71,7 +71,7 @@ export function EmptyEditor({
             <span className="text-caps font-medium text-white/70 uppercase">Sample advert · 0:20</span>
             <span className="flex items-center gap-1.5 text-body font-medium text-white">
               Try the sample advert
-              <IconArrowRight size={16} />
+              <IconArrowRight />
             </span>
           </span>
         </button>
@@ -81,7 +81,7 @@ export function EmptyEditor({
             className="flex h-32 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong px-6 text-center hover:bg-surface data-dragging:border-accent data-dragging:bg-accent/10 sm:aspect-[4/3] sm:h-auto"
           >
             <span className="text-faint">
-              <IconUpload size={24} />
+              <IconUpload />
             </span>
             <span className="text-body font-medium pointer-coarse:hidden">Drop a video</span>
             <span className="text-meta text-muted pointer-coarse:hidden">or click to choose a file</span>

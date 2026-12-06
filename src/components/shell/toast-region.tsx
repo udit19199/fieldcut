@@ -19,7 +19,8 @@ export function show({ text, tone, action }: ToastInput) {
   });
 }
 
-const ACTION = "press shrink-0 rounded-md px-2 py-1 text-label font-medium text-text hover:bg-pressed";
+const ACTION =
+  "press flex h-7 shrink-0 items-center rounded-sm border border-line px-2 text-meta font-medium text-text hover:border-line-strong hover:bg-hover";
 
 export default function Region() {
   return (
@@ -33,9 +34,9 @@ export default function Region() {
       {(item) => {
         const { href } = (item.data ?? {}) as Extra;
         return (
-          <Toast className="toast float flex items-center gap-2.5 rounded-xl px-3.5 py-3 text-label">
-            <span className={`self-start pt-0.5 ${item.type === "error" ? "text-danger" : "text-text"}`}>
-              {item.type === "error" ? <IconX size={16} /> : <IconCheck size={16} />}
+          <Toast className="toast float flex items-center gap-2.5 rounded-lg py-2.5 pr-2.5 pl-3.5 text-meta">
+            <span className={`self-start pt-0.5 ${item.type === "error" ? "text-danger" : "text-success"}`}>
+              {item.type === "error" ? <IconX /> : <IconCheck />}
             </span>
             <ToastTitle className="line-clamp-3 min-w-0 flex-1 break-words" />
             {item.action && (

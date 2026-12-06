@@ -53,7 +53,7 @@ const ModelTools = memo(function ModelTools({
         label={userKey ? "Own model key saved" : "Use your own model key"}
         title="OpenCode Go key"
         triggerClass={`${chip(false)} w-8 justify-center px-0 ${userKey ? "text-accent" : ""}`}
-        trigger={<IconKey size={16} />}
+        trigger={<IconKey />}
       >
         <KeyField
           label="Your OpenCode Go key"
@@ -129,7 +129,7 @@ function Composer({
                 onClick={session.stop}
                 className={`${button("secondary", "sm")} ml-auto w-8 px-0`}
               >
-                <IconStop size={14} />
+                <IconStop />
               </button>
             </Hint>
           ) : (
@@ -139,7 +139,7 @@ function Composer({
                 disabled={disabled || exporting}
                 className={`${button(ready ? "primary" : "secondary", "sm")} ml-auto w-8 px-0`}
               >
-                <IconSend size={16} />
+                <IconSend />
               </button>
             </Hint>
           )}

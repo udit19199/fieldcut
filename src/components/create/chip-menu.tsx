@@ -50,7 +50,7 @@ export default function ChipMenuView({
         align="start"
         sideOffset={8}
         collisionPadding={12}
-        className={`pop float m-0 flex max-h-[min(50dvh,var(--available-height))] flex-col overflow-y-auto rounded-xl border-0 p-1 text-text ${width}`}
+        className={`pop float m-0 flex max-h-[min(50dvh,var(--available-height))] flex-col overflow-y-auto rounded-lg p-1 text-text ${width}`}
       >
         {groupsOf(options).map((group) => (
           <MenuRadioGroup
@@ -60,9 +60,7 @@ export default function ChipMenuView({
             onValueChange={choose}
           >
             {group.name && (
-              <MenuGroupLabel className="px-2.5 pt-2 pb-1 text-caps font-medium text-faint uppercase">
-                {group.name}
-              </MenuGroupLabel>
+              <MenuGroupLabel className="px-2.5 pt-2 pb-1 text-tag text-muted">{group.name}</MenuGroupLabel>
             )}
             {group.options.map((option) => (
               <MenuRadioItem
@@ -70,14 +68,12 @@ export default function ChipMenuView({
                 value={String(option.value)}
                 label={option.label}
                 closeOnSelect
-                className="flex h-8 w-full cursor-default items-center gap-2 rounded-lg px-2.5 text-left text-label text-muted outline-offset-[-2px] data-checked:text-text data-highlighted:bg-pressed data-highlighted:text-text"
+                className="flex h-8 w-full cursor-default items-center gap-2 rounded-sm px-2.5 text-left text-meta text-soft outline-offset-[-2px] data-checked:text-text data-highlighted:bg-hover data-highlighted:text-text"
               >
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                {option.hint && (
-                  <span className="shrink-0 font-mono text-meta text-faint tnum">{option.hint}</span>
-                )}
-                <MenuItemIndicator keepMounted className="text-accent data-unchecked:invisible">
-                  <IconCheck size={14} />
+                {option.hint && <span className="shrink-0 text-tag text-muted">{option.hint}</span>}
+                <MenuItemIndicator keepMounted className="text-text data-unchecked:invisible">
+                  <IconCheck />
                 </MenuItemIndicator>
               </MenuRadioItem>
             ))}

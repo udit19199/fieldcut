@@ -9,7 +9,7 @@ import {
 } from "@ui-sdk/react/popover";
 import { useEffect, useState } from "react";
 import { IconCheck, IconPlug, IconRefresh } from "../icons";
-import { button, label } from "../ui";
+import { button } from "../ui";
 import { type AgentPopoverProps, TRIGGER } from "./connect-agent";
 
 function CopyLine({ name, text }: { name: string; text: string }) {
@@ -23,7 +23,7 @@ function CopyLine({ name, text }: { name: string; text: string }) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className={label}>{name}</span>
+      <span className="text-meta text-muted">{name}</span>
       <div className="flex h-9 items-center gap-1 rounded-lg bg-raised pr-1 pl-2.5 shadow-[inset_0_0_0_1px_var(--color-line-2)]">
         <code className="min-w-0 flex-1 truncate font-mono text-[11px] leading-4 text-muted" title={text}>
           {text}
@@ -34,7 +34,7 @@ function CopyLine({ name, text }: { name: string; text: string }) {
           className={`${button("secondary", "xs")} w-[60px]`}
           aria-label={`Copy the ${name} line`}
         >
-          {copied ? <IconCheck size={14} /> : "Copy"}
+          {copied ? <IconCheck /> : "Copy"}
         </button>
       </div>
     </div>
@@ -48,7 +48,7 @@ export default function AgentPopover({ connected, tone, state, url, onReset }: A
         aria-label="Connect an agent"
         className={`${TRIGGER} ${connected ? "text-text" : "text-muted"}`}
       >
-        <IconPlug size={16} />
+        <IconPlug />
         Agent
         {connected && <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />}
       </PopoverTrigger>
@@ -81,7 +81,7 @@ export default function AgentPopover({ connected, tone, state, url, onReset }: A
           title="The current link stops working"
           className={`${button("ghost", "xs")} -ml-1 self-start`}
         >
-          <IconRefresh size={14} />
+          <IconRefresh />
           New link
         </button>
       </PopoverContent>

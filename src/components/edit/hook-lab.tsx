@@ -7,7 +7,7 @@ import type { EditSession } from "@/lib/session";
 import { IconCheck, IconChevron, IconHooks, IconX } from "../icons";
 import { Picture } from "../picture";
 import { toast } from "../shell/toasts";
-import { button, field, label } from "../ui";
+import { button, field } from "../ui";
 import type { RestoredRun } from "./saved-run";
 import { StatusIcon } from "./status-icon";
 import { useFlip } from "./use-flip";
@@ -50,7 +50,7 @@ function Preview({ variant }: { variant: HookVariant }) {
       )}
       {variant.status === "failed" && (
         <span className="absolute inset-0 flex items-center justify-center text-danger">
-          <IconX size={16} />
+          <IconX />
         </span>
       )}
     </div>
@@ -162,7 +162,7 @@ function VariantCard({
               onClick={onUse}
               className={`${button(top && !applied ? "primary" : "secondary", "sm")} flex-1`}
             >
-              {applied && <IconCheck size={14} />}
+              {applied && <IconCheck />}
               {applied ? "On the timeline" : "Use this cut"}
             </button>
           )}
@@ -170,7 +170,7 @@ function VariantCard({
             <CollapsibleTrigger className={`${button("ghost", "sm")} group/details gap-1 px-2.5`}>
               Details
               <span className="transition-transform duration-(--duration) group-data-open/details:rotate-180">
-                <IconChevron size={14} />
+                <IconChevron />
               </span>
             </CollapsibleTrigger>
           )}
@@ -220,7 +220,6 @@ function Why({ text }: { text: string }) {
   const rest = sentences.slice(WHY_SHOWN);
   return (
     <Collapsible className="flex flex-col gap-1">
-      <p className={label}>Why</p>
       <Sentences items={sentences.slice(0, WHY_SHOWN)} />
       {rest.length > 0 && (
         <>
@@ -233,7 +232,7 @@ function Why({ text }: { text: string }) {
             <span className="group-data-open/why:hidden">Show {rest.length} more</span>
             <span className="hidden group-data-open/why:inline">Show less</span>
             <span className="transition-transform duration-(--duration) group-data-open/why:rotate-180">
-              <IconChevron size={14} />
+              <IconChevron />
             </span>
           </CollapsibleTrigger>
         </>
@@ -308,7 +307,7 @@ export function HookLab({
       {session.clip === null ? (
         <div className="m-auto flex max-w-[32ch] flex-col items-center gap-3 text-center">
           <span className="text-faint">
-            <IconHooks size={24} />
+            <IconHooks />
           </span>
           <p className="text-body font-medium">Three openings, ranked</p>
           <p className="text-muted">
@@ -321,7 +320,7 @@ export function HookLab({
       ) : (
         <>
           <div className="flex flex-col gap-2">
-            <label htmlFor="brief" className={label}>
+            <label htmlFor="brief" className="sr-only">
               Brief
             </label>
             <textarea

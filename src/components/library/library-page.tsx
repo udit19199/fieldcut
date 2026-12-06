@@ -51,7 +51,7 @@ export default function LibraryPage() {
           <span className="text-muted tnum">{clips && clips.length > 0 ? clips.length : ""}</span>
         </div>
         <PickFiles className={button("primary", "sm")}>
-          {uploading > 0 ? <span className="spinner size-3.5" /> : <IconUpload size={16} />}
+          {uploading > 0 ? <span className="spinner size-3.5" /> : <IconUpload />}
           Upload
         </PickFiles>
       </header>
@@ -66,7 +66,7 @@ export default function LibraryPage() {
             className="flex min-h-[360px] flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line-strong px-6 text-center group-data-dragging/files:border-accent group-data-dragging/files:bg-accent/10"
           >
             <span className="text-faint">
-              <IconUpload size={24} />
+              <IconUpload />
             </span>
             <span className="text-h2 pointer-coarse:hidden">Drop a video here</span>
             <span className="hidden text-h2 pointer-coarse:inline">No clips yet</span>

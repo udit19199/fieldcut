@@ -50,7 +50,7 @@ function Plan({ entries, ticked, running }: { entries: string[]; ticked: number;
               <span
                 className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[5px] transition-colors duration-(--duration) ${done ? "bg-accent text-accent-ink" : "shadow-[inset_0_0_0_1px_var(--color-line-strong)]"}`}
               >
-                {done && <IconCheck size={12} />}
+                {done && <IconCheck />}
                 {current && <StatusIcon status="running" size={12} />}
               </span>
               <span className={done ? "text-muted" : "text-text"}>{entry}</span>
@@ -100,7 +100,7 @@ export const Item = memo(function Item({
     case "undone":
       return (
         <p className="enter flex items-center gap-2 px-1 text-meta text-faint">
-          <IconUndo size={14} />
+          <IconUndo />
           <span className="min-w-0 break-words">Undone: {item.text}</span>
         </p>
       );
@@ -109,7 +109,7 @@ export const Item = memo(function Item({
         <div className="enter flex flex-col gap-2 rounded-xl bg-danger/10 px-3 py-2.5">
           <p className="flex gap-2 break-words text-danger">
             <span className="mt-0.5">
-              <IconX size={16} />
+              <IconX />
             </span>
             {item.text}
           </p>
@@ -119,7 +119,7 @@ export const Item = memo(function Item({
               className={`${button("secondary", "xs")} ml-6 self-start`}
               onClick={() => onRetry(retry)}
             >
-              <IconRefresh size={14} />
+              <IconRefresh />
               Try again
             </button>
           )}

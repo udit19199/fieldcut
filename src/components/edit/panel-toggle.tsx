@@ -14,7 +14,7 @@ export default function PanelToggle({ open, onToggle }: { open: boolean; onToggl
         onPressedChange={onToggle}
         className={`${button("ghost", "sm")} ${PANEL_BUTTON}`}
       >
-        <IconSidebar size={16} />
+        <IconSidebar />
       </Toggle>
     </Hint>
   );

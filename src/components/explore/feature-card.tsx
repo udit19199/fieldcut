@@ -55,7 +55,7 @@ export function FeatureCard({ facts }: { facts: SampleFacts | null }) {
       <div className="mt-auto flex max-w-xl flex-col gap-3 p-5 md:my-auto md:px-8 md:py-6">
         <p className="flex items-center gap-2 text-caps font-medium text-white/70 uppercase tnum">
           <span className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-2 py-1 text-white backdrop-blur-sm">
-            <IconHooks size={12} />
+            <IconHooks />
             Hook Lab
           </span>
           <span className="hidden sm:inline">
@@ -74,7 +74,7 @@ export function FeatureCard({ facts }: { facts: SampleFacts | null }) {
         <div className="flex flex-wrap gap-2">
           <Link href="/edit?sample=car-fragrance&lab=1" className={button("primary")}>
             Cut 3 hooks
-            <IconArrowRight size={16} />
+            <IconArrowRight />
           </Link>
           <Link
             href="/edit?sample=car-fragrance"

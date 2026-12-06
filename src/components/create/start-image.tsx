@@ -60,12 +60,12 @@ export function StartImage({
             onClick={() => onChange(null)}
             className="press flex size-6 items-center justify-center rounded-md text-faint hover:text-text"
           >
-            <IconX size={14} />
+            <IconX />
           </button>
         </span>
       ) : (
         <button type="button" className={chip(false)} onClick={() => setOpen(true)}>
-          <IconPaperclip size={16} />
+          <IconPaperclip />
           Start image
         </button>
       )}
@@ -78,7 +78,7 @@ export function StartImage({
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-h2">Start image</h2>
             <PickFiles className={button("primary", "sm")}>
-              <IconUpload size={16} />
+              <IconUpload />
               Upload an image
             </PickFiles>
           </div>
@@ -88,7 +88,7 @@ export function StartImage({
               label="Choose an image"
               className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong text-center text-muted data-dragging:border-accent data-dragging:bg-accent/10"
             >
-              <IconUpload size={24} />
+              <IconUpload />
               Drop an image here, or make one with FLUX 2
             </DropBox>
           ) : (

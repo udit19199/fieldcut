@@ -17,7 +17,7 @@ const PanelToggle = island<{ open: boolean; onToggle(): void }>(
       onClick={onToggle}
       className={`${button("ghost", "sm")} ${PANEL_BUTTON} ${open ? "text-text" : ""}`}
     >
-      <IconSidebar size={16} />
+      <IconSidebar />
     </button>
   ),
 );
@@ -87,7 +87,7 @@ export function ContextBar({
                 onClick={session.undo}
                 className={`${button("ghost", "sm")} w-8 px-0`}
               >
-                <IconUndo size={16} />
+                <IconUndo />
               </button>
             </Hint>
             <button
@@ -96,7 +96,7 @@ export function ContextBar({
               onClick={onExport}
               className={`${button("primary", "sm")} min-w-[88px]`}
             >
-              {exporting ? <span className="spinner size-3.5" /> : <IconDownload size={16} />}
+              {exporting ? <span className="spinner size-3.5" /> : <IconDownload />}
               {exporting ? <span className="tnum">{percent}%</span> : "Export"}
             </button>
           </>

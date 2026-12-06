@@ -68,7 +68,7 @@ export function ClipCard({
           )}
           {!isImage && (
             <span className="pointer-events-none absolute top-2 right-2 flex items-center gap-1 rounded-md bg-black/60 px-1.5 py-1 text-meta font-medium text-white opacity-0 backdrop-blur-sm transition-opacity duration-(--duration-exit) group-hover:opacity-100">
-              <IconScissors size={14} />
+              <IconScissors />
               Open in editor
             </span>
           )}
@@ -89,7 +89,7 @@ export function ClipCard({
           onBlur={() => setConfirming(false)}
           onClick={() => (confirming ? onRemove(clip.id) : setConfirming(true))}
         >
-          {confirming ? "Remove" : <IconTrash size={16} />}
+          {confirming ? "Remove" : <IconTrash />}
         </CardGridItem>
       </div>
     </article>

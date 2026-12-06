@@ -21,7 +21,7 @@ const StartImage = island<ComponentProps<typeof StartImageView>>(
   () => import("./start-image").then((module) => ({ default: module.StartImage })),
   () => (
     <button type="button" className={chip(false)}>
-      <IconPaperclip size={16} />
+      <IconPaperclip />
       Start image
     </button>
   ),
@@ -188,7 +188,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
         {!isImage && (
           <ChipMenu
             label="Camera move"
-            icon={<IconCamera size={16} />}
+            icon={<IconCamera />}
             display={preset?.label ?? "Camera"}
             options={[
               { value: "", label: "No camera move" },
@@ -209,7 +209,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           triggerClass={`${chip(false)} relative`}
           trigger={
             <>
-              <IconKey size={16} />
+              <IconKey />
               <span className="hidden sm:inline">fal key</span>
               <span
                 aria-hidden="true"

@@ -84,7 +84,7 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
           className="press hit flex size-8 shrink-0 items-center justify-center rounded-full bg-text text-bg"
           onClick={toggle}
         >
-          {playing ? <IconPause size={16} /> : <IconPlay size={16} />}
+          {playing ? <IconPause /> : <IconPlay />}
         </button>
         <Slider
           value={time}
