@@ -5,11 +5,11 @@ import { frameChrome } from "@/lib/filmcraft/workspace";
 import type { EditSession } from "@/lib/session";
 import { island } from "../island";
 import type { Warmth } from "../shell/warm";
+import { useHydrated } from "../store";
 import { type Boot, BootCard, StageSkeleton } from "./editor-boot";
 import type { EmptyEditor as EmptyEditorView } from "./empty-editor";
 import { PhonePreview } from "./phone-preview";
 import { holdFrameFocus } from "./use-frame-focus";
-import { useHydrated } from "./use-hydrated";
 import type { useParamLoader } from "./use-param-loader";
 
 const EmptyEditor = island<ComponentProps<typeof EmptyEditorView>>(

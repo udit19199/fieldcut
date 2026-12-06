@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { Suspense, use, useCallback, useState, useSyncExternalStore } from "react";
+import { Suspense, use, useCallback, useState } from "react";
 import { preload } from "react-dom";
 import type { GalleryItem } from "@/lib/contract";
+import { recreate } from "../create/settings";
 import { formatDuration } from "../format";
 import { IconRefresh, IconScissors } from "../icons";
 import { IntentLink } from "../intent-link";
 import { island } from "../island";
 import { ScrubMedia } from "../media/scrub-media";
+import { useHydrated } from "../store";
 import { button, tag } from "../ui";
 import { GALLERY, galleryItems } from "./gallery-data";
 
@@ -65,7 +67,7 @@ function GeneratedCard({ item, eager }: { item: GalleryItem; eager: boolean }) {
         <h3 className="min-w-0 flex-1 truncate text-meta text-soft" title={item.prompt}>
           {item.title}
         </h3>
-        <Link href={`/create?from=${encodeURIComponent(item.id)}`} className={button("secondary", "xs")}>
+        <Link href="/create" onClick={() => recreate(item)} className={button("secondary", "xs")}>
           <IconRefresh />
           Recreate
         </Link>
@@ -181,8 +183,6 @@ function GallerySkeleton() {
   );
 }
 
-const idle = () => () => undefined;
-
 function Loaded({ pending }: { pending: Promise<GalleryItem[]> }) {
   const items = use(pending);
   return items.length > 0 && <GallerySection items={items} />;
@@ -190,7 +190,7 @@ function Loaded({ pending }: { pending: Promise<GalleryItem[]> }) {
 
 export function Gallery() {
   preload(GALLERY, { as: "fetch", crossOrigin: "anonymous" });
-  const pending = useSyncExternalStore(idle, galleryItems, () => null);
+  const pending = useHydrated() ? galleryItems() : null;
   const loading = <GallerySection items={null} />;
   if (!pending) return loading;
   return (

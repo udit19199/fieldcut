@@ -28,10 +28,14 @@ export function useStore<T>(store: Store<T>): T {
   return useSyncExternalStore(store.subscribe, store.get, () => store.initial);
 }
 
-const nothing = () => null;
+const still = () => () => undefined;
 
-export function useSubscription(subscribe: () => () => void) {
-  useSyncExternalStore(subscribe, nothing, nothing);
+export function useHydrated(): boolean {
+  return useSyncExternalStore(
+    still,
+    () => true,
+    () => false,
+  );
 }
 
 export function useClock(step: number, ticking = true): number {

@@ -5,8 +5,7 @@ import type { EditSession } from "@/lib/session";
 import { timeAgo } from "../format";
 import { IconPlug } from "../icons";
 import { island } from "../island";
-import { useClock } from "../store";
-import { useHydrated } from "./use-hydrated";
+import { useClock, useHydrated } from "../store";
 
 export type AgentPopoverProps = {
   connected: boolean;
