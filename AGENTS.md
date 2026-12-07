@@ -19,11 +19,12 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - No comments, no defensive code, no `any`. Commit by named path. No `Co-Authored-By` lines.
 
 ## Interface work
+- Direction: load `fieldcut-design` before any UI change or UI review, and name it in every subagent brief that touches UI.
 - Polish: load `emil-design-eng` or `craft-design-engineering` when styling or reviewing a component's interaction, motion, type or colour.
 - Jank: load `animation-performance` when an animation drops frames.
 - Audit: load `web-design-guidelines` when reviewing UI for accessibility, forms or focus.
 - React: load `vercel-react-best-practices` for data fetching or bundle size, `vercel-composition-patterns` when a component's props multiply.
-- Controls: load `ui-sdk` before building or changing any menu, popover, dialog, tabs, list or other interactive control; they come from `@ui-sdk/react`.
+- Controls: use the components from ui-sdk.dev (`@ui-sdk/react`) instead of custom code. Load `ui-sdk` before building or changing any menu, popover, dialog, tabs, list or other interactive control.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
