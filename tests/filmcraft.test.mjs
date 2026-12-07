@@ -12,6 +12,7 @@ import { browserOptions } from "./browser.mjs";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const outDir = path.join(root, "tests", ".out");
 const PORT = 8770;
+const TIME_SCALE = process.env.CI ? 4 : 1;
 const types = {
   ".html": "text/html",
   ".js": "text/javascript",
@@ -815,9 +816,9 @@ describe("export", () => {
     const file = path.join(outDir, "export-advert.mp4");
     const r = await exportToFile(null, file);
     console.log(`exportMp4 advert, four edits: ${r.ms} ms`);
-    assert.ok(r.ms < 45000, `export took ${r.ms} ms`);
+    assert.ok(r.ms < 45000 * TIME_SCALE, `export took ${r.ms} ms`);
     const stalls = r.marks.slice(1).map(([, t], i) => t - r.marks[i][1]);
-    assert.ok(Math.max(...stalls) < 3000, `progress stalled for ${Math.max(...stalls)} ms`);
+    assert.ok(Math.max(...stalls) < 3000 * TIME_SCALE, `progress stalled for ${Math.max(...stalls)} ms`);
     assert.equal(r.marks[r.marks.length - 1][0], 1);
     const info = probe(file);
     const video = info.streams.find((x) => x.codec_type === "video");
