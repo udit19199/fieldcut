@@ -8,7 +8,7 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - `src/components/`: UI, one folder per page.
 - `src/lib/`: shared code. `contract.ts` holds every shared type; `filmcraft/` drives the editor through `window.filmcraft` in a same-origin iframe; `server/` is server-only; `mcp-tools.ts` lists the MCP tools.
 - `public/filmcraft/`: the unmodified FilmCraft v0.21.0 web build (MIT OR Apache-2.0). Never edit it.
-- `tests/`: Node test runner with headless Helium through playwright-core. `tests/e2e/` makes real model calls and runs only with `E2E=1`. `tests/.out/` is generated.
+- `tests/`: Node test runner with headless Helium through playwright-core. `*.e2e.mjs` tests make real model calls and run only with `E2E=1`. `tests/.out/` is generated.
 - `scripts/`: `fake-fal.mjs`, a fake fal.ai upstream for tests.
 - `.agents/skills/`: third-party design skills. Do not edit them.
 

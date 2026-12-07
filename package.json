@@ -15,7 +15,7 @@
     "test": "node --test tests/api.test.mjs tests/api-byok.test.mjs tests/loop.test.mjs tests/loop-edge.test.mjs tests/versions.test.mjs tests/agent.test.mjs tests/filmcraft.test.mjs tests/auth.test.mjs",
     "test:ui": "node --test tests/ui.test.mjs",
     "test:mcp": "node --test tests/mcp.test.mjs",
-    "test:e2e": "E2E=1 node --test tests/e2e/*.e2e.mjs",
+    "test:e2e": "E2E=1 node --test tests/*.e2e.mjs",
     "fake-fal": "node scripts/fake-fal.mjs",
     "knip": "pnpm dlx knip@6"
   },

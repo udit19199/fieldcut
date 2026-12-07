@@ -54,7 +54,7 @@ pnpm test:mcp   # needs the dev server on 3210
 pnpm test:e2e   # real model calls
 ```
 
-`pnpm test` covers the proxies, the generation loop, versions, the edit agent and the editor tools. UI and MCP tests use headless Helium; set `BROWSER_PATH` for another Chromium. The e2e suite explains the fake fal setup in `tests/e2e/`.
+`pnpm test` covers the proxies, the generation loop, versions, the edit agent and the editor tools. UI and MCP tests use headless Helium; set `BROWSER_PATH` for another Chromium. The e2e suite explains the fake fal setup in `tests/`.
 
 ## Deployment and auth
 

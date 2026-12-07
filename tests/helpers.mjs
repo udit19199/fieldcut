@@ -1,4 +1,4 @@
-import { newContext } from "../browser.mjs";
+import { newContext } from "./browser.mjs";
 
 export const BASE = process.env.FIELDCUT_URL ?? "http://localhost:3210";
 export const E2E = process.env.E2E === "1";

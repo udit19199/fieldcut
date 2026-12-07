@@ -5,8 +5,8 @@ import { after, before, describe, test } from "node:test";
 
 import { chromium } from "playwright-core";
 
-import { startFakeFal } from "../../scripts/fake-fal.mjs";
-import { browserOptions } from "../browser.mjs";
+import { startFakeFal } from "../scripts/fake-fal.mjs";
+import { browserOptions } from "./browser.mjs";
 import { BASE, E2E, FAKE_FAL_PORT, newPage, videoSeconds, waitForEditor } from "./helpers.mjs";
 
 const OUT = path.resolve("tests/.out/e2e");

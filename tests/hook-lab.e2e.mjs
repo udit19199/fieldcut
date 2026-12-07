@@ -5,7 +5,7 @@ import { after, before, describe, test } from "node:test";
 
 import { chromium } from "playwright-core";
 
-import { browserOptions } from "../browser.mjs";
+import { browserOptions } from "./browser.mjs";
 import { BASE, E2E, newPage } from "./helpers.mjs";
 
 const OUT = path.resolve("tests/.out/e2e");
