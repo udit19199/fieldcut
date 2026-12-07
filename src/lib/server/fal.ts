@@ -9,7 +9,7 @@ import type {
 } from "@/lib/contract";
 import { falInput, MODELS } from "@/lib/models";
 
-import { fetchJson, HttpError } from "./http";
+import { fetchJson, HttpError, UpstreamError } from "./http";
 
 interface QueueSubmit {
   request_id: string;
@@ -33,11 +33,13 @@ interface ImageOutput {
 }
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const KEY = /^[\x21-\x7e]{1,512}$/;
+const TIMEOUT_MS = 30_000;
 
 const baseUrl = () => process.env.FAL_BASE_URL ?? "https://queue.fal.run";
 
 function findModel(modelId: string): GenModel {
-  const model = MODELS.find((m) => m.id === modelId);
+  const model = MODELS.find((entry) => entry.id === modelId);
   if (!model) {
     throw new HttpError(400, "Unknown model.");
   }
@@ -49,16 +51,23 @@ export function falKey(req: Request): string {
   if (!key) {
     throw new HttpError(401, "Paste your fal.ai key to generate. It is sent in the x-fal-key header.");
   }
+  if (!KEY.test(key)) {
+    throw new HttpError(400, "The fal.ai key is not valid.");
+  }
   return key;
 }
 
 async function submit(model: GenModel, input: GenInput, key: string, seed?: number): Promise<string> {
   const body = falInput(model, input);
-  const reply = await fetchJson<QueueSubmit>(`${baseUrl()}/${model.endpoint}`, {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Key ${key}` },
-    body: JSON.stringify(seed === undefined ? body : { ...body, seed }),
-  });
+  const reply = await fetchJson<QueueSubmit>(
+    `${baseUrl()}/${model.endpoint}`,
+    {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Key ${key}` },
+      body: JSON.stringify(seed === undefined ? body : { ...body, seed }),
+    },
+    TIMEOUT_MS,
+  );
   return reply.request_id;
 }
 
@@ -75,18 +84,33 @@ export async function falSubmit(req: FalSubmitRequest, key: string): Promise<Fal
   while (seeds.size < n) {
     seeds.add(randomInt(2 ** 32));
   }
-  const requestIds = await Promise.all(
+  const settled = await Promise.allSettled(
     [...seeds].map(async (seed) => await submit(model, req.input, key, seed)),
   );
-  return { requestId: requestIds[0] as string, requestIds };
+  const requestIds = settled.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
+  if (!requestIds.length) {
+    throw new HttpError(502, "fal.ai did not accept any variation.");
+  }
+  return {
+    requestId: requestIds[0] as string,
+    requestIds,
+    ...(requestIds.length < n ? { failed: n - requestIds.length } : {}),
+  };
 }
 
 async function output(model: GenModel, url: string, init: RequestInit): Promise<FalStatusResponse> {
   if (model.kind === "text-to-image") {
-    const { images } = await fetchJson<ImageOutput>(url, init);
-    return { status: "done", imageUrl: images[0]?.url };
+    const { images } = await fetchJson<ImageOutput>(url, init, TIMEOUT_MS);
+    const image = images[0];
+    if (!image) {
+      throw new UpstreamError(502, "fal.ai finished without an image.");
+    }
+    return { status: "done", imageUrl: image.url };
   }
-  const { video } = await fetchJson<VideoOutput>(url, init);
+  const { video } = await fetchJson<VideoOutput>(url, init, TIMEOUT_MS);
+  if (!video?.url) {
+    throw new UpstreamError(502, "fal.ai finished without a video.");
+  }
   return { status: "done", videoUrl: video.url };
 }
 
@@ -104,17 +128,18 @@ export async function falCancel(
   key: string,
 ): Promise<{ status: string }> {
   const url = `${requestUrl(findModel(modelId), requestId)}/cancel`;
-  return await fetchJson<{ status: string }>(url, {
-    method: "PUT",
-    headers: { authorization: `Key ${key}` },
-  });
+  return await fetchJson<{ status: string }>(
+    url,
+    { method: "PUT", headers: { authorization: `Key ${key}` } },
+    TIMEOUT_MS,
+  );
 }
 
 export async function falStatus(modelId: string, requestId: string, key: string): Promise<FalStatusResponse> {
   const model = findModel(modelId);
   const url = requestUrl(model, requestId);
   const init = { headers: { authorization: `Key ${key}` } };
-  const queue = await fetchJson<QueueStatus>(`${url}/status`, init);
+  const queue = await fetchJson<QueueStatus>(`${url}/status`, init, TIMEOUT_MS);
   if (queue.status === "IN_QUEUE") {
     return { status: "queued" };
   }
@@ -124,7 +149,7 @@ export async function falStatus(modelId: string, requestId: string, key: string)
   if (queue.error) {
     return { status: "failed", error: queue.error };
   }
-  return await output(model, url, init).catch((error: HttpError) => {
+  return await output(model, url, init).catch((error: UpstreamError) => {
     if (error.status < 500) {
       return { status: "failed", error: error.message };
     }

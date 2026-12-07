@@ -237,6 +237,10 @@ export async function runCommand(
       return ok({ job_id, status: "running" });
     }
     case "apply_hook": {
+      const clash = conflict(book, command.args);
+      if (clash) {
+        return { outcome: clash };
+      }
       const { id } = command.args;
       const project = link.variant(id);
       if (!project) {

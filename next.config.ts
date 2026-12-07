@@ -30,6 +30,7 @@ export default async function config(phase: string): Promise<NextConfig> {
   const packed = phase === PHASE_PRODUCTION_BUILD || phase === PHASE_PRODUCTION_SERVER ? PACKED : [];
   return {
     poweredByHeader: false,
+    experimental: { proxyClientMaxBodySize: "5mb" },
     env: { FILMCRAFT_ASSETS: JSON.stringify(await filmcraftAssets()) },
     async rewrites() {
       return {
@@ -50,6 +51,10 @@ export default async function config(phase: string): Promise<NextConfig> {
             { key: "Content-Security-Policy", value: csp },
             { key: "Referrer-Policy", value: "same-origin" },
           ],
+        },
+        {
+          source: "/mcp/:path*",
+          headers: [{ key: "Cache-Control", value: "no-store" }],
         },
         {
           source: "/filmcraft/:file(.*\\.(?:wasm|js))",

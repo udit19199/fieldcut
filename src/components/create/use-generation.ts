@@ -16,6 +16,7 @@ export interface Job {
   startedAt: number;
   phase: JobPhase;
   requestId?: string;
+  submitKey?: string;
   error?: string;
 }
 
@@ -105,7 +106,11 @@ async function run(job: Job) {
     if (!requestId) {
       const submit = await fetch("/api/fal", {
         method: "POST",
-        headers: { ...headers, "content-type": "application/json" },
+        headers: {
+          ...headers,
+          "content-type": "application/json",
+          "idempotency-key": job.submitKey ?? job.id,
+        },
         body: JSON.stringify(request),
         signal: abort.signal,
       });
@@ -192,6 +197,7 @@ export function startJob(request: FalSubmitRequest, modelLabel: string) {
     modelLabel,
     startedAt: Date.now(),
     phase: "submitting",
+    submitKey: crypto.randomUUID(),
   };
   jobs.set((list) => [job, ...list]);
   set(SAVED + job.id, job);
@@ -208,6 +214,7 @@ export function retryJob(id: string) {
     phase: "submitting",
     error: undefined,
     requestId: undefined,
+    submitKey: job.requestId === undefined ? (job.submitKey ?? crypto.randomUUID()) : crypto.randomUUID(),
     startedAt: Date.now(),
   };
   patch(id, next);

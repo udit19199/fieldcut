@@ -214,12 +214,12 @@ export type GenModel = {
 
 export type FalSubmitRequest = { modelId: string; input: GenInput; variations?: number };
 
-export type FalSubmitResponse = { requestId: string; requestIds?: string[] };
+export type FalSubmitResponse = { requestId: string; requestIds?: string[]; failed?: number };
 
 export type RegenerateRequest = {
   originalPrompt: string;
   editSummary: string;
-  referenceImage?: string;
+  referenceImage: string;
   durationS: number;
   aspect: string;
   resolution: string;

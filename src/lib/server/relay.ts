@@ -4,12 +4,16 @@ const SEEN_MS = 30_000;
 const IDLE_MS = 3_600_000;
 const SWEEP_MS = 60_000;
 const MAX_ENTRIES = 10_000;
+const MAX_OWNED = 8;
 
 export const SESSION_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
+
+export class RelayLimitError extends Error {}
 
 interface Entry {
   seenAt: number;
   touchedAt: number;
+  owner: string | null;
   client: string | null;
   queue: RelayCommand[];
   waiter: ((command: RelayCommand | null) => void) | null;
@@ -40,30 +44,65 @@ function memoryStore() {
     }
   };
 
-  const entry = (session: string): Entry => {
+  const owned = (owner: string): number => {
+    let count = 0;
+    for (const found of entries.values()) {
+      if (found.owner === owner) {
+        count += 1;
+      }
+    }
+    return count;
+  };
+
+  const evictOwned = (owner: string): boolean => {
+    for (const [session, found] of entries) {
+      if (found.owner === owner && found.pending.size === 0 && !found.waiter) {
+        entries.delete(session);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const entry = (session: string, owner: string): Entry => {
     const now = Date.now();
     const known = entries.get(session);
     if (known) {
+      known.owner ??= owner;
+      known.touchedAt = now;
       entries.delete(session);
-    } else {
-      sweep(now);
+      entries.set(session, known);
+      return known;
     }
-    const found = known ?? {
+    sweep(now);
+    if (entries.size >= MAX_ENTRIES) {
+      throw new RelayLimitError("The editor relay is full. Try again in a minute.");
+    }
+    while (owned(owner) >= MAX_OWNED) {
+      if (!evictOwned(owner)) {
+        throw new RelayLimitError("Too many editor links are open for this account.");
+      }
+    }
+    const found: Entry = {
       seenAt: 0,
       touchedAt: now,
+      owner,
       client: null,
       queue: [],
       waiter: null,
       pending: new Map(),
     };
-    found.touchedAt = now;
     entries.set(session, found);
     return found;
   };
 
   return {
-    hello(session: string, client: string) {
-      entry(session).client = client;
+    hello(session: string, client: string): void {
+      const found = entries.get(session);
+      if (found) {
+        found.client = client;
+        found.touchedAt = Date.now();
+      }
     },
 
     connected(session: string): boolean {
@@ -79,33 +118,58 @@ function memoryStore() {
       return entries.get(session)?.client ?? null;
     },
 
-    async call(session: string, command: RelayCommand, timeoutMs: number): Promise<RelayOutcome> {
-      const found = entry(session);
+    async call(
+      session: string,
+      command: RelayCommand,
+      timeoutMs: number,
+      signal: AbortSignal,
+    ): Promise<RelayOutcome> {
+      const found = entries.get(session);
+      if (!found) {
+        return { ok: false, error: "The editor tab is not connected." };
+      }
       return await new Promise((resolve) => {
+        let settled = false;
         const timer = setTimeout(() => {
-          found.pending.delete(command.id);
-          found.queue = found.queue.filter((queued) => queued.id !== command.id);
-          resolve({
+          finish({
             ok: false,
             error: `The editor tab did not answer within ${Math.round(timeoutMs / 1000)} s. Keep the tab open and in front, then call editor_status.`,
           });
         }, timeoutMs);
-        found.pending.set(command.id, (outcome) => {
+        const finish = (outcome: RelayOutcome) => {
+          if (settled) {
+            return;
+          }
+          settled = true;
           clearTimeout(timer);
+          signal.removeEventListener("abort", stop);
+          found.pending.delete(command.id);
+          found.queue = found.queue.filter((queued) => queued.id !== command.id);
           resolve(outcome);
-        });
+        };
+        const stop = () => {
+          finish({ ok: false, error: "The call was cancelled." });
+        };
+        found.pending.set(command.id, finish);
         const { waiter } = found;
-        if (waiter) {
+        if (signal.aborted) {
+          stop();
+        } else if (waiter) {
           found.waiter = null;
+          signal.addEventListener("abort", stop, { once: true });
           waiter(command);
         } else {
+          signal.addEventListener("abort", stop, { once: true });
           found.queue.push(command);
         }
       });
     },
 
-    async next(session: string, waitMs: number, signal: AbortSignal): Promise<RelayPoll> {
-      const found = entry(session);
+    async next(session: string, owner: string, waitMs: number, signal: AbortSignal): Promise<RelayPoll> {
+      if (signal.aborted) {
+        return { command: null, client: null };
+      }
+      const found = entry(session, owner);
       found.seenAt = Date.now();
       const queued = found.queue.shift();
       if (queued) {
@@ -113,7 +177,15 @@ function memoryStore() {
       }
       found.waiter?.(null);
       return await new Promise((resolve) => {
+        let settled = false;
+        const timer = setTimeout(() => {
+          stop();
+        }, waitMs);
         const finish = (command: RelayCommand | null) => {
+          if (settled) {
+            return;
+          }
+          settled = true;
           clearTimeout(timer);
           signal.removeEventListener("abort", stop);
           if (found.waiter === finish) {
@@ -125,17 +197,26 @@ function memoryStore() {
         const stop = () => {
           finish(null);
         };
-        const timer = setTimeout(stop, waitMs);
+        if (signal.aborted) {
+          stop();
+          return;
+        }
         signal.addEventListener("abort", stop, { once: true });
         found.waiter = finish;
       });
     },
 
     resolve(session: string, id: string, outcome: RelayOutcome) {
-      const found = entry(session);
+      const found = entries.get(session);
+      if (!found) {
+        return;
+      }
       found.seenAt = Date.now();
-      found.pending.get(id)?.(outcome);
-      found.pending.delete(id);
+      const pending = found.pending.get(id);
+      if (pending) {
+        found.pending.delete(id);
+        pending(outcome);
+      }
     },
   };
 }

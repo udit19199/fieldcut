@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 import type { JsonObject } from "@/lib/contract";
 import type { McpCall, ServerArgs, ServerCall } from "@/lib/mcp-tools";
 
@@ -49,15 +51,13 @@ export async function callTool(
   origin: string,
   call: McpCall,
   timeoutS: number,
+  signal: AbortSignal,
 ): Promise<CallToolResult> {
-  if (!session) {
-    return failed(`This Fieldcut MCP URL has no editor link. ${connectHelp(origin)}`);
-  }
-  if (!takeDaily("mcp", session, DAILY_CALLS)) {
-    return failed(`This link reached its limit of ${DAILY_CALLS} calls today. Try again tomorrow.`);
-  }
   if (isServer(call)) {
     return runServer(call, origin);
+  }
+  if (!session) {
+    return failed(`This Fieldcut MCP URL has no editor link. ${connectHelp(origin)}`);
   }
   if (!relay.connected(session)) {
     if (call.tool === "editor_status") {
@@ -65,8 +65,17 @@ export async function callTool(
     }
     return failed(`The Fieldcut editor tab for this link is not connected. ${connectHelp(origin)}`);
   }
+  const quota = createHash("sha256").update(session).digest("hex");
+  if (!takeDaily("mcp", quota, DAILY_CALLS)) {
+    return failed(`This link reached its limit of ${DAILY_CALLS} calls today. Try again tomorrow.`);
+  }
   const client = relay.client(session) ?? "MCP client";
-  const outcome = await relay.call(session, { ...call, id: crypto.randomUUID(), client }, timeoutS * 1000);
+  const outcome = await relay.call(
+    session,
+    { ...call, id: crypto.randomUUID(), client },
+    timeoutS * 1000,
+    signal,
+  );
   if (!outcome.ok) {
     return failed(outcome.error);
   }

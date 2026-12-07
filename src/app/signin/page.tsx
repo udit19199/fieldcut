@@ -11,7 +11,12 @@ const value = (data: FormData, name: string) => String(data.get(name) ?? "");
 
 const nextPath = () => {
   const next = new URLSearchParams(window.location.search).get("next");
-  return next?.startsWith("/") && !next.startsWith("//") ? next : "/";
+  const safe =
+    next?.startsWith("/") === true &&
+    !next.startsWith("//") &&
+    !next.includes("\\") &&
+    ![...next].some((char) => char.charCodeAt(0) < 32);
+  return safe ? (next as string) : "/";
 };
 
 export default function SignInPage() {

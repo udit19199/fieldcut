@@ -3,13 +3,15 @@ import type {
   HookRequest,
   HookResponse,
   HookTool,
+  HookWriteResult,
   JsonObject,
   JsonSchema,
+  JsonValue,
   ObjectSchema,
   OpeningRankResult,
   VariationOpening,
 } from "@/lib/contract";
-import { checked } from "@/lib/filmcraft/args";
+import { checked, isObject } from "@/lib/filmcraft/args";
 
 import { fetchJson, HttpError, parseJson } from "./http";
 import { complete } from "./llm";
@@ -35,7 +37,7 @@ type ToolsCallReply =
 
 const text: JsonSchema = { type: "string" };
 const count: JsonSchema = { type: "integer" };
-const winner: JsonSchema = { type: "string", enum: ["A", "B", "tie"] };
+const winner: JsonSchema = { type: "string", enum: ["A", "B", "tie", "inconclusive"] };
 
 const object = (properties: Record<string, JsonSchema>): ObjectSchema => ({
   type: "object",
@@ -51,21 +53,27 @@ const RANK_SCHEMA: ObjectSchema = object({
   comparisons: { type: "array", items: object({ a: count, b: count, winner, reasoning: text }) },
 });
 
-const RESULT_SCHEMAS: Record<HookTool, ObjectSchema> = {
-  write_hooks: object({
-    status: { type: "string", enum: ["drafted"] },
+const WRITE_SCHEMA: ObjectSchema = {
+  type: "object",
+  properties: {
+    status: { type: "string", enum: ["drafted", "needs_context"] },
     creative_direction: text,
     hooks: {
       type: "array",
       minItems: 1,
       items: object({ picture: text, on_screen_text: text, speech: text, sound: text }),
     },
-  }),
+    questions: { type: "array", minItems: 1, items: text },
+  },
+  required: ["status"],
+  additionalProperties: false,
+};
+
+const RESULT_SCHEMAS: Record<HookTool, ObjectSchema> = {
+  write_hooks: WRITE_SCHEMA,
   rank_hooks: RANK_SCHEMA,
   rank_openings: RANK_SCHEMA,
 };
-
-export const isHookTool = (tool: string): tool is HookTool => Object.hasOwn(RESULT_SCHEMAS, tool);
 
 const SYSTEM =
   "You judge and write the first three seconds of short-form video ads. Reply with one JSON object and no other text.";
@@ -114,7 +122,15 @@ async function viaAttentionGrab({ tool, ...args }: UpstreamRequest): Promise<Hoo
   if (isError) {
     throw new Error(message);
   }
-  return structuredContent ?? JSON.parse(message);
+  const raw = structuredContent ?? parseJson<JsonObject>(message);
+  if (!isObject(raw as JsonValue)) {
+    throw new Error("AttentionGrab returned no result.");
+  }
+  const result = checked<HookResult>(RESULT_SCHEMAS[tool], raw as JsonObject);
+  if (!result.ok) {
+    throw new Error(result.error);
+  }
+  return tool === "write_hooks" ? checkWrite(result.args) : result.args;
 }
 
 async function viaOpenModel(req: UpstreamRequest): Promise<HookResult> {
@@ -136,7 +152,27 @@ async function viaOpenModel(req: UpstreamRequest): Promise<HookResult> {
   if (!result.ok) {
     throw new HttpError(502, `The open model replied in the wrong shape: ${result.error}`);
   }
-  return result.args;
+  return req.tool === "write_hooks" ? checkWrite(result.args) : result.args;
+}
+
+function checkWrite(result: HookResult): HookResult {
+  if (!("status" in result)) {
+    throw new Error("The hook writer returned no status.");
+  }
+  if (result.status === "needs_context") {
+    if (!Array.isArray(result.questions) || result.questions.length === 0) {
+      throw new Error("The hook writer asked for context without questions.");
+    }
+    return result as HookWriteResult;
+  }
+  if (
+    typeof result.creative_direction !== "string" ||
+    !Array.isArray(result.hooks) ||
+    result.hooks.length === 0
+  ) {
+    throw new Error("The hook writer returned no direction or hooks.");
+  }
+  return result as HookWriteResult;
 }
 
 function withIds(result: HookRankResult, openings: VariationOpening[]): OpeningRankResult {

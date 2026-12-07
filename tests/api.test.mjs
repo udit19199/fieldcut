@@ -10,6 +10,7 @@ import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-api-auth-")), "auth.db");
+process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-api-test-secret-0123456789abcdef";
 
 const seen = { opencode: [] };
@@ -141,4 +142,40 @@ test("llm: sends OpenAI tools and images to OpenCode Go and returns the tool cal
   assert.equal(call.body.tools[0].function.name, "set_plan");
   assert.equal(call.body.max_tokens, 8192);
   assert.equal(call.body.messages[1].content[1].image_url.url, IMAGE);
+});
+
+test("llm: rejects a foreign origin, wrong content type, bad messages and oversized bodies", async () => {
+  const base = llmBody("deepseek-v4.1-flash");
+  const raw = (headers, body) =>
+    llm.POST(
+      new Request("http://localhost/api/llm", {
+        method: "POST",
+        headers,
+        body: typeof body === "string" ? body : JSON.stringify(body),
+      }),
+    );
+
+  assert.equal((await raw({ "content-type": "text/plain", cookie }, base)).status, 415);
+  assert.equal(
+    (await raw({ "content-type": "application/json", cookie, origin: "https://evil.example" }, base)).status,
+    403,
+  );
+  assert.equal((await raw({ "content-type": "application/json" }, base)).status, 401);
+  assert.equal(
+    (await raw({ "content-type": "application/json", cookie }, { ...base, messages: [null] })).status,
+    400,
+  );
+  assert.equal(
+    (await raw({ "content-type": "application/json", cookie }, { ...base, model: "unknown" })).status,
+    400,
+  );
+  assert.equal(
+    (
+      await raw(
+        { "content-type": "application/json", cookie },
+        { ...base, messages: [{ role: "user", content: "x".repeat(4_000_001) }] },
+      )
+    ).status,
+    413,
+  );
 });

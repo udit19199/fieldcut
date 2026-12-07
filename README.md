@@ -14,8 +14,8 @@ Fieldcut is an agentic video studio built on an iteration loop. Generate video v
 
 - The FilmCraft WASM editor runs in the page. Clips are stored in IndexedDB; the open project, edit ledger and version tree live in the page. MP4 export encodes locally.
 - The ledger is visible in the chat: each agent call, its arguments and its result. The version tree keeps every load, variant and edit, with parent links.
-- Next.js route handlers proxy what needs a key: `/api/llm` for the edit agent, `/api/hooks` for AttentionGrab and `/api/fal` for fal.ai.
-- `/mcp/<session>` lets an outside agent drive the open tab. The server queues each call in an in-memory relay; the tab runs it in FilmCraft and posts back the result.
+- Next.js route handlers proxy what needs a key: `/api/llm` for the edit agent, `/api/hooks` for AttentionGrab and `/api/fal` for fal.ai. They are internal, same-origin routes for the web app, not a public REST API.
+- `/mcp/<session>` is the public machine API. The server queues each call in an in-memory relay; the tab runs it in FilmCraft and posts back the result. See [`docs/mcp-api.md`](docs/mcp-api.md).
 
 ## Models
 
@@ -43,6 +43,8 @@ claude mcp add --transport http fieldcut <origin>/mcp/<session>
 
 The agent calls `editor_status` first. The other tools cover the timeline (`sequence_inspect`, `render_frame`), edits (`edit_*`), batches (`command_batch`), undo and jobs (`export_video`, `cut_hooks`, `apply_hook`, `jobs_wait`).
 
+The server supports MCP `2026-07-28` (stateless `server/discover`) and `2025-11-25` (the `initialize` handshake). The link token is a password: anyone with it can read frames, edit and start an export in that tab. Each link is limited to 600 calls per UTC day; an account can hold 8 links. The full contract is in [`docs/mcp-api.md`](docs/mcp-api.md).
+
 ## Testing
 
 ```
@@ -58,15 +60,16 @@ pnpm test:e2e   # real model calls
 
 ## Deployment and auth
 
-The hosted product is one Docker container on one VM behind Cloudflare. Sign-in is better-auth email/password in the same container; its SQLite database sits in `/data`, so mount that volume and pass the env from `.env.local`. The container holds auth and the proxies; clips, projects and version history stay in each visitor's browser.
+The hosted product is one Docker container on one VM behind Cloudflare. Sign-in is better-auth email/password in the same container; its SQLite database and the daily rate-limit database sit in `/data`, so mount that volume and pass the env from `.env.local`. Set `BETTER_AUTH_URL` to the public origin so MCP links and origin checks do not follow an `X-Forwarded-Host` header. Keep the container reachable only through Cloudflare: the daily limits trust `CF-Connecting-IP` and `X-Real-IP`, and a direct client can spoof either. The container holds auth and the proxies; clips, projects and version history stay in each visitor's browser.
 
 ## Limits
 
-- The MCP relay lives in server memory, so more than one instance needs a shared store.
-- Generation is billed to the fal.ai key in use.
+- The MCP relay lives in server memory, so more than one instance needs a shared store. The daily rate limits are SQLite-backed and survive a restart.
+- Free model use is capped per visitor, per account and per day; hooks also have a site-wide daily cap. Generation is billed to the fal.ai key in use.
 - FilmCraft is an alpha; its browser H.264 export does not work, so the page encodes MP4 itself.
 - AttentionGrab ranking falls back to the open model when AttentionGrab does not answer.
 - Regeneration carries one reference frame and a text summary, not the full timeline.
+- Sign-up is open, email addresses are not verified, and password reset needs an email provider. Gate the instance if that matters.
 
 ## Credits
 

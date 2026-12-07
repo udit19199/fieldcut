@@ -33,7 +33,7 @@ export type TabArgs = {
   export_video: { start_s?: number; end_s?: number };
   jobs_wait: { jobs: string[]; timeout_seconds?: number };
   cut_hooks: { brief?: string };
-  apply_hook: { id: "hook-1" | "hook-2" | "hook-3" };
+  apply_hook: Revision & { id: "hook-1" | "hook-2" | "hook-3" };
 };
 
 export type ServerArgs = {
@@ -160,7 +160,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
   tool(
     "open_editor",
-    "Get the URL that opens the Fieldcut editor. Use it when no tab is connected. The person opens it, clicks Connect an agent and runs the command shown; each tab has its own link. instruction is run by the editor's built-in assistant once the clip is open.",
+    "Get the URL that opens the Fieldcut editor. Use it when no tab is connected. The person opens it, clicks Connect an agent and runs the command shown; each tab has its own link. instruction pre-fills the editor's assistant once the clip is open; the person sends it.",
     {
       instruction: {
         type: "string",
@@ -260,7 +260,7 @@ export const MCP_TOOLS: McpTool[] = [
   tool(
     "apply_hook",
     "Replace the timeline with one of the openings cut by cut_hooks. Returns {ok, revision, timeline, verified}.",
-    { id: { type: "string", enum: ["hook-1", "hook-2", "hook-3"] } },
+    { id: { type: "string", enum: ["hook-1", "hook-2", "hook-3"] }, expected_revision: REVISION },
     ["id"],
     {},
   ),

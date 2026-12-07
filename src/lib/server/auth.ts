@@ -7,7 +7,8 @@ import { betterAuth } from "better-auth";
 import { HttpError } from "./http";
 
 const dbPath =
-  process.env.AUTH_DB_PATH ?? join(process.env.DATA_DIR ?? join(process.cwd(), "data"), "auth.db");
+  process.env.AUTH_DB_PATH?.trim() ||
+  join(process.env.DATA_DIR?.trim() || join(process.cwd(), "data"), "auth.db");
 
 mkdirSync(dirname(dbPath), { recursive: true });
 

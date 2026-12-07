@@ -1,6 +1,7 @@
-import type { RelayOutcome } from "@/lib/mcp-tools";
-import { declaredTooLarge, fail, foreignOrigin, parseJson } from "@/lib/server/http";
+import { requireSession } from "@/lib/server/auth";
+import { fail, foreignOrigin, HttpError, readText } from "@/lib/server/http";
 import { relay, SESSION_PATTERN } from "@/lib/server/relay";
+import { checkRelayResult } from "@/lib/server/validate";
 
 const MAX_BODY = 4_000_000;
 
@@ -11,6 +12,14 @@ export async function POST(
   if (foreignOrigin(req)) {
     return fail(403, "Origin not allowed.");
   }
+  try {
+    await requireSession(req);
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return fail(error.status, error.message);
+    }
+    throw error;
+  }
   if (!req.headers.get("content-type")?.startsWith("application/json")) {
     return fail(415, "Send the result as application/json.");
   }
@@ -18,17 +27,30 @@ export async function POST(
   if (!SESSION_PATTERN.test(session)) {
     return fail(404, "Unknown link.");
   }
-  if (declaredTooLarge(req, MAX_BODY)) {
-    return fail(413, "Result too large.");
+  let text: string;
+  try {
+    text = await readText(req, MAX_BODY);
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return fail(error.status, error.message);
+    }
+    throw error;
   }
-  const text = await req.text();
-  if (text.length > MAX_BODY) {
-    return fail(413, "Result too large.");
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return fail(400, "The result is not JSON.");
   }
-  const body = parseJson<{ id: string; outcome: RelayOutcome } | string | number | boolean | null>(text);
-  if (typeof body !== "object" || body === null) {
-    return fail(400, "The result is not a JSON object.");
+  let parsed: { id: string; outcome: Parameters<typeof relay.resolve>[2] };
+  try {
+    parsed = checkRelayResult(body);
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return fail(error.status, error.message);
+    }
+    throw error;
   }
-  relay.resolve(session, body.id, body.outcome);
-  return new Response(null, { status: 204 });
+  relay.resolve(session, parsed.id, parsed.outcome);
+  return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
 }

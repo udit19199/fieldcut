@@ -1,5 +1,6 @@
-import { fail, foreignOrigin } from "@/lib/server/http";
-import { relay, SESSION_PATTERN } from "@/lib/server/relay";
+import { requireSession } from "@/lib/server/auth";
+import { fail, foreignOrigin, HttpError } from "@/lib/server/http";
+import { RelayLimitError, relay, SESSION_PATTERN } from "@/lib/server/relay";
 
 export const maxDuration = 60;
 
@@ -7,10 +8,29 @@ export async function GET(req: Request, ctx: RouteContext<"/api/relay/[session]/
   if (foreignOrigin(req)) {
     return fail(403, "Origin not allowed.");
   }
+  let user: { id: string };
+  try {
+    ({ user } = await requireSession(req));
+  } catch (error) {
+    if (error instanceof HttpError) {
+      return fail(error.status, error.message);
+    }
+    throw error;
+  }
   const { session } = await ctx.params;
   if (!SESSION_PATTERN.test(session)) {
     return fail(404, "Unknown link.");
   }
-  const poll = await relay.next(session, 12_000, req.signal);
-  return Response.json(poll, { headers: { "cache-control": "no-store" } });
+  const raw = new URL(req.url).searchParams.get("wait");
+  const wait = raw === null ? 12 : Number(raw);
+  const waitMs = Number.isFinite(wait) ? Math.min(20, Math.max(1, wait)) * 1000 : 12_000;
+  try {
+    const poll = await relay.next(session, user.id, waitMs, req.signal);
+    return Response.json(poll, { headers: { "cache-control": "no-store" } });
+  } catch (error) {
+    if (error instanceof RelayLimitError) {
+      return fail(429, error.message, { "retry-after": "60" });
+    }
+    throw error;
+  }
 }

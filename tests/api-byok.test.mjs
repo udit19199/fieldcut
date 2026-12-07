@@ -10,6 +10,7 @@ import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-byok-auth-")), "auth.db");
+process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-byok-test-secret-0123456789abcdef";
 
 const seen = [];
@@ -104,4 +105,14 @@ test("byok: a custom model passes validation and reaches upstream verbatim", asy
   assert.equal(seen[0].url, "/opencode/chat/completions");
   assert.equal(seen[0].headers.authorization, "Bearer visitor-key");
   assert.equal(seen[0].body.model, "acme-ultra-chat-9000");
+});
+
+test("byok: provider faults are not blamed on the visitor's key", async () => {
+  upstream = () => [401, { error: "bad key" }];
+  const rejected = await llmCall(llmBody("acme-ultra-chat-9000", { userKey: "visitor-key" }));
+  assert.equal(rejected.status, 400);
+
+  upstream = () => [500, { error: "provider down" }];
+  const failed = await llmCall(llmBody("acme-ultra-chat-9000", { userKey: "visitor-key" }));
+  assert.equal(failed.status, 502);
 });

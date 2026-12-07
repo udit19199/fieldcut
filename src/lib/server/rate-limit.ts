@@ -1,10 +1,47 @@
-const MAX_KEYS = 50_000;
-const counts = new Map<string, number>();
-const totals = new Map<string, number>();
-let countedDay = "";
+import { mkdirSync } from "node:fs";
+import { isIP } from "node:net";
+import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
-function clientIp(req: Request): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+const dbPath =
+  process.env.RATE_LIMIT_DB_PATH?.trim() ||
+  join(process.env.DATA_DIR?.trim() || join(process.cwd(), "data"), "rate-limit.db");
+
+mkdirSync(dirname(dbPath), { recursive: true });
+
+const db = new DatabaseSync(dbPath);
+db.exec("PRAGMA journal_mode = WAL");
+db.exec(
+  "CREATE TABLE IF NOT EXISTS daily (bucket TEXT NOT NULL, id TEXT NOT NULL, day TEXT NOT NULL, used INTEGER NOT NULL, PRIMARY KEY (bucket, id, day))",
+);
+
+const bump = db.prepare(
+  "INSERT INTO daily (bucket, id, day, used) VALUES (?, ?, ?, 1) ON CONFLICT(bucket, id, day) DO UPDATE SET used = used + 1 RETURNING used",
+);
+const clear = db.prepare("DELETE FROM daily WHERE day <> ?");
+const count = db.prepare("SELECT COUNT(*) AS n FROM daily");
+const trim = db.prepare("DELETE FROM daily WHERE rowid IN (SELECT rowid FROM daily ORDER BY rowid LIMIT ?)");
+const MAX_ROWS = 200_000;
+let countedDay = "";
+let writes = 0;
+
+function headerIp(req: Request): string | null {
+  const direct = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip");
+  if (direct && isIP(direct)) {
+    return direct;
+  }
+  const forwarded = req.headers
+    .get("x-forwarded-for")
+    ?.split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  for (let index = (forwarded?.length ?? 0) - 1; index >= 0; index--) {
+    const value = forwarded?.[index];
+    if (value && isIP(value)) {
+      return value;
+    }
+  }
+  return null;
 }
 
 function ipv6Prefix(ip: string): string {
@@ -17,7 +54,10 @@ function ipv6Prefix(ip: string): string {
 }
 
 export function visitorIp(req: Request): string {
-  const ip = clientIp(req).replace(/%.*$/, "");
+  const ip = headerIp(req)?.replace(/%.*$/, "");
+  if (!ip) {
+    return "unknown";
+  }
   if (!ip.includes(":")) {
     return ip;
   }
@@ -27,31 +67,37 @@ export function visitorIp(req: Request): string {
   return ipv6Prefix(ip);
 }
 
-function today(): void {
-  const day = new Date().toISOString().slice(0, 10);
-  if (day === countedDay) {
-    return;
-  }
-  countedDay = day;
-  counts.clear();
-  totals.clear();
+export function retryAfterSeconds(): number {
+  const now = new Date();
+  const midnight = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return Math.max(1, Math.ceil((midnight - now.getTime()) / 1000));
 }
 
-function take(map: Map<string, number>, key: string, limit: number): boolean {
-  const used = map.get(key) ?? 0;
-  if (used === 0 && map.size >= MAX_KEYS) {
-    map.delete(String(map.keys().next().value));
+function today(): string {
+  const day = new Date().toISOString().slice(0, 10);
+  if (day !== countedDay) {
+    countedDay = day;
+    clear.run(day);
   }
-  map.set(key, used + 1);
-  return used < limit;
+  return day;
+}
+
+function take(bucket: string, id: string, limit: number): boolean {
+  const row = bump.get(bucket, id, today()) as { used: number } | undefined;
+  writes += 1;
+  if (writes % 1000 === 0) {
+    const { n } = count.get() as { n: number };
+    if (n > MAX_ROWS) {
+      trim.run(n - MAX_ROWS + 10_000);
+    }
+  }
+  return (row?.used ?? 1) <= limit;
 }
 
 export function takeDaily(bucket: string, id: string, limit: number): boolean {
-  today();
-  return take(counts, `${bucket}:${id}`, limit);
+  return take(bucket, id, limit);
 }
 
 export function takeSiteDaily(bucket: string, limit: number): boolean {
-  today();
-  return take(totals, bucket, limit);
+  return take(bucket, "site", limit);
 }

@@ -10,6 +10,7 @@ import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-loop-auth-")), "auth.db");
+process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-loop-test-secret-0123456789abcdef";
 
 const seen = { opencode: [], mcp: [], fal: [] };
@@ -122,4 +123,53 @@ test("variations: fans out N independent jobs with distinct seeds and the verbat
     assert.equal(call.body.aspect_ratio, "9:16");
     assert.ok(Number.isInteger(call.body.seed));
   }
+});
+
+test("fal: validates duration, aspect and the image-to-video input", async () => {
+  const call = (body) => post(fal, "/api/fal", body, falHeaders);
+  assert.equal((await call({ modelId: "wan-3-t2v", input: { ...genInput, durationS: 99 } })).status, 400);
+  assert.equal((await call({ modelId: "wan-3-t2v", input: { ...genInput, aspect: "nope" } })).status, 400);
+  assert.equal((await call({ modelId: "wan-3-i2v", input: genInput })).status, 400);
+  assert.equal((await call({ modelId: "wan-3-t2v" })).status, 400);
+
+  upstream.fal = () => [200, { request_id: "req-image" }];
+  const flux = await call({
+    modelId: "flux-2-t2i",
+    input: { prompt: "A car", durationS: 0, aspect: "1:1", resolution: "1MP" },
+  });
+  assert.equal(flux.status, 200);
+  assert.deepEqual(await flux.json(), { requestId: "req-image" });
+});
+
+test("fal: an idempotency key reuses the first submission", async () => {
+  seen.fal.length = 0;
+  upstream.fal = () => [200, { request_id: "req-once" }];
+  const body = { modelId: "wan-3-t2v", input: genInput };
+  const headers = { ...falHeaders, "idempotency-key": "fieldcut-retry-1" };
+  const first = await post(fal, "/api/fal", body, headers);
+  const second = await post(fal, "/api/fal", body, headers);
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.deepEqual(await first.json(), { requestId: "req-once" });
+  assert.deepEqual(await second.json(), { requestId: "req-once" });
+  assert.equal(seen.fal.length, 1);
+});
+
+test("fal: a failed variation does not hide the ones that were accepted", async () => {
+  seen.fal.length = 0;
+  let index = 0;
+  upstream.fal = () => {
+    index += 1;
+    return index === 2 ? [500, { error: "try later" }] : [200, { request_id: `req-${index}` }];
+  };
+  const res = await post(
+    fal,
+    "/api/fal",
+    { modelId: "wan-3-t2v", input: genInput, variations: 3 },
+    falHeaders,
+  );
+  assert.equal(res.status, 200);
+  const json = await res.json();
+  assert.equal(json.requestIds.length, 2);
+  assert.equal(json.failed, 1);
 });

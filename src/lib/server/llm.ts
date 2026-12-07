@@ -4,7 +4,7 @@ import type { ChatMessage, LlmRequest, LlmResponse, ModelId, ToolCall, ToolSpec 
 import { toolSpecs } from "@/lib/filmcraft/tools";
 import { DESCRIBE } from "@/lib/hooklab";
 
-import { fetchJson, HttpError } from "./http";
+import { fetchJson, HttpError, UpstreamError } from "./http";
 
 interface FunctionTool {
   type: "function";
@@ -49,7 +49,7 @@ const TOOL_SETS = new Set([
 ]);
 
 export function editorRequest({ messages, tools }: LlmRequest): boolean {
-  if (!Array.isArray(messages) || messages.length > MAX_MESSAGES) {
+  if (!Array.isArray(messages) || messages.length > MAX_MESSAGES || !Array.isArray(tools)) {
     return false;
   }
   const set = JSON.stringify(tools);
@@ -73,49 +73,73 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
       : undefined,
     max_tokens: MAX_TOKENS,
   };
-  const reply = await fetchJson<ChatCompletion>(`${base}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      authorization: `Bearer ${key}`,
-      "user-agent": "fieldcut/0.1",
-      "x-opencode-session": req.session,
+  const reply = await fetchJson<ChatCompletion>(
+    `${base}/chat/completions`,
+    {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${key}`,
+        "user-agent": "fieldcut/0.1",
+        "x-opencode-session": req.session,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(TIMEOUT_MS),
     },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  const choice = reply.choices[0];
-  if (!choice) {
-    throw new HttpError(502, `${model} returned no choice.`);
+    TIMEOUT_MS,
+  );
+  const choice = reply.choices?.[0];
+  if (!choice?.message) {
+    throw new UpstreamError(502, `${model} returned no choice.`);
   }
   const { content, tool_calls, reasoning_content } = choice.message;
   return {
     message: {
       role: "assistant",
-      content,
+      content: content ?? null,
       tool_calls: tool_calls?.length ? tool_calls : undefined,
       reasoning_content,
     },
     model,
-    servedBy: reply.model,
+    servedBy: String(reply.model ?? model),
   };
 }
 
 export async function complete(req: LlmRequest): Promise<LlmResponse> {
-  const key = req.userKey ?? String(process.env.OPENCODE_API_KEY);
+  const key = req.userKey ?? process.env.OPENCODE_API_KEY;
+  if (!key) {
+    throw new HttpError(503, "The model service is not configured.");
+  }
   if (req.userKey) {
     return await callModel(req, req.model, key).catch((error: Error) => {
-      throw new HttpError(error instanceof HttpError ? error.status : 502, FAILED);
+      if (error instanceof HttpError) {
+        throw error;
+      }
+      if (!(error instanceof UpstreamError)) {
+        throw new HttpError(502, FAILED);
+      }
+      if (error.status === 429) {
+        throw new HttpError(429, "The model provider is rate limiting. Try again.", {
+          "retry-after": "30",
+        });
+      }
+      if (error.status >= 400 && error.status < 500) {
+        throw new HttpError(400, "The model provider rejected the request. Check the model and key.");
+      }
+      throw new HttpError(502, FAILED);
     });
   }
   return await callModel(req, req.model, key)
     .catch(async (error: Error) => {
-      if (!(error instanceof HttpError && (error.status === 429 || error.status >= 500))) {
+      if (!(error instanceof UpstreamError && (error.status === 429 || error.status >= 500))) {
         throw error;
       }
       return await callModel(req, fallbackOf(req.model), key);
     })
     .catch((error: Error) => {
-      throw new HttpError(error instanceof HttpError ? error.status : 502, FAILED);
+      if (error instanceof HttpError) {
+        throw error;
+      }
+      throw new HttpError(502, FAILED);
     });
 }

@@ -10,6 +10,7 @@ import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-loop-edge-auth-")), "auth.db");
+process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-loop-edge-test-secret-0123456789abcdef";
 
 const seen = { opencode: [], mcp: [], fal: [] };
@@ -91,11 +92,11 @@ function post(handler, path, body, headers = {}) {
 }
 
 const falHeaders = { "x-fal-key": "visitor-fal" };
+const IMAGE = "data:image/png;base64,iVBORw0KGgo=";
 
-test("regenerate: without a reference image the prompt still compiles and it submits image-to-video", async () => {
+test("regenerate: requires a reference image and submits image-to-video", async () => {
   seen.fal.length = 0;
-  upstream.fal = () => [200, { request_id: "req-no-ref" }];
-  const res = await post(
+  const missing = await post(
     regenerate,
     "/api/fal/regenerate",
     {
@@ -107,8 +108,24 @@ test("regenerate: without a reference image the prompt still compiles and it sub
     },
     falHeaders,
   );
+  assert.equal(missing.status, 400);
+
+  upstream.fal = () => [200, { request_id: "req-with-ref" }];
+  const res = await post(
+    regenerate,
+    "/api/fal/regenerate",
+    {
+      originalPrompt: "A car vent clip in a stuffy car",
+      editSummary: "Open on the driver's wince.",
+      referenceImage: IMAGE,
+      durationS: 5,
+      aspect: "9:16",
+      resolution: "720p",
+    },
+    falHeaders,
+  );
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { requestId: "req-no-ref" });
+  assert.deepEqual(await res.json(), { requestId: "req-with-ref" });
   const [call] = seen.fal;
   assert.equal(call.url, "/fal/alibaba/wan-3.0/image-to-video");
   assert.deepEqual(call.body, {
@@ -117,5 +134,6 @@ test("regenerate: without a reference image the prompt still compiles and it sub
     resolution: "720p",
     duration: 5,
     audio: false,
+    start_image_url: IMAGE,
   });
 });

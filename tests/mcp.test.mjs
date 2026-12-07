@@ -165,3 +165,16 @@ test("command_batch edits, render_frame verifies, undo rolls the batch back", as
   assert.equal(undo.structuredContent.timeline.titles.length, 0);
   assert.equal(undo.structuredContent.timeline.video.length, original.timeline.video.length);
 });
+
+test("mcp: discovery works and the relay requires a signed-in tab", async () => {
+  const discover = await fetch(`${BASE}/mcp`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "server/discover", params: {} }),
+  });
+  const body = await discover.json();
+  assert.ok(body.result.supportedVersions.includes("2026-07-28"));
+
+  const anonymous = await fetch(`${BASE}/api/relay/${session}/next?wait=1`);
+  assert.equal(anonymous.status, 401);
+});
