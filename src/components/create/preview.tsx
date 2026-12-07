@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDuration, formatPrice } from "../format";
+import { formatDuration } from "../format";
 import { IconRefresh, IconX } from "../icons";
 import { CardGridItem } from "../media/card-grid-parts";
 import { button, FRAME, tag } from "../ui";
@@ -36,12 +36,7 @@ export function PendingTile({ job }: { job: Job }) {
   const elapsed = useElapsed(job.startedAt, active);
   const { input } = job.request;
   const firstLine = input.prompt.split("\n")[0] ?? input.prompt;
-  const meta = [
-    job.modelLabel,
-    input.durationS ? `${input.durationS}s` : null,
-    input.aspect,
-    formatPrice(job.costUsd),
-  ]
+  const meta = [job.modelLabel, input.durationS ? `${input.durationS}s` : null, input.aspect]
     .filter(Boolean)
     .join(" · ");
 

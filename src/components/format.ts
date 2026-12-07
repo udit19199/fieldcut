@@ -10,10 +10,6 @@ export function formatDuration(seconds: number): string {
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 }
 
-export function formatPrice(usd: number): string {
-  return `$${usd.toFixed(usd < 0.1 ? 3 : 2)}`;
-}
-
 export function formatMs(ms: number): string {
   return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(1)} s`;
 }

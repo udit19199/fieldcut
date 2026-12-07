@@ -3,14 +3,12 @@
 import { type ComponentProps, useRef, useState, useSyncExternalStore } from "react";
 import type { Clip } from "@/lib/contract";
 import { imageDataUrl } from "@/lib/library";
-import { MODELS, priceUsd } from "@/lib/models";
+import { MODELS } from "@/lib/models";
 import { CAMERA_PRESETS, withPreset } from "@/lib/presets";
-import { formatPrice } from "../format";
 import { IconCamera, IconKey, IconPaperclip } from "../icons";
 import { island } from "../island";
 import { KeyField } from "../key-field";
 import { createStore, useStore } from "../store";
-import { Ticker } from "../ticker";
 import { chip } from "../ui";
 import { ChipMenu, ChipPopover, type Option } from "./chip-group";
 import { resolve, type Settings, settings } from "./settings";
@@ -41,10 +39,6 @@ const MODEL_OPTIONS: Option<string>[] = [...MODELS]
     value: model.id,
     label: model.label.replace(/ (text|image) to video$/, ""),
     group: KIND_GROUP[model.kind],
-    hint:
-      model.pricePerImage !== undefined
-        ? formatPrice(model.pricePerImage)
-        : `${formatPrice(model.pricePerSecond ?? 0)}/s`,
   }));
 
 const keySaved = createStore(0);
@@ -62,7 +56,6 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   const prompt = useRef<HTMLTextAreaElement>(null);
   const [keyOpen, setKeyOpen] = useState(false);
   const { model, input } = resolve(value);
-  const cost = priceUsd(model, input);
   const isImage = model.kind === "text-to-image";
 
   function update(change: Partial<Settings>) {
@@ -93,7 +86,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
       return;
     }
     const imageUrl = model.kind === "image-to-video" && image ? await imageDataUrl(image.blob) : undefined;
-    startJob({ modelId: model.id, input: imageUrl ? { ...input, imageUrl } : input }, model.label, cost);
+    startJob({ modelId: model.id, input: imageUrl ? { ...input, imageUrl } : input }, model.label);
     onSubmitted?.();
   }
 
@@ -218,13 +211,10 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
       </div>
       <button
         type="submit"
-        className="press col-start-2 row-start-3 flex h-9 shrink-0 items-center gap-2 self-end rounded-md bg-accent pr-1.5 pl-3 text-meta font-medium text-accent-ink hover:bg-[#d6fa80]"
+        className="press col-start-2 row-start-3 flex h-9 shrink-0 items-center gap-2 self-end rounded-md bg-accent px-3 text-meta font-medium text-accent-ink hover:bg-[#d6fa80]"
       >
         {pending && <span className="spinner size-3.5" />}
         Generate
-        <span className="rounded-sm bg-black/10 px-1.5 py-0.5">
-          <Ticker text={formatPrice(cost)} />
-        </span>
       </button>
     </form>
   );

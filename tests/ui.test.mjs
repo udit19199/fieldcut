@@ -364,10 +364,7 @@ describe("judge fixes", () => {
     const b = await page.locator("form[aria-label='Generate']").boundingBox();
     await page.screenshot({ path: path.join(SHOTS, "fix-error-desktop.png") });
     await context.close();
-    assert.match(
-      text,
-      /^fal locked this account because its credit ran out\. Add credit at fal\.ai\/dashboard\/billing\./,
-    );
+    assert.match(text, /^Your fal account ran out of credit\. Add credit on fal\.ai and try again\./);
     assert.ok(!text.includes("{"));
     assert.ok(header.includes("1 failed") && !header.includes("in progress"), header);
     assert.ok(a.y + a.height <= b.y, "toast sits above the composer");
@@ -667,20 +664,14 @@ describe("real editor session", () => {
 });
 
 describe("behaviour", () => {
-  test("camera moves replace each other in the prompt and the cost follows the duration", async () => {
+  test("camera moves replace each other in the prompt", async () => {
     const { context, page } = await open("desktop", "/create");
     await page.getByLabel("Prompt").fill("A red car on a coast road");
     await pick(page, /^Camera move/, "Dolly in");
     await pick(page, /^Camera move/, "Orbit");
     const prompt = await page.getByLabel("Prompt").inputValue();
-    assert.equal(prompt, "A red car on a coast road, camera orbits smoothly around the subject");
-    const generate = page.getByRole("button", { name: /^Generate/ });
-    const before = await generate.textContent();
-    await pick(page, /^Duration/, "10 seconds");
-    await page.waitForTimeout(300);
-    const afterText = await generate.textContent();
     await context.close();
-    assert.notEqual(before, afterText);
+    assert.equal(prompt, "A red car on a coast road, camera orbits smoothly around the subject");
   });
 
   test("a stored fal key never leaves the browser except as a header", async () => {

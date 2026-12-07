@@ -11,7 +11,6 @@ export type Job = {
   id: string;
   request: FalSubmitRequest;
   modelLabel: string;
-  costUsd: number;
   startedAt: number;
   phase: JobPhase;
   requestId?: string;
@@ -117,15 +116,15 @@ async function run(job: Job) {
       if (status.status === "failed") throw new Error(status.error ?? "The model could not make this.");
       if (status.status !== "done") {
         if (Date.now() - job.startedAt > DEADLINE_MS)
-          throw new Error("fal did not finish within 10 minutes. Retry to send it again.");
+          throw new Error("The model did not finish in time. Retry to send it again.");
         patch(job.id, { phase: status.status });
         continue;
       }
       const source = status.videoUrl ?? status.imageUrl;
-      if (!source) throw new Error("The model returned no file.");
+      if (!source) throw new Error("The model finished but made no file.");
       patch(job.id, { phase: "saving" });
       const download = await fetch(source, { signal: abort.signal });
-      if (!download.ok) throw new Error("The finished file could not be downloaded.");
+      if (!download.ok) throw new Error("The file was ready but could not be downloaded. Try again.");
       const blob = await download.blob();
       const file = new File([blob], fileName(request.input.prompt, blob.type), { type: blob.type });
       const clip: Clip = {
@@ -156,12 +155,11 @@ async function run(job: Job) {
   }
 }
 
-export function startJob(request: FalSubmitRequest, modelLabel: string, costUsd: number) {
+export function startJob(request: FalSubmitRequest, modelLabel: string) {
   const job: Job = {
     id: crypto.randomUUID(),
     request,
     modelLabel,
-    costUsd,
     startedAt: Date.now(),
     phase: "submitting",
   };
@@ -209,7 +207,7 @@ async function resumeJobs() {
     else
       patch(job.id, {
         phase: "failed",
-        error: "The page closed before fal took this request. Retry to send it.",
+        error: "The page closed before this request was sent. Retry to send it.",
       });
   }
 }

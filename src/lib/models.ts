@@ -6,8 +6,6 @@ function range(from: number, to: number): number[] {
 
 const WAN_ASPECTS = ["16:9", "9:16", "1:1", "4:3", "3:4"];
 
-const WAN_RATES = { "480p": 0.05, "720p": 0.1, "1080p": 0.2 };
-
 const IMAGE_SIZES: Record<string, Size> = {
   "1:1": { width: 1024, height: 1024 },
   "16:9": { width: 1344, height: 768 },
@@ -25,7 +23,6 @@ export const MODELS: [GenModel, ...GenModel[]] = [
     durations: range(1, 15),
     aspects: ["16:9", "9:16", "1:1", "4:3", "3:4", "2:3", "3:2", "21:9"],
     resolutions: ["360p", "540p", "720p", "1080p"],
-    pricePerSecond: 0.025,
   },
   {
     id: "wan-3-t2v",
@@ -35,7 +32,6 @@ export const MODELS: [GenModel, ...GenModel[]] = [
     durations: range(2, 15),
     aspects: WAN_ASPECTS,
     resolutions: ["480p", "720p", "1080p"],
-    pricePerSecond: 0.05,
   },
   {
     id: "wan-3-i2v",
@@ -45,7 +41,6 @@ export const MODELS: [GenModel, ...GenModel[]] = [
     durations: range(2, 15),
     aspects: ["adaptive", ...WAN_ASPECTS],
     resolutions: ["480p", "720p", "1080p"],
-    pricePerSecond: 0.05,
   },
   {
     id: "kling-v3-t2v",
@@ -55,7 +50,6 @@ export const MODELS: [GenModel, ...GenModel[]] = [
     durations: range(3, 15),
     aspects: ["16:9", "9:16", "1:1"],
     resolutions: ["auto"],
-    pricePerSecond: 0.084,
   },
   {
     id: "kling-v3-i2v",
@@ -65,7 +59,6 @@ export const MODELS: [GenModel, ...GenModel[]] = [
     durations: range(3, 15),
     aspects: ["auto"],
     resolutions: ["auto"],
-    pricePerSecond: 0.084,
   },
   {
     id: "flux-2-t2i",
@@ -75,21 +68,8 @@ export const MODELS: [GenModel, ...GenModel[]] = [
     durations: [],
     aspects: Object.keys(IMAGE_SIZES),
     resolutions: ["1MP"],
-    pricePerImage: 0.012,
   },
 ];
-
-const RATES: Record<string, Record<string, number>> = {
-  "pixverse-v6-t2v": { "360p": 0.025, "540p": 0.035, "720p": 0.045, "1080p": 0.09 },
-  "wan-3-t2v": WAN_RATES,
-  "wan-3-i2v": WAN_RATES,
-};
-
-export function priceUsd(model: GenModel, input: GenInput): number {
-  if (model.pricePerImage !== undefined) return model.pricePerImage;
-  const rate = RATES[model.id]?.[input.resolution] ?? model.pricePerSecond ?? 0;
-  return rate * input.durationS;
-}
 
 type Size = { width: number; height: number };
 

@@ -19,17 +19,17 @@ function detailText(raw: string): string {
 export function plainError(raw: string): string {
   const text = detailText(raw);
   if (/admin lock/i.test(text)) {
-    return "fal locked this account by hand (admin lock). Contact fal support to unlock it.";
+    return "Your fal account is locked. Contact fal support to unlock it.";
   }
   if (/locked/i.test(text) && /balance|credit/i.test(text)) {
-    return "fal locked this account because its credit ran out. Add credit at fal.ai/dashboard/billing.";
+    return "Your fal account ran out of credit. Add credit on fal.ai and try again.";
   }
   if (/balance|credit|billing/i.test(text)) {
-    return "This fal account has no credit. Add credit at fal.ai/dashboard/billing.";
+    return "Your fal account has no credit. Add credit on fal.ai and try again.";
   }
   if (/locked/i.test(text)) {
     const reason = /reason:\s*([^.]+)/i.exec(text)?.[1];
-    return `fal locked this account${reason ? ` (${reason.trim()})` : ""}. Check it at fal.ai/dashboard.`;
+    return `Your fal account is locked${reason ? ` (${reason.trim()})` : ""}. Check your account on fal.ai.`;
   }
   if (/authenticat|unauthori|forbidden|invalid.*(key|credential)|cannot access application/i.test(text)) {
     return "fal rejected this key. Check it in the key menu.";

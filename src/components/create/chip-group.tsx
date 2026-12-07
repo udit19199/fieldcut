@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { island } from "../island";
 import { chip } from "../ui";
 
-export type Option<T> = { value: T; label: string; hint?: string; group?: string };
+export type Option<T> = { value: T; label: string; group?: string };
 
 export type ChipMenuProps<T extends string | number> = {
   label: string;

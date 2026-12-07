@@ -71,7 +71,6 @@ export default function ChipMenuView({
                 className="flex h-8 w-full cursor-default items-center gap-2 rounded-sm px-2.5 text-left text-meta text-soft outline-offset-[-2px] data-checked:text-text data-highlighted:bg-hover data-highlighted:text-text"
               >
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
-                {option.hint && <span className="shrink-0 text-tag text-muted">{option.hint}</span>}
                 <MenuItemIndicator keepMounted className="text-text data-unchecked:invisible">
                   <IconCheck />
                 </MenuItemIndicator>
