@@ -3,8 +3,9 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, use, useSyncExternalStore } from "react";
 import { EditView } from "@/components/edit/edit-view";
-import { type RestoredRun, readRun, saveRun } from "@/components/edit/saved-run";
 import type { AgentStep, ChatItem, HookVariant, JsonObject } from "@/lib/contract";
+import type { RestoredRun } from "@/lib/saved-run";
+import { readRun, saveRun } from "@/lib/saved-run";
 import type { EditSession } from "@/lib/session";
 
 const frame = "/samples/car-fragrance.jpg";
@@ -176,10 +177,7 @@ const agent: EditSession["agent"] = {
 };
 const still = () => () => undefined;
 let reading: Promise<RestoredRun | null> | null = null;
-const readSaved = () => {
-  reading ??= readRun("c", projects);
-  return reading;
-};
+const readSaved = () => (reading ??= readRun("c", projects));
 const cutHooks = () =>
   saveRun(
     "c",
@@ -206,6 +204,7 @@ function Fixture() {
     },
     timeline: { durationS: 17.53, fps: 30, width: 1280, height: 720, video: [], audio: [], titles: [] },
     items: lab ? [] : items,
+    error: null,
     model: "deepseek-v4.1-flash",
     setModel() {},
     userKey: "",
@@ -230,6 +229,8 @@ function Fixture() {
     originalUrl: video,
     exportUrl: state === "export" ? video : null,
     exportProgress: state === "exporting" ? 0.42 : null,
+    versions: () => [],
+    referenceFrame: async () => frame,
     exportMp4() {},
     preview: state === "edited" ? { url: frame, seconds: 1.5 } : null,
     link,
