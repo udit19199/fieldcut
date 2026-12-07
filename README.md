@@ -43,7 +43,7 @@ claude mcp add --transport http fieldcut <origin>/mcp/<session>
 
 The agent calls `editor_status` first. The other tools cover the timeline (`sequence_inspect`, `render_frame`), edits (`edit_*`), batches (`command_batch`), undo and jobs (`export_video`, `cut_hooks`, `apply_hook`, `jobs_wait`).
 
-The server supports MCP `2026-07-28` (stateless `server/discover`) and `2025-11-25` (the `initialize` handshake). The link token is a password: anyone with it can read frames, edit and start an export in that tab. Each link is limited to 600 calls per UTC day; an account can hold 8 links and create 100 new links per day. The full contract is in [`docs/mcp-api.md`](docs/mcp-api.md).
+The server supports MCP `2026-07-28` (stateless `server/discover`) and `2025-11-25` (the `initialize` handshake). The link token is a password: anyone with it can read frames, edit and start an export in that tab. Each connected link is limited to 600 editor tool calls per UTC day; an account can hold 8 links and create 100 new links per day. The full contract is in [`docs/mcp-api.md`](docs/mcp-api.md).
 
 ## Testing
 
