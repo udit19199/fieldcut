@@ -9,3 +9,4 @@ spike
 next-env.d.ts
 tests/.out
 .DS_Store
+/public/filmcraft-br/

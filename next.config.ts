@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
-import { filmcraftAssets } from "./src/app/filmcraft-assets";
+import { PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants";
+import { filmcraftAssets, PACKED, packFilmcraft } from "./src/app/filmcraft-assets";
 
 const dev = process.env.NODE_ENV === "development";
 const falUpstream = process.env.FAL_BASE_URL ? ` ${new URL(process.env.FAL_BASE_URL).origin}` : "";
@@ -19,10 +20,25 @@ const csp = [
   "frame-ancestors 'self'",
 ].join("; ");
 
-export default async function config(): Promise<NextConfig> {
+const acceptsBrotli = [{ type: "header" as const, key: "accept-encoding", value: ".*\\bbr\\b.*" }];
+
+export default async function config(phase: string): Promise<NextConfig> {
+  if (phase === PHASE_PRODUCTION_BUILD) await packFilmcraft();
+  const packed = phase === PHASE_PRODUCTION_BUILD || phase === PHASE_PRODUCTION_SERVER ? PACKED : [];
   return {
     poweredByHeader: false,
     env: { FILMCRAFT_ASSETS: JSON.stringify(await filmcraftAssets()) },
+    async rewrites() {
+      return {
+        beforeFiles: packed.map(({ file }) => ({
+          source: `/filmcraft/${file}`,
+          has: acceptsBrotli,
+          destination: `/filmcraft-br/${file}.br`,
+        })),
+        afterFiles: [],
+        fallback: [],
+      };
+    },
     async headers() {
       return [
         {
@@ -37,6 +53,15 @@ export default async function config(): Promise<NextConfig> {
           headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
         },
         { source: "/filmcraft/index.html", headers: [{ key: "Cache-Control", value: "no-cache" }] },
+        ...packed.map(({ file, type }) => ({
+          source: `/filmcraft/${file}`,
+          has: acceptsBrotli,
+          headers: [
+            { key: "Content-Encoding", value: "br" },
+            { key: "Content-Type", value: type },
+            { key: "Vary", value: "Accept-Encoding" },
+          ],
+        })),
       ];
     },
   };
