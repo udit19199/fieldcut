@@ -1,6 +1,7 @@
 "use client";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@ui-sdk/react/popover";
+
 import type { ChipPopoverProps } from "./chip-group";
 
 export default function ChipPopoverView({

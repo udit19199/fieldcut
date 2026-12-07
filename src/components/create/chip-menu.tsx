@@ -9,7 +9,9 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@ui-sdk/react/menu";
-import { IconCheck } from "../icons";
+
+import { IconCheck } from "@/components/ui/icons";
+
 import { chip } from "../ui";
 import type { ChipMenuProps, Option } from "./chip-group";
 
@@ -20,8 +22,11 @@ function groupsOf(
   for (const option of options) {
     const name = option.group ?? "";
     const last = groups.at(-1);
-    if (last && last.name === name) last.options.push(option);
-    else groups.push({ name, options: [option] });
+    if (last && last.name === name) {
+      last.options.push(option);
+    } else {
+      groups.push({ name, options: [option] });
+    }
   }
   return groups;
 }
@@ -37,7 +42,9 @@ export default function ChipMenuView({
 }: ChipMenuProps<string | number>) {
   const choose = (next: string) => {
     const option = options.find((entry) => String(entry.value) === next);
-    if (option) onChange(option.value);
+    if (option) {
+      onChange(option.value);
+    }
   };
   return (
     <Menu>
@@ -50,7 +57,7 @@ export default function ChipMenuView({
         align="start"
         sideOffset={8}
         collisionPadding={12}
-        className={`pop float m-0 flex max-h-[min(50dvh,var(--available-height))] flex-col overflow-y-auto rounded-lg p-1 text-text ${width}`}
+        className={`pop float text-text m-0 flex max-h-[min(50dvh,var(--available-height))] flex-col overflow-y-auto rounded-lg p-1 ${width}`}
       >
         {groupsOf(options).map((group) => (
           <MenuRadioGroup
@@ -60,7 +67,7 @@ export default function ChipMenuView({
             onValueChange={choose}
           >
             {group.name && (
-              <MenuGroupLabel className="px-2.5 pt-2 pb-1 text-tag text-muted">{group.name}</MenuGroupLabel>
+              <MenuGroupLabel className="text-tag text-muted px-2.5 pt-2 pb-1">{group.name}</MenuGroupLabel>
             )}
             {group.options.map((option) => (
               <MenuRadioItem
@@ -68,7 +75,7 @@ export default function ChipMenuView({
                 value={String(option.value)}
                 label={option.label}
                 closeOnSelect
-                className="flex h-8 w-full cursor-default items-center gap-2 rounded-sm px-2.5 text-left text-meta text-soft outline-offset-[-2px] data-checked:text-text data-highlighted:bg-hover data-highlighted:text-text"
+                className="text-meta text-soft data-checked:text-text data-highlighted:bg-hover data-highlighted:text-text flex h-8 w-full cursor-default items-center gap-2 rounded-sm px-2.5 text-left outline-offset-[-2px]"
               >
                 <span className="min-w-0 flex-1 truncate">{option.label}</span>
                 <MenuItemIndicator keepMounted className="text-text data-unchecked:invisible">

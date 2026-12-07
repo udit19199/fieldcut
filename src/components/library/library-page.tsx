@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
+
+import { IntentLink } from "@/components/shell/intent-link";
+import { DropBox, Files, PageDrop, PickFiles } from "@/components/ui/drop-zone";
 import { clipFromFile, saveClip } from "@/lib/library";
+
 import { addClip } from "../create/use-generation";
-import { DropBox, Files, PageDrop, PickFiles } from "../drop-zone";
-import { IconUpload } from "../icons";
-import { IntentLink } from "../intent-link";
 import { Feed, useLibrary } from "../media/feed";
 import { button } from "../ui";
 
@@ -26,8 +27,8 @@ export default function LibraryPage() {
         await saveClip(clip);
         setError(null);
         addClip(clip);
-      } catch (failure) {
-        setError(failure instanceof Error ? failure.message : String(failure));
+      } catch (error_) {
+        setError(error_ instanceof Error ? error_.message : String(error_));
       } finally {
         setUploading((count) => count - 1);
       }
@@ -38,12 +39,12 @@ export default function LibraryPage() {
     <Files
       accept="video/*,image/*"
       onFiles={upload}
-      className="group/files block min-h-[calc(100dvh-60px)] px-4 pt-5 pb-16 md:min-h-dvh md:px-6 md:pt-6"
+      className="group/files mx-auto block min-h-[calc(100dvh-var(--nav))] w-full max-w-[1280px] px-4 pt-5 pb-16 md:px-6 md:pt-6"
     >
       <PageDrop
         target="document"
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 z-50 hidden border-2 border-dashed border-line-strong bg-bg/60 data-dragging:block md:left-(--rail)"
+        className="border-line-strong bg-bg/60 pointer-events-none fixed inset-0 z-50 hidden border-2 border-dashed data-dragging:block"
       />
       <header className="mb-6 flex h-10 items-center justify-between gap-4">
         <div className="flex items-baseline gap-3">
@@ -52,12 +53,12 @@ export default function LibraryPage() {
         </div>
         {clips && clips.length > 0 && (
           <PickFiles className={button("primary", "sm")}>
-            {uploading > 0 ? <span className="spinner size-3.5" /> : <IconUpload />}
+            {uploading > 0 && <span className="spinner size-3.5" />}
             Upload
           </PickFiles>
         )}
       </header>
-      <p aria-live="polite" className={`mb-4 text-meta text-danger ${error ? "" : "sr-only"}`}>
+      <p aria-live="polite" className={`text-meta text-danger mb-4 ${error ? "" : "sr-only"}`}>
         {error}
       </p>
       <Feed
@@ -65,15 +66,12 @@ export default function LibraryPage() {
         empty={
           <DropBox
             label="Choose a video or an image"
-            className="card flex min-h-[320px] flex-col items-center justify-center gap-5 rounded-lg px-6 text-center hover:border-line-strong group-data-dragging/files:border-line-strong group-data-dragging/files:bg-raised"
+            className="card hover:border-line-strong group-data-dragging/files:border-line-strong group-data-dragging/files:bg-raised flex min-h-[min(560px,calc(100dvh-var(--nav)-180px))] flex-col items-center justify-center gap-5 rounded-lg px-6 text-center"
           >
             <span className="text-h2 pointer-coarse:hidden">Drop a video here</span>
-            <span className="hidden text-h2 pointer-coarse:inline">No clips yet</span>
+            <span className="text-h2 hidden pointer-coarse:inline">No clips yet</span>
             <span className="flex flex-col items-center gap-2 sm:flex-row">
-              <span className={button("primary", "sm")}>
-                <IconUpload />
-                Choose a file
-              </span>
+              <span className={button("primary", "sm")}>Choose a file</span>
               <IntentLink href="/edit?sample=car-fragrance" className={`${button("ghost", "sm")} relative`}>
                 Try the sample advert
               </IntentLink>

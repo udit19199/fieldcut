@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
+
+import { DropBox, Files, PickFiles } from "@/components/ui/drop-zone";
+import { IconX } from "@/components/ui/icons";
+import { Modal } from "@/components/ui/modal";
+import { Picture } from "@/components/ui/picture";
 import type { Clip } from "@/lib/contract";
 import { clipFromFile, saveClip } from "@/lib/library";
-import { DropBox, Files, PickFiles } from "../drop-zone";
-import { IconPaperclip, IconUpload, IconX } from "../icons";
+
 import { useLibrary } from "../media/feed";
-import { Modal } from "../modal";
-import { Picture } from "../picture";
 import { button, chip } from "../ui";
 import { addClip } from "./use-generation";
 
@@ -39,8 +41,8 @@ export function StartImage({
       setError(null);
       onChange(clip);
       setOpen(false);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : String(error_));
     }
   }
 
@@ -57,19 +59,32 @@ export function StartImage({
           <button
             type="button"
             aria-label="Remove the start image"
-            onClick={() => onChange(null)}
-            className="press flex size-6 items-center justify-center rounded-sm text-muted hover:text-text"
+            onClick={() => {
+              onChange(null);
+            }}
+            className="press text-muted hover:text-text flex size-6 items-center justify-center rounded-sm"
           >
             <IconX />
           </button>
         </span>
       ) : (
-        <button type="button" className={chip(false)} onClick={() => setOpen(true)}>
-          <IconPaperclip />
+        <button
+          type="button"
+          className={chip(false)}
+          onClick={() => {
+            setOpen(true);
+          }}
+        >
           Start image
         </button>
       )}
-      <Modal open={open} onClose={() => setOpen(false)} label="Choose a start image">
+      <Modal
+        open={open}
+        onClose={() => {
+          setOpen(false);
+        }}
+        label="Choose a start image"
+      >
         <Files
           accept="image/*"
           onFiles={upload}
@@ -77,17 +92,13 @@ export function StartImage({
         >
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-h2">Start image</h2>
-            <PickFiles className={button("primary", "sm")}>
-              <IconUpload />
-              Upload an image
-            </PickFiles>
+            <PickFiles className={button("primary", "sm")}>Upload an image</PickFiles>
           </div>
           {choices.length === 0 ? (
             <DropBox
               label="Choose an image"
-              className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed border-line text-center text-meta text-muted hover:border-line-strong data-dragging:border-line-strong data-dragging:bg-raised"
+              className="border-line text-meta text-muted hover:border-line-strong data-dragging:border-line-strong data-dragging:bg-raised flex min-h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center"
             >
-              <IconUpload />
               Drop an image here, or make one with FLUX 2
             </DropBox>
           ) : (
@@ -96,7 +107,7 @@ export function StartImage({
                 <li key={clip.id}>
                   <button
                     type="button"
-                    className="press media-frame relative block aspect-square w-full overflow-hidden rounded-md bg-raised hover:border-line-strong"
+                    className="press media-frame bg-raised hover:border-line-strong relative block aspect-square w-full overflow-hidden rounded-md"
                     onClick={() => {
                       onChange(clip);
                       setOpen(false);

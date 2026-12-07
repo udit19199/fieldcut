@@ -7,14 +7,14 @@ const MAX_ENTRIES = 10_000;
 
 export const SESSION_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
 
-type Entry = {
+interface Entry {
   seenAt: number;
   touchedAt: number;
   client: string | null;
   queue: RelayCommand[];
   waiter: ((command: RelayCommand | null) => void) | null;
   pending: Map<string, (outcome: RelayOutcome) => void>;
-};
+}
 
 function memoryStore() {
   const entries = new Map<string, Entry>();
@@ -24,11 +24,14 @@ function memoryStore() {
     if (now - sweptAt >= SWEEP_MS) {
       sweptAt = now;
       for (const [session, found] of entries) {
-        if (now - found.touchedAt > IDLE_MS && found.pending.size === 0 && !found.waiter)
+        if (now - found.touchedAt > IDLE_MS && found.pending.size === 0 && !found.waiter) {
           entries.delete(session);
+        }
       }
     }
-    if (entries.size < MAX_ENTRIES) return;
+    if (entries.size < MAX_ENTRIES) {
+      return;
+    }
     for (const [session, found] of entries) {
       if (found.pending.size === 0 && !found.waiter) {
         entries.delete(session);
@@ -40,8 +43,11 @@ function memoryStore() {
   const entry = (session: string): Entry => {
     const now = Date.now();
     const known = entries.get(session);
-    if (known) entries.delete(session);
-    else sweep(now);
+    if (known) {
+      entries.delete(session);
+    } else {
+      sweep(now);
+    }
     const found = known ?? {
       seenAt: 0,
       touchedAt: now,
@@ -62,7 +68,9 @@ function memoryStore() {
 
     connected(session: string): boolean {
       const found = entries.get(session);
-      if (!found) return false;
+      if (!found) {
+        return false;
+      }
       const working = found.pending.size > found.queue.length;
       return Boolean(found.waiter) || working || Date.now() - found.seenAt < SEEN_MS;
     },
@@ -71,9 +79,9 @@ function memoryStore() {
       return entries.get(session)?.client ?? null;
     },
 
-    call(session: string, command: RelayCommand, timeoutMs: number): Promise<RelayOutcome> {
+    async call(session: string, command: RelayCommand, timeoutMs: number): Promise<RelayOutcome> {
       const found = entry(session);
-      return new Promise((resolve) => {
+      return await new Promise((resolve) => {
         const timer = setTimeout(() => {
           found.pending.delete(command.id);
           found.queue = found.queue.filter((queued) => queued.id !== command.id);
@@ -86,7 +94,7 @@ function memoryStore() {
           clearTimeout(timer);
           resolve(outcome);
         });
-        const waiter = found.waiter;
+        const { waiter } = found;
         if (waiter) {
           found.waiter = null;
           waiter(command);
@@ -96,21 +104,27 @@ function memoryStore() {
       });
     },
 
-    next(session: string, waitMs: number, signal: AbortSignal): Promise<RelayPoll> {
+    async next(session: string, waitMs: number, signal: AbortSignal): Promise<RelayPoll> {
       const found = entry(session);
       found.seenAt = Date.now();
       const queued = found.queue.shift();
-      if (queued) return Promise.resolve({ command: queued, client: found.client });
+      if (queued) {
+        return { command: queued, client: found.client };
+      }
       found.waiter?.(null);
-      return new Promise((resolve) => {
+      return await new Promise((resolve) => {
         const finish = (command: RelayCommand | null) => {
           clearTimeout(timer);
           signal.removeEventListener("abort", stop);
-          if (found.waiter === finish) found.waiter = null;
+          if (found.waiter === finish) {
+            found.waiter = null;
+          }
           found.seenAt = Date.now();
           resolve({ command, client: found.client });
         };
-        const stop = () => finish(null);
+        const stop = () => {
+          finish(null);
+        };
         const timer = setTimeout(stop, waitMs);
         signal.addEventListener("abort", stop, { once: true });
         found.waiter = finish;

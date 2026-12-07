@@ -1,39 +1,27 @@
 # Fieldcut
 
-Fieldcut is a Higgsfield-style AI video studio: write a prompt, get a clip, keep it in a local library. Its added feature is an open-weight model that edits your video in the FilmCraft editor, in the browser, from plain instructions. It also runs its own MCP server, so an outside agent such as Claude Code can drive the same open editor.
+Fieldcut is an agentic video studio built on an iteration loop. Generate video variations with your own fal.ai key, rank the openings, keep one, edit it with an AI agent in the browser, and feed those edits into the next generation. You pay fal.ai directly: no markup, no subscription.
+
+## The loop
+
+1. **Generate.** Write a prompt and get one to four variations from PixVerse V6, Wan 3.0 or Kling v3. FLUX 2 makes stills.
+2. **Rank the openings.** Cut a three-second opening for each candidate, then let AttentionGrab compare the openings pairwise and rank them. The open model ranks them if AttentionGrab does not answer.
+3. **Keep one.** Apply the winning opening to the timeline.
+4. **Edit.** Tell the agent what to change. It states a plan and calls the editor tools: split, trim, delete, move, speed, zoom, grade, titles, fades, volume and aspect.
+5. **Repeat.** The session saves the edit ledger, a reference frame and an edit summary. The next generation is prompted with the original prompt, that summary and the frame.
 
 ## How it works
 
-```
-Browser                                              Server (Next.js route handlers)
-+--------------------------------------------+       +------------------------------+
-| Next.js UI: create, library, edit          |       | /api/llm    -> OpenCode Go   |
-|   |                                        | fetch | /api/hooks  -> AttentionGrab |
-|   +- agent loop (src/lib/agent.ts)  -------+------>|              (open-model     |
-|   |    calls editor tools, one at a time   |       |               fallback)      |
-|   v                                        |       | /api/fal    -> fal.ai queue  |
-| FilmCraft WASM editor (same-origin iframe, |       |                              |
-|   window.filmcraft)                        |       | /mcp/<session>  MCP endpoint |
-|   ^                                        | poll  | /api/relay/<session>/...     |
-|   +- agent link: long-poll for commands  --+<----->|   in-memory relay to the tab |
-+--------------------------------------------+       +------------------------------+
-                                                             ^
-                                                  outside agent (MCP over HTTP)
-```
+- The FilmCraft WASM editor runs in the page. Clips are stored in IndexedDB; the open project, edit ledger and version tree live in the page. MP4 export encodes locally.
+- The ledger is visible in the chat: each agent call, its arguments and its result. The version tree keeps every load, variant and edit, with parent links.
+- Next.js route handlers proxy what needs a key: `/api/llm` for the edit agent, `/api/hooks` for AttentionGrab and `/api/fal` for fal.ai.
+- `/mcp/<session>` lets an outside agent drive the open tab. The server queues each call in an in-memory relay; the tab runs it in FilmCraft and posts back the result.
 
-- The editor, the timeline and your clips stay in the browser. Clips are stored in IndexedDB.
-- The three proxies (`llm`, `hooks`, `fal`) only forward requests and keep keys out of the page.
-- An MCP call for the editor goes to `/mcp/<session>`. The server queues it for the open tab, the tab runs it in FilmCraft and posts the result back, and the server answers the agent.
+## Models
 
-## Features
-
-- Create: text-to-video and image-to-video through fal.ai (PixVerse V6, Wan 3.0, Kling v3) and text-to-image (FLUX 2), with duration, aspect ratio and resolution, camera-move presets, an optional start image, and a price estimate.
-- Library: clips and images saved in the browser, with upload.
-- Edit chat: an open model (DeepSeek V4.1 Flash, with GLM 5.3 Flash as fallback on a 429 or 5xx) states a plan and calls editor tools: split, trim, delete, move, speed, zoom, colour grade, titles, fades, volume and aspect. You see each call, and can undo.
-- Hook Lab: writes three different openings for an advert, cuts each into the first three seconds, exports a preview of each and ranks them. You can apply one to the timeline.
-- Export: MP4 download with a before and after view.
-- MCP server: the same editor, driven by an outside agent (below).
-- Command menu on Cmd+K, a sample advert (`/edit?sample=car-fragrance`) and an about page.
+- Video: PixVerse V6, Wan 3.0 and Kling v3, in the text-to-video and image-to-video modes each one supports.
+- Images: FLUX 2.
+- The studio shows each model's durations, aspect ratios and resolutions.
 
 ## Quick start
 
@@ -43,9 +31,9 @@ cp .env.example .env.local   # fill in OPENCODE_API_KEY
 pnpm dev                     # http://localhost:3210
 ```
 
-Every variable is described in `.env.example`. Chat editing needs an OpenCode Go key, either in `.env.local` or pasted in the editor. Generation needs your own fal.ai key, saved in the browser and sent in the `x-fal-key` header. The sample advert and the editor work without either.
+Needs Node 22 and pnpm 10 or newer. `OPENCODE_API_KEY` runs the edit agent through OpenCode Go (DeepSeek V4.1 Flash, falling back to GLM 5.3 Flash). Generation is BYOK: paste your fal.ai key in the studio. The sample advert and the editor work without either. `.env.example` lists the optional variables.
 
-## Connect an agent over MCP
+## Agent access over MCP
 
 Open `/edit`, click Connect an agent, and run the command it shows. Each editor tab has its own link:
 
@@ -53,53 +41,38 @@ Open `/edit`, click Connect an agent, and run the command it shows. Each editor 
 claude mcp add --transport http fieldcut <origin>/mcp/<session>
 ```
 
-The agent then calls `editor_status` first. Tools:
-
-- Editor: `editor_status`, `open_editor`, `sequence_inspect`, `render_frame`, `undo`, `command_batch`.
-- Edits: `edit_split_at`, `edit_trim_clip`, `edit_delete_clip`, `edit_move_clip`, `edit_set_speed`, `edit_zoom`, `edit_grade`, `edit_add_text`, `edit_fade`, `edit_set_volume`, `edit_set_aspect`. They are generated from the editor's own tool list.
-- Jobs: `export_video`, `cut_hooks`, `apply_hook`, `jobs_wait`.
+The agent calls `editor_status` first. The other tools cover the timeline (`sequence_inspect`, `render_frame`), edits (`edit_*`), batches (`command_batch`), undo and jobs (`export_video`, `cut_hooks`, `apply_hook`, `jobs_wait`).
 
 ## Testing
 
 ```
 pnpm typecheck
 pnpm lint
-pnpm test       # no dev server needed
-pnpm test:ui    # needs the dev server on port 3210
-pnpm test:mcp   # needs the dev server on port 3210
-pnpm test:e2e   # real model calls; see below
+pnpm test       # no dev server
+pnpm test:ui    # needs the dev server on 3210
+pnpm test:mcp   # needs the dev server on 3210
+pnpm test:e2e   # real model calls
 ```
 
-- `tests/api.test.mjs`: the three proxies (model fallback, rate limits, errors, hook-ranking fallback) against local fake upstreams.
-- `tests/agent.test.mjs`: the edit agent loop against a scripted model.
-- `tests/filmcraft.test.mjs`: the editor tools and MP4 export in FilmCraft.
-- `tests/ui.test.mjs` (dev server): pages, layout at desktop and phone width, create and library flows.
-- `tests/mcp.test.mjs` (dev server): the MCP protocol and tools against a live editor tab.
-- `tests/e2e/` (dev server, `E2E=1`): generate, edit and export one clip, and a Hook Lab run. They call the real chat and ranking models. For the first, start the app with `FAL_BASE_URL=http://127.0.0.1:8790` (the test starts the fake fal itself; `pnpm fake-fal [port] [clip folder]` runs it by hand and serves the `.mp4` files in `tests/fixtures`).
+`pnpm test` covers the proxies, the generation loop, versions, the edit agent and the editor tools. UI and MCP tests use headless Helium; set `BROWSER_PATH` for another Chromium. The e2e suite explains the fake fal setup in `tests/e2e/`.
 
-Browser tests run headless Helium, set in `tests/browser.mjs`. To use another Chromium, set `BROWSER_PATH`. `FIELDCUT_URL` points `test:ui` and `test:e2e` at another origin.
+## Deployment and auth
 
-## Performance
+The hosted product is one Docker container on one VM behind Cloudflare. Sign-in is better-auth email/password in the same container; its SQLite database sits in `/data`, so mount that volume and pass the env from `.env.local`. The container holds auth and the proxies; clips, projects and version history stay in each visitor's browser.
 
-Measured locally on an Apple-silicon Mac in Helium:
+## Limits
 
-- Editor ready after visiting home: about 0.7 s on a production build (the home page warms the 23 MB editor download in the background). Opened cold on a 50 Mbps link: about 6 s.
-- Chat edit: about 17 to 21 s, on DeepSeek V4.1 Flash.
-- Export of an 18.5 s 720p clip with four edits: about 25 s. It was 110 s before the colour grade moved to the GPU.
-
-## Known limits
-
-- Relay state is kept in server memory. A host that runs more than one instance needs a shared store.
-- Generation needs the visitor's own fal.ai key.
-- FilmCraft is an alpha, and its H.264 export does not work in the browser build, so the page encodes the MP4 itself.
-- Hook ranking falls back to an open model when AttentionGrab does not answer.
+- The MCP relay lives in server memory, so more than one instance needs a shared store.
+- Generation is billed to the fal.ai key in use.
+- FilmCraft is an alpha; its browser H.264 export does not work, so the page encodes MP4 itself.
+- AttentionGrab ranking falls back to the open model when AttentionGrab does not answer.
+- Regeneration carries one reference frame and a text summary, not the full timeline.
 
 ## Credits
 
 - Editor: [FilmCraft](https://github.com/storytold/filmcraft) by the ArtCraft team, MIT OR Apache-2.0. The v0.21.0 web build in `public/filmcraft/` is unmodified.
 - Hook ranking: AttentionGrab by Conviction Labs.
 - Design skills in `.agents/skills/`: emilkowalski (`emil-design-eng`, `animation-performance`), gustavo-fior (`craft-design-engineering`) and vercel-labs (`vercel-composition-patterns`, `vercel-react-best-practices`, `web-design-guidelines`), all MIT. Each folder has a `SOURCE` file.
-- Not affiliated with Higgsfield.
 
 ## Licence
 

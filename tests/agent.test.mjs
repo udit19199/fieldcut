@@ -3,12 +3,12 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+
 import { browserOptions } from "./browser.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const outDir = path.join(root, "tests", ".out");
 const PORT = 8771;
 const types = {
@@ -28,7 +28,7 @@ const call = (id, name, args) => ({
 
 const script = [
   [call("c1", "set_plan", { steps: ["Cut at 3s", "Add a title"] }), call("c2", "split_at", { seconds: 3 })],
-  [call("c3", "add_text", "{broken"), call("c4", "trim_clip", { clip: 999999 })],
+  [call("c3", "add_text", "{broken"), call("c4", "trim_clip", { clip: 999_999 })],
   [call("c5", "add_text", { text: "FRESH DRIVE", start_s: 0, end_s: 3 })],
   [call("c6", "check_frame", { seconds: 1 })],
   [call("c7", "finish", { summary: "Cut at 3 s and added the title." })],
@@ -55,14 +55,18 @@ before(async () => {
   });
   server = http.createServer((req, res) => {
     const url = new URL(req.url, "http://x").pathname;
-    if (url === "/") return res.writeHead(200, { "content-type": "text/html" }).end(hostPage);
+    if (url === "/") {
+      return res.writeHead(200, { "content-type": "text/html" }).end(hostPage);
+    }
     const file =
       url === "/agent-bundle.js"
         ? path.join(outDir, "agent-bundle.js")
         : url.startsWith("/fixtures/")
           ? path.join(root, "tests", url)
           : path.join(root, "public", url);
-    if (!fs.existsSync(file)) return res.writeHead(404).end();
+    if (!fs.existsSync(file)) {
+      return res.writeHead(404).end();
+    }
     res.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" });
     fs.createReadStream(file).pipe(res);
   });
@@ -87,7 +91,7 @@ after(async () => {
 
 test("the agent loop edits the real editor from scripted model replies", async () => {
   const outcome = await page.evaluate(async () => {
-    const editor = await FC.createEditor(document.getElementById("fc"));
+    const editor = await FC.createEditor(document.querySelector("#fc"));
     const blob = await (await fetch("/fixtures/web-test.mp4")).blob();
     await editor.load({
       id: "t",
@@ -121,7 +125,11 @@ test("the agent loop edits the real editor from scripted model replies", async (
 
   assert.deepEqual(outcome.events[0], { type: "plan", items: ["Cut at 3s", "Add a title"] });
   const last = new Map();
-  for (const event of outcome.events) if (event.type === "step") last.set(event.step.id, event.step);
+  for (const event of outcome.events) {
+    if (event.type === "step") {
+      last.set(event.step.id, event.step);
+    }
+  }
   const steps = [...last.values()];
   assert.deepEqual(
     steps.map((step) => [step.tool, step.status]),
@@ -138,13 +146,20 @@ test("the agent loop edits the real editor from scripted model replies", async (
     const answered = new Set();
     const asked = [];
     for (const message of request.messages) {
-      if (message.role === "assistant") for (const c of message.tool_calls ?? []) asked.push(c.id);
-      if (message.role === "tool") answered.add(message.tool_call_id);
-      if (message.role === "user")
+      if (message.role === "assistant") {
+        for (const c of message.tool_calls ?? []) {
+          asked.push(c.id);
+        }
+      }
+      if (message.role === "tool") {
+        answered.add(message.tool_call_id);
+      }
+      if (message.role === "user") {
         assert.deepEqual(
           asked.filter((id) => !answered.has(id)),
           [],
         );
+      }
     }
   }
   const third = requests[2].messages;

@@ -1,16 +1,12 @@
 import { memo } from "react";
+
+import { Picture } from "@/components/ui/picture";
 import type { AgentStep } from "@/lib/contract";
-import { formatMs, summarizeArgs } from "../format";
-import { Picture } from "../picture";
+import { formatMs, summarizeArgs } from "@/lib/format";
+
 import { StatusIcon } from "./status-icon";
 
-export const StepRow = memo(function StepRow({
-  step,
-  onZoom,
-}: {
-  step: AgentStep;
-  onZoom(url: string): void;
-}) {
+export const StepRow = memo(({ step, onZoom }: { step: AgentStep; onZoom(url: string): void }) => {
   const summary = summarizeArgs(step.args);
   const { frameUrl } = step;
   return (
@@ -18,27 +14,29 @@ export const StepRow = memo(function StepRow({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex h-5 items-center gap-2">
           <StatusIcon status={step.status} />
-          <span className="min-w-0 flex-1 truncate text-meta" title={`Answered by ${step.servedBy}`}>
+          <span className="text-meta min-w-0 flex-1 truncate" title={`Answered by ${step.servedBy}`}>
             {step.tool}
           </span>
-          <span className="shrink-0 text-tag text-muted">
+          <span className="text-tag text-muted shrink-0">
             {step.ms === undefined ? "" : formatMs(step.ms)}
           </span>
         </div>
         {summary && (
-          <p className="truncate pl-6 text-tag text-muted" title={summary}>
+          <p className="text-tag text-muted truncate pl-6" title={summary}>
             {summary}
           </p>
         )}
         {step.status === "error" && step.result && (
-          <p className="pl-6 text-tag break-words text-danger">{step.result}</p>
+          <p className="text-tag text-danger pl-6 break-words">{step.result}</p>
         )}
       </div>
       {frameUrl && (
         <button
           type="button"
-          className="press media-frame relative aspect-video w-28 shrink-0 overflow-hidden rounded-sm bg-black hover:border-line-strong"
-          onClick={() => onZoom(frameUrl)}
+          className="press media-frame hover:border-line-strong relative aspect-video w-28 shrink-0 overflow-hidden rounded-sm bg-black"
+          onClick={() => {
+            onZoom(frameUrl);
+          }}
         >
           <Picture src={frameUrl} alt="" sizes="112px" className="object-cover" />
           <span className="sr-only">Open the checked frame</span>

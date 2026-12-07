@@ -1,7 +1,9 @@
 "use client";
 
-import { type PointerEvent, type ReactNode, useCallback, useRef, useState } from "react";
-import { Picture } from "../picture";
+import type { PointerEvent, ReactNode } from "react";
+import { useCallback, useRef, useState } from "react";
+
+import { Picture } from "@/components/ui/picture";
 
 export function ScrubMedia({
   poster,
@@ -33,7 +35,7 @@ export function ScrubMedia({
     made.current ??= typeof source === "string" ? source : URL.createObjectURL(source);
     setSrc(made.current);
     setLive(true);
-    video.current?.play().catch(() => undefined);
+    video.current?.play().catch(() => {});
   }, [source]);
 
   const leave = useCallback(() => {
@@ -43,14 +45,18 @@ export function ScrubMedia({
   }, []);
 
   function enter(event: PointerEvent) {
-    if (mouse(event)) start();
+    if (mouse(event)) {
+      start();
+    }
   }
 
   const follow = useCallback(
     (element: HTMLDivElement) => {
       const card = element.closest("article") ?? element;
       const blur = (event: FocusEvent) => {
-        if (!(event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) leave();
+        if (!(event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) {
+          leave();
+        }
       };
       card.addEventListener("focusin", start);
       card.addEventListener("focusout", blur);
@@ -58,7 +64,9 @@ export function ScrubMedia({
         clearTimeout(rest.current);
         card.removeEventListener("focusin", start);
         card.removeEventListener("focusout", blur);
-        if (made.current?.startsWith("blob:")) URL.revokeObjectURL(made.current);
+        if (made.current?.startsWith("blob:")) {
+          URL.revokeObjectURL(made.current);
+        }
         made.current = null;
         setSrc(null);
       };
@@ -68,13 +76,15 @@ export function ScrubMedia({
 
   function move(event: PointerEvent<HTMLDivElement>) {
     const element = video.current;
-    if (!mouse(event) || !element?.duration) return;
+    if (!mouse(event) || !element?.duration) {
+      return;
+    }
     const box = event.currentTarget.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
     element.pause();
     element.currentTime = ratio * element.duration;
     clearTimeout(rest.current);
-    rest.current = setTimeout(() => element.play().catch(() => undefined), 450);
+    rest.current = setTimeout(async () => await element.play().catch(() => {}), 450);
   }
 
   function tick() {
@@ -113,7 +123,7 @@ export function ScrubMedia({
       <span
         ref={line}
         aria-hidden="true"
-        className={`absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 bg-text transition-opacity duration-(--duration-exit) ${live ? "opacity-100" : "opacity-0"}`}
+        className={`bg-text absolute inset-x-0 bottom-0 h-0.5 origin-left scale-x-0 transition-opacity duration-(--duration-exit) ${live ? "opacity-100" : "opacity-0"}`}
       />
     </div>
   );

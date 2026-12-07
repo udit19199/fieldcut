@@ -2,27 +2,27 @@ import type { JsonObject } from "./contract";
 
 export type VersionKind = "load" | "variant" | "edit";
 
-export type EditEntry = {
+export interface EditEntry {
   tool: string;
   args: JsonObject;
   instruction: string;
   at: number;
-};
+}
 
-export type VersionNode = {
+export interface VersionNode {
   id: string;
   parent: string | null;
   kind: VersionKind;
   label: string;
   at: number;
   edits: EditEntry[];
-};
+}
 
-export type Versions = {
+export interface Versions {
   head(): VersionNode | null;
   nodes(): VersionNode[];
   add(kind: VersionKind, label: string, edits?: EditEntry[]): VersionNode;
-};
+}
 
 export function createVersions(): Versions {
   const all: VersionNode[] = [];

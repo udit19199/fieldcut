@@ -9,16 +9,20 @@ import {
   ResizablePanel,
 } from "@ui-sdk/react/resizable";
 import { useShortcut } from "@ui-sdk/react/shortcuts";
-import { type ComponentProps, useCallback, useState, useSyncExternalStore } from "react";
+import type { ComponentProps } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
+
+import { island } from "@/components/ui/island";
 import type { EditSession } from "@/lib/session";
-import { island } from "../island";
+import { useStore } from "@/lib/store";
+
 import { warmth } from "../shell/warm";
-import { useStore } from "../store";
 import type { Assistant as AssistantView } from "./assistant";
 import { ContextBar } from "./context-bar";
 import { useBoot } from "./editor-boot";
 import { Stage } from "./stage";
-import { TABS, type Tab } from "./tabs";
+import type { Tab } from "./tabs";
+import { TABS } from "./tabs";
 import { useParamLoader } from "./use-param-loader";
 
 const ASSISTANT = "assistant";
@@ -37,20 +41,22 @@ const isPhone = () => window.matchMedia(PHONE).matches;
 function watchPhone(onChange: () => void) {
   const query = window.matchMedia(PHONE);
   query.addEventListener("change", onChange);
-  return () => query.removeEventListener("change", onChange);
+  return () => {
+    query.removeEventListener("change", onChange);
+  };
 }
 
 const pickTab = (id: string | null) => TABS.find((item) => item.id === id)?.id;
 
 const Assistant = island<ComponentProps<typeof AssistantView>>(
-  () => import("./assistant").then((module) => ({ default: module.Assistant })),
+  async () => await import("./assistant").then((module) => ({ default: module.Assistant })),
   ({ tab }) => (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex h-11 shrink-0 items-center gap-0.5 border-b border-line px-2">
+      <div className="border-line flex h-10 shrink-0 items-center gap-0.5 border-b px-2">
         {TABS.map((item) => (
           <span
             key={item.id}
-            className={`flex h-7 items-center rounded-md border px-2.5 text-meta ${item.id === tab ? "border-line bg-raised text-text" : "border-transparent text-muted"}`}
+            className={`text-meta flex h-7 items-center rounded-md border px-2.5 ${item.id === tab ? "border-line bg-raised text-text" : "text-muted border-transparent"}`}
           >
             {item.label}
           </span>
@@ -82,27 +88,36 @@ export function EditView({ session }: { session: EditSession }) {
   if (askedTab !== loader.tab) {
     setAskedTab(loader.tab);
     const wanted = pickTab(loader.tab);
-    if (wanted) setTab(wanted);
+    if (wanted) {
+      setTab(wanted);
+    }
   }
 
   const phone = useSyncExternalStore(watchPhone, isPhone, () => false);
 
   const showPanel = useCallback(
     (open: boolean) => {
-      if (open) resize.expand(ASSISTANT);
-      else resize.collapse(ASSISTANT);
+      if (open) {
+        resize.expand(ASSISTANT);
+      } else {
+        resize.collapse(ASSISTANT);
+      }
       setPanelOpen(open);
     },
     [resize],
   );
 
-  const togglePanel = useCallback(() => showPanel(resize.isCollapsed(ASSISTANT)), [resize, showPanel]);
+  const togglePanel = useCallback(() => {
+    showPanel(resize.isCollapsed(ASSISTANT));
+  }, [resize, showPanel]);
 
   const exporting = session.status === "exporting";
   const exportNow = useCallback(() => {
     setTab("export");
     showPanel(true);
-    if (!exporting) session.exportMp4();
+    if (!exporting) {
+      session.exportMp4();
+    }
   }, [exporting, session.exportMp4, showPanel]);
 
   useShortcut("mod+.", togglePanel, { description: "Show or hide the assistant panel" });
@@ -116,8 +131,10 @@ export function EditView({ session }: { session: EditSession }) {
     <Resizable
       controller={resize}
       autoSaveId={LAYOUT}
-      onLayoutCommit={(layout) => setPanelOpen((layout[1] ?? 0) > 0)}
-      className={`relative max-lg:flex-col! lg:h-dvh ${showEmpty ? "" : "h-[calc(100dvh-60px-env(safe-area-inset-bottom))] md:h-dvh"}`}
+      onLayoutCommit={(layout) => {
+        setPanelOpen((layout[1] ?? 0) > 0);
+      }}
+      className={`relative max-lg:flex-col! lg:h-[calc(100dvh-var(--nav))] ${showEmpty ? "" : "h-[calc(100dvh-var(--nav))]"}`}
     >
       <ResizablePanel
         id="editor"
@@ -144,7 +161,7 @@ export function EditView({ session }: { session: EditSession }) {
       </ResizablePanel>
       <ResizableHandle
         aria-label="Resize the assistant panel"
-        className="relative z-10 hidden w-px bg-line outline-none after:absolute after:inset-y-0 after:-left-px after:w-[3px] data-dragging:after:bg-line-strong data-hovering:after:bg-line-strong focus-visible:after:bg-accent xl:block"
+        className="bg-line data-dragging:after:bg-line-strong data-hovering:after:bg-line-strong focus-visible:after:bg-accent relative z-10 hidden w-px outline-none after:absolute after:inset-y-0 after:-left-px after:w-[3px] xl:block"
       />
       <ResizablePanel
         id={ASSISTANT}
@@ -153,7 +170,7 @@ export function EditView({ session }: { session: EditSession }) {
         maxSize="560px"
         collapsible={!phone}
         render={<aside aria-label="Assistant" />}
-        className={`relative min-h-0 flex-col border-t border-line bg-bg max-lg:flex-1! lg:border-t-0 lg:max-xl:absolute lg:max-xl:top-11 lg:max-xl:right-0 lg:max-xl:bottom-0 lg:max-xl:z-30 lg:max-xl:w-[392px]! lg:max-xl:border-l lg:max-xl:shadow-[var(--shadow-float)] lg:max-xl:transition-[translate,visibility] lg:max-xl:duration-(--duration-panel) lg:max-xl:ease-(--ease-drawer) lg:data-collapsed:invisible lg:max-xl:data-collapsed:translate-x-full ${showEmpty ? "hidden lg:flex" : "flex"}`}
+        className={`border-line bg-bg relative min-h-0 flex-col border-t max-lg:flex-1! lg:border-t-0 lg:data-collapsed:invisible lg:max-xl:absolute lg:max-xl:top-10 lg:max-xl:right-0 lg:max-xl:bottom-0 lg:max-xl:z-30 lg:max-xl:w-[392px]! lg:max-xl:border-l lg:max-xl:shadow-[var(--shadow-float)] lg:max-xl:transition-[translate,visibility] lg:max-xl:duration-(--duration-panel) lg:max-xl:ease-(--ease-drawer) lg:max-xl:data-collapsed:translate-x-full ${showEmpty ? "hidden lg:flex" : "flex"}`}
       >
         <Assistant
           session={session}

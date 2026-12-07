@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
 import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-loop-auth-")), "auth.db");
+process.env.BETTER_AUTH_SECRET = "fieldcut-loop-test-secret-0123456789abcdef";
 
 const seen = { opencode: [], mcp: [], fal: [] };
 const upstream = { opencode: null, mcp: null, fal: null };
@@ -12,15 +18,19 @@ let server;
 let hooks;
 let fal;
 let regenerate;
+let auth;
+let cookie = "";
 let ipCounter = 0;
 
 const newIp = () => `10.2.0.${++ipCounter}`;
 
-function readBody(req) {
-  return new Promise((resolve) => {
+async function readBody(req) {
+  return await new Promise((resolve) => {
     const chunks = [];
     req.on("data", (c) => chunks.push(c));
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => {
+      resolve(Buffer.concat(chunks).toString("utf-8"));
+    });
   });
 }
 
@@ -46,6 +56,7 @@ before(async () => {
       hooks: `${root}src/app/api/hooks/route.ts`,
       fal: `${root}src/app/api/fal/route.ts`,
       "fal-regenerate": `${root}src/app/api/fal/regenerate/route.ts`,
+      "loop-auth-route": `${root}src/app/api/auth/[...all]/route.ts`,
     },
     bundle: true,
     platform: "node",
@@ -54,8 +65,27 @@ before(async () => {
     alias: { "@": `${root}src` },
     logLevel: "silent",
   });
-  const load = (name) => import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
-  [hooks, fal, regenerate] = await Promise.all(["hooks", "fal", "fal-regenerate"].map(load));
+  const load = async (name) => await import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
+  const loaded = [];
+  for (const name of ["hooks", "fal", "fal-regenerate", "loop-auth-route"]) {
+    loaded.push(await load(name));
+  }
+  [hooks, fal, regenerate, auth] = loaded;
+  const signedUp = await auth.POST(
+    new Request("http://localhost/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost" },
+      body: JSON.stringify({
+        name: "Loop Test",
+        email: "loop@example.com",
+        password: "fieldcut-loop-test-password",
+      }),
+    }),
+  );
+  cookie = signedUp.headers
+    .getSetCookie()
+    .find((value) => value.startsWith("better-auth.session_token="))
+    .split(";")[0];
 });
 
 after(() => server.close());
@@ -64,7 +94,7 @@ function post(handler, path, body, headers = {}) {
   return handler.POST(
     new Request(`http://localhost${path}`, {
       method: "POST",
-      headers: { "content-type": "application/json", ...headers },
+      headers: { "content-type": "application/json", cookie, ...headers },
       body: JSON.stringify(body),
     }),
   );
@@ -88,7 +118,9 @@ test("variations: fans out N independent jobs with distinct seeds and the verbat
   assert.equal(json.requestIds.length, 3);
   assert.equal(new Set(json.requestIds).size, 3);
   assert.equal(json.requestId, json.requestIds[0]);
-  for (const id of json.requestIds) assert.match(id, /^req-\d+$/);
+  for (const id of json.requestIds) {
+    assert.match(id, /^req-\d+$/);
+  }
   assert.equal(seen.fal.length, 3);
   const seeds = seen.fal.map((call) => call.body.seed);
   assert.equal(new Set(seeds).size, 3);

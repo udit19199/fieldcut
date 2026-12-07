@@ -1,12 +1,15 @@
 "use client";
 
 import type { ComponentProps } from "react";
+
+import { island } from "@/components/ui/island";
 import { frameChrome } from "@/lib/filmcraft/workspace";
 import type { EditSession } from "@/lib/session";
-import { island } from "../island";
+import { useHydrated } from "@/lib/store";
+
 import type { Warmth } from "../shell/warm";
-import { useHydrated } from "../store";
-import { type Boot, BootCard, StageSkeleton } from "./editor-boot";
+import type { Boot } from "./editor-boot";
+import { BootCard, StageSkeleton } from "./editor-boot";
 import type { EmptyEditor as EmptyEditorView } from "./empty-editor";
 import { IncomingClip } from "./incoming-clip";
 import { PhonePreview } from "./phone-preview";
@@ -14,8 +17,8 @@ import { holdFrameFocus } from "./use-frame-focus";
 import type { useParamLoader } from "./use-param-loader";
 
 const EmptyEditor = island<ComponentProps<typeof EmptyEditorView>>(
-  () => import("./empty-editor").then((module) => ({ default: module.EmptyEditor })),
-  () => <div className="min-h-full bg-bg" />,
+  async () => await import("./empty-editor").then((module) => ({ default: module.EmptyEditor })),
+  () => <div className="bg-bg min-h-full" />,
 );
 
 const FRAME_SRC = "/filmcraft/index.html?empty&fresh&norecover&nowebcodecs";
@@ -27,7 +30,9 @@ function trackChrome(element: HTMLDivElement) {
     element.style.setProperty("--chrome-bottom", `${bottom}px`);
   });
   observer.observe(element);
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+  };
 }
 
 export function Stage({
@@ -66,7 +71,7 @@ export function Stage({
         src={framed ? FRAME_SRC : undefined}
         onLoad={framed ? holdFrameFocus : undefined}
         allow="fullscreen; clipboard-read; clipboard-write"
-        className="absolute top-0 -left-[9999px] h-[720px] w-[1280px] border-0 bg-[#1b1c1f] lg:-top-(--chrome-top) lg:left-0 lg:h-[calc(100%+var(--chrome-top)+var(--chrome-bottom))] lg:w-full"
+        className="absolute top-0 -left-[9999px] h-[720px] w-[1280px] border-0 bg-black lg:-top-(--chrome-top) lg:left-0 lg:h-[calc(100%+var(--chrome-top)+var(--chrome-bottom))] lg:w-full"
       />
       {showEmpty && (
         <div className="relative lg:absolute lg:inset-0 lg:z-10 lg:overflow-y-auto">

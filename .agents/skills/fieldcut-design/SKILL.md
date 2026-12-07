@@ -11,6 +11,8 @@ Rules distilled from Udit's reviews. Each rule is strict; the why lets you exten
 - One idea per page, one state per screen. Never stack two states (idle and armed, empty and filled) or several panels in one view; give each its own page.
 - Minimal means fewer elements, not smaller ones. Remove whole blocks before shrinking them.
 - Generous negative space. When a page feels full, cut content, not padding.
+- Trust the flow: no step or phase indicators, captions or assistant replies that narrate what the media already shows.
+- Marketing chrome (nav, hero) uses plain text links, not boxed buttons: grey Docs and Sign in, white Sign up. No accent button floating over hero art.
 - Why: a packed page hides the one thing he came for and feels stressful to use.
 
 ## Media first

@@ -25,11 +25,13 @@ export const foreignOrigin = (req: Request): boolean => {
 
 export const handle =
   <T>(run: (req: Request) => Promise<T>) =>
-  (req: Request): Promise<Response> =>
-    run(req).then(
+  async (req: Request): Promise<Response> =>
+    await run(req).then(
       (body) => Response.json(body),
       (error: Error) => {
-        if (error instanceof HttpError) return fail(error.status, error.message);
+        if (error instanceof HttpError) {
+          return fail(error.status, error.message);
+        }
         return fail(502, "The request failed.");
       },
     );
@@ -46,11 +48,17 @@ export const declaredTooLarge = (req: Request, maxBytes: number): boolean =>
   Number(req.headers.get("content-length")) > maxBytes;
 
 export async function readJson<T>(req: Request, maxBytes: number): Promise<T> {
-  if (declaredTooLarge(req, maxBytes)) throw new HttpError(413, "Request too large.");
+  if (declaredTooLarge(req, maxBytes)) {
+    throw new HttpError(413, "Request too large.");
+  }
   const text = await req.text();
-  if (text.length > maxBytes) throw new HttpError(413, "Request too large.");
+  if (text.length > maxBytes) {
+    throw new HttpError(413, "Request too large.");
+  }
   const body = parseJson<T>(text);
-  if (body === undefined) throw new HttpError(400, "The request body is not JSON.");
+  if (body === undefined) {
+    throw new HttpError(400, "The request body is not JSON.");
+  }
   return body;
 }
 
@@ -58,8 +66,10 @@ export async function fetchJson<T>(url: string, init: RequestInit): Promise<T> {
   const res = await fetch(url, init).catch((error: Error) => {
     throw new HttpError(502, error.message);
   });
-  if (!res.ok) throw new HttpError(res.status, (await res.text()).slice(0, 500));
-  return res.json().catch((error: Error) => {
+  if (!res.ok) {
+    throw new HttpError(res.status, (await res.text()).slice(0, 500));
+  }
+  return await res.json().catch((error: Error) => {
     throw new HttpError(502, error.message);
   });
 }

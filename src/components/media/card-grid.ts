@@ -1,6 +1,8 @@
 import { createRovingFocus, definePrimitive, spatialMove } from "@ui-sdk/core";
 
-type CardGridState = { focused: string | null };
+interface CardGridState {
+  focused: string | null;
+}
 
 export const cardGrid = definePrimitive({
   name: "card-grid",
@@ -20,7 +22,9 @@ export const cardGrid = definePrimitive({
       attrs: (state, part) => ({ tabindex: part.api.roving.tabIndex(state, part) }),
       on: {
         keydown: (event, { el, api }) => {
-          if (el) api.roving.keydown(event, el);
+          if (el) {
+            api.roving.keydown(event, el);
+          }
         },
       },
       bind: (el, part) => part.api.roving.bind(el, part),

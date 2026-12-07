@@ -1,10 +1,12 @@
 "use client";
 
-import { formatDuration } from "../format";
-import { IconRefresh, IconX } from "../icons";
+import { IconX } from "@/components/ui/icons";
+import { formatDuration } from "@/lib/format";
+
 import { CardGridItem } from "../media/card-grid-parts";
 import { button, FRAME, tag } from "../ui";
-import { dismissJob, isActive, type Job, type JobPhase, retryJob, useElapsed } from "./use-generation";
+import type { Job, JobPhase } from "./use-generation";
+import { dismissJob, isActive, retryJob, useElapsed } from "./use-generation";
 
 const PHASE_TEXT: Record<JobPhase, string> = {
   submitting: "Sending",
@@ -22,10 +24,10 @@ function Placeholder({ aspect }: { aspect: string }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center p-2">
       <div
-        className={`pending relative flex max-h-full max-w-full items-center justify-center rounded-sm border border-line ${wide ? "w-full" : "h-full"}`}
+        className={`pending border-line relative flex max-h-full max-w-full items-center justify-center rounded-sm border ${wide ? "w-full" : "h-full"}`}
         style={{ aspectRatio: `${width} / ${height}` }}
       >
-        <span className="text-tag whitespace-nowrap text-muted">{aspect}</span>
+        <span className="text-tag text-muted whitespace-nowrap">{aspect}</span>
       </div>
     </div>
   );
@@ -36,9 +38,6 @@ export function PendingTile({ job }: { job: Job }) {
   const elapsed = useElapsed(job.startedAt, active);
   const { input } = job.request;
   const firstLine = input.prompt.split("\n")[0] ?? input.prompt;
-  const meta = [job.modelLabel, input.durationS ? `${input.durationS}s` : null, input.aspect]
-    .filter(Boolean)
-    .join(" · ");
 
   return (
     <article className="enter flex flex-col gap-3" aria-busy={active}>
@@ -56,19 +55,21 @@ export function PendingTile({ job }: { job: Job }) {
               value={`${job.id}:cancel`}
               type="button"
               aria-label="Cancel this generation"
-              onClick={() => dismissJob(job.id)}
-              className="press hit absolute top-2 right-2 flex size-7 items-center justify-center rounded-md border border-line bg-bg text-muted hover:border-line-strong hover:text-text"
+              onClick={() => {
+                dismissJob(job.id);
+              }}
+              className="press hit border-line bg-bg text-muted hover:border-line-strong hover:text-text absolute top-2 right-2 flex size-7 items-center justify-center rounded-md border"
             >
               <IconX />
             </CardGridItem>
           </>
         ) : (
           <div className="absolute inset-0 flex flex-col gap-2 p-3">
-            <span className="flex items-center gap-1.5 text-meta text-danger">
+            <span className="text-meta text-danger flex items-center gap-1.5">
               <IconX />
               Failed
             </span>
-            <p className="line-clamp-2 text-tag break-words text-muted" title={job.error}>
+            <p className="text-tag text-muted line-clamp-2 break-words" title={job.error}>
               {job.error}
             </p>
             <div className="mt-auto flex gap-1.5">
@@ -76,16 +77,19 @@ export function PendingTile({ job }: { job: Job }) {
                 value={`${job.id}:retry`}
                 type="button"
                 className={button("secondary", "xs")}
-                onClick={() => retryJob(job.id)}
+                onClick={() => {
+                  retryJob(job.id);
+                }}
               >
-                <IconRefresh />
                 Retry
               </CardGridItem>
               <CardGridItem
                 value={`${job.id}:dismiss`}
                 type="button"
                 className={button("ghost", "xs")}
-                onClick={() => dismissJob(job.id)}
+                onClick={() => {
+                  dismissJob(job.id);
+                }}
               >
                 Dismiss
               </CardGridItem>
@@ -93,12 +97,9 @@ export function PendingTile({ job }: { job: Job }) {
           </div>
         )}
       </div>
-      <div className="min-w-0">
-        <h3 className="truncate text-meta" title={input.prompt}>
-          {firstLine}
-        </h3>
-        <p className="truncate text-tag text-muted">{meta}</p>
-      </div>
+      <h3 className="text-meta truncate" title={input.prompt}>
+        {firstLine}
+      </h3>
     </article>
   );
 }

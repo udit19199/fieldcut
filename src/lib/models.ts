@@ -71,7 +71,10 @@ export const MODELS: [GenModel, ...GenModel[]] = [
   },
 ];
 
-type Size = { width: number; height: number };
+interface Size {
+  width: number;
+  height: number;
+}
 
 type FalInput =
   | {
@@ -96,7 +99,7 @@ type FalInput =
 export function falInput(model: GenModel, input: GenInput): FalInput {
   const { prompt, durationS, aspect, resolution, imageUrl } = input;
   switch (model.id) {
-    case "pixverse-v6-t2v":
+    case "pixverse-v6-t2v": {
       return {
         prompt,
         aspect_ratio: aspect,
@@ -104,9 +107,11 @@ export function falInput(model: GenModel, input: GenInput): FalInput {
         duration: durationS,
         generate_audio_switch: false,
       };
-    case "wan-3-t2v":
+    }
+    case "wan-3-t2v": {
       return { prompt, aspect_ratio: aspect, resolution, duration: durationS, audio: false };
-    case "wan-3-i2v":
+    }
+    case "wan-3-i2v": {
       return {
         prompt,
         aspect_ratio: aspect,
@@ -115,11 +120,15 @@ export function falInput(model: GenModel, input: GenInput): FalInput {
         audio: false,
         start_image_url: imageUrl,
       };
-    case "kling-v3-t2v":
+    }
+    case "kling-v3-t2v": {
       return { prompt, aspect_ratio: aspect, duration: String(durationS), generate_audio: false };
-    case "kling-v3-i2v":
+    }
+    case "kling-v3-i2v": {
       return { prompt, start_image_url: imageUrl, duration: String(durationS), generate_audio: false };
-    default:
+    }
+    default: {
       return { prompt, image_size: IMAGE_SIZES[aspect] };
+    }
   }
 }

@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+
 import { chromium } from "playwright-core";
-import { browserOptions } from "./browser.mjs";
+
+import { browserOptions, newContext } from "./browser.mjs";
 
 const BASE = process.env.FIELDCUT_URL ?? "http://localhost:3210";
 const SHOTS = path.resolve("tests/.out/shots");
@@ -17,7 +19,6 @@ const PAGES = [
   ["create", "/create"],
   ["library", "/library"],
   ["edit", "/edit"],
-  ["about", "/about"],
 ];
 
 const FIXES = path.resolve("tests/.out/fixes2");
@@ -59,7 +60,7 @@ const cutHooks = () =>
 function Fixture() {`;
 
 async function writeFixture() {
-  const source = await readFile(path.resolve("tests/fixtures/edit-fixture.tsx.txt"), "utf8");
+  const source = await readFile(path.resolve("tests/fixtures/edit-fixture.tsx.txt"), "utf-8");
   const patched = source
     .replace("rank: 2, videoUrl", "rank: 2, standing: { wins: 1, ties: 0, losses: 1 }, videoUrl")
     .replace("rank: 1, videoUrl", "rank: 1, standing: { wins: 2, ties: 0, losses: 0 }, videoUrl")
@@ -122,12 +123,12 @@ async function pick(page, chip, option) {
 }
 
 async function open(kind, url, options = {}) {
-  const context = await browser.newContext({ ...VIEWPORTS[kind], ...options });
+  const context = await newContext(browser, BASE, { ...VIEWPORTS[kind], ...options });
   await context.route("**/api/relay/**", (route) => route.fulfill({ json: { command: null, client: null } }));
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto(`${BASE}${url}`, { waitUntil: "networkidle", timeout: 120000 });
+  await page.goto(`${BASE}${url}`, { waitUntil: "networkidle", timeout: 120_000 });
   await hydrated(page);
   return { context, page, errors };
 }
@@ -212,7 +213,7 @@ describe("gallery and generation", () => {
     ["phone", 6],
   ]) {
     test(`explore gallery with ${count} items at ${kind}`, async () => {
-      const context = await browser.newContext(VIEWPORTS[kind]);
+      const context = await newContext(browser, BASE, VIEWPORTS[kind]);
       await context.route("**/samples/gallery.json", (route) => route.fulfill({ json: galleryOf(count) }));
       const page = await context.newPage();
       const errors = [];
@@ -220,7 +221,9 @@ describe("gallery and generation", () => {
       await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
       await page.waitForTimeout(1200);
       const heading = await page.getByRole("heading", { name: "From the gallery" }).count();
-      if (count > 0) await page.locator("#gallery").scrollIntoViewIfNeeded();
+      if (count > 0) {
+        await page.locator("#gallery").scrollIntoViewIfNeeded();
+      }
       await page.waitForTimeout(400);
       await page.screenshot({ path: path.join(FIXES, `gallery-${count}-${kind}.png`) });
       const tries = await page
@@ -248,12 +251,14 @@ describe("gallery and generation", () => {
         edits.map((item) => `/edit?gallery=${item.id}`),
       );
       assert.equal(recreate, count - edits.length);
-      if (count > 0) assert.equal(label, 1);
+      if (count > 0) {
+        assert.equal(label, 1);
+      }
     });
   }
 
   test("Try this edit opens the source clip with the instruction in the chat box, not sent", async () => {
-    const context = await browser.newContext(VIEWPORTS.desktop);
+    const context = await newContext(browser, BASE, VIEWPORTS.desktop);
     await context.route("**/api/relay/**", (route) =>
       route.fulfill({ json: { command: null, client: null } }),
     );
@@ -264,8 +269,8 @@ describe("gallery and generation", () => {
       return route.abort();
     });
     const page = await context.newPage();
-    await page.goto(`${BASE}/edit?gallery=g0`, { waitUntil: "networkidle", timeout: 120000 });
-    await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120000 });
+    await page.goto(`${BASE}/edit?gallery=g0`, { waitUntil: "networkidle", timeout: 120_000 });
+    await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120_000 });
     await page.waitForTimeout(1500);
     const value = await page.getByLabel("Instruction").inputValue();
     await page.screenshot({ path: path.join(FIXES, "try-this-edit.png") });
@@ -297,13 +302,13 @@ describe("gallery and generation", () => {
     await page.getByLabel("Prompt").fill("A red car on a coast road");
     await page.getByLabel("Prompt").press("Enter");
     await page.getByText("Sending").or(page.getByText("Queued")).first().waitFor({ timeout: 2000 });
-    await page.getByText("Queued").waitFor({ timeout: 10000 });
+    await page.getByText("Queued").waitFor({ timeout: 10_000 });
     await page.screenshot({ path: path.join(SHOTS, "create-queued-desktop.png") });
-    await page.getByText("Generating", { exact: true }).waitFor({ timeout: 10000 });
+    await page.getByText("Generating", { exact: true }).waitFor({ timeout: 10_000 });
     const link = page
       .getByRole("region", { name: "Notifications" })
       .getByRole("link", { name: "Edit", exact: true });
-    await link.waitFor({ timeout: 20000 });
+    await link.waitFor({ timeout: 20_000 });
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(SHOTS, "create-done-desktop.png") });
     const href = await link.getAttribute("href");
@@ -331,7 +336,7 @@ describe("gallery and generation", () => {
     await page
       .getByText("fal rejected this key. Check it in the key menu.")
       .first()
-      .waitFor({ timeout: 10000 });
+      .waitFor({ timeout: 10_000 });
     const retry = await page.getByRole("button", { name: "Retry" }).count();
     await page.screenshot({ path: path.join(SHOTS, "create-error-desktop.png") });
     await context.close();
@@ -351,7 +356,9 @@ describe("judge fixes", () => {
         },
       }),
     );
-    await page.evaluate(() => localStorage.setItem("fieldcut.falKey", "k"));
+    await page.evaluate(() => {
+      localStorage.setItem("fieldcut.falKey", "k");
+    });
     await page.reload({ waitUntil: "networkidle" });
     await page.getByLabel("Prompt").fill("A red car");
     await page.getByLabel("Prompt").press("Enter");
@@ -392,32 +399,37 @@ describe("judge fixes", () => {
     test(`explore: composer docked, content padded below it at ${width}`, async () => {
       const { context, page } = await open(kind, "/");
       await page.waitForTimeout(1000);
-      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.evaluate(() => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+      });
       await page.waitForTimeout(300);
       const m = await page.evaluate(() => ({
         composer: document
           .querySelector("form[aria-label='Generate']")
           .closest(".fixed")
           .getBoundingClientRect(),
-        footer: document.querySelector("footer").getBoundingClientRect(),
+        content: [...document.querySelectorAll("main section")]
+          .filter((node) => node.offsetParent !== null)
+          .at(-1)
+          .getBoundingClientRect(),
         height: innerHeight,
       }));
       await context.close();
-      assert.ok(m.footer.bottom <= m.composer.top, JSON.stringify(m));
+      assert.ok(m.content.bottom <= m.composer.top, JSON.stringify(m));
       assert.ok(m.composer.bottom <= m.height);
     });
   }
 
   test("edit: skip link is the first stop, reaches the chat box, and the editor frame is not a tab stop", async () => {
     const { context, page } = await open("desktop", "/edit?sample=car-fragrance");
-    await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120000 });
+    await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120_000 });
     await page.waitForTimeout(1500);
     const active = () =>
       page.evaluate(
         () =>
-          document.activeElement?.tagName +
-          ":" +
-          (document.activeElement?.textContent ?? "").trim().slice(0, 20),
+          `${document.activeElement?.tagName}:${(document.activeElement?.textContent ?? "")
+            .trim()
+            .slice(0, 20)}`,
       );
     await page.keyboard.press("Tab");
     const first = await active();
@@ -457,12 +469,14 @@ describe("judge fixes", () => {
     await page.getByRole("button", { name: "Cut 3 new hooks" }).click();
     await page.waitForTimeout(2500);
     const stored = await page.evaluate(
-      () =>
-        new Promise((resolve) => {
+      async () =>
+        await new Promise((resolve) => {
           const request = indexedDB.open("keyval-store");
           request.onsuccess = () => {
             const get = request.result.transaction("keyval").objectStore("keyval").get("hooklab:c");
-            get.onsuccess = () => resolve(get.result.variants.map((variant) => variant.project?.length ?? 0));
+            get.onsuccess = () => {
+              resolve(get.result.variants.map((variant) => variant.project?.length ?? 0));
+            };
           };
         }),
     );
@@ -498,7 +512,7 @@ describe("judge fixes", () => {
     const { context, page } = await open("desktop", "/shot-fixture?state=hooks&tab=hooks&ranker=open-model");
     const line = await page
       .getByText("Ranked by an open model. AttentionGrab did not answer.")
-      .waitFor({ timeout: 30000 })
+      .waitFor({ timeout: 30_000 })
       .then(
         () => 1,
         () => 0,
@@ -512,7 +526,7 @@ describe("judge fixes", () => {
     const { context, page } = await open("desktop", "/shot-fixture?state=chat&tab=hooks");
     const hint = await page
       .getByText("Takes about 3 minutes. The editor is busy while it runs.")
-      .waitFor({ timeout: 30000 })
+      .waitFor({ timeout: 30_000 })
       .then(
         () => 1,
         () => 0,
@@ -549,7 +563,7 @@ describe("judge fixes", () => {
       .getByText("Undone: Cut the first 2 seconds and add the title FRESH DRIVE")
       .count();
     const thumb = page.getByRole("button", { name: "Open the checked frame" });
-    const width = (await thumb.boundingBox()).width;
+    const { width } = await thumb.boundingBox();
     await page.screenshot({ path: path.join(FIXES, "chat-undo-thumbs.png") });
     await thumb.click();
     await page.getByAltText("Frame the model checked").waitFor({ timeout: 5000 });
@@ -591,7 +605,7 @@ describe("judge fixes", () => {
     await context.unroute("**/api/relay/**");
     await context.route("**/api/relay/**", (route) => route.fulfill({ status: 503, body: "down" }));
     await page.getByRole("button", { name: "Connect an agent" }).click();
-    await page.getByText("Link offline. Retrying…").waitFor({ timeout: 90000 });
+    await page.getByText("Link offline. Retrying…").waitFor({ timeout: 90_000 });
     await page.screenshot({ path: path.join(FIXES, "agent-offline.png") });
     await context.close();
     assert.equal(waiting, "Waiting for an agent");
@@ -605,12 +619,14 @@ describe("judge fixes", () => {
           ? route.fulfill({ json: { requestId: "req-1" } })
           : route.fulfill({ json: { status: "queued" } }),
       );
-      await page.evaluate(() => localStorage.setItem("fieldcut.falKey", "k"));
+      await page.evaluate(() => {
+        localStorage.setItem("fieldcut.falKey", "k");
+      });
       await page.reload({ waitUntil: "networkidle" });
       await pick(page, /^Aspect/, "9:16");
       await page.getByLabel("Prompt").fill("A night food stall in the rain\nsteam rising, handheld");
       await page.getByRole("button", { name: /^Generate/ }).click();
-      await page.getByText("Queued").waitFor({ timeout: 10000 });
+      await page.getByText("Queued").waitFor({ timeout: 10_000 });
       await page.waitForTimeout(1500);
       const shape = await page.locator(".pending").evaluate((node) => {
         const box = node.getBoundingClientRect();
@@ -651,7 +667,7 @@ describe("real editor session", () => {
   for (const kind of Object.keys(VIEWPORTS)) {
     test(`edit?sample loads the sample ad into the editor at ${kind}`, async () => {
       const { context, page, errors } = await open(kind, "/edit?sample=car-fragrance");
-      await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120000 });
+      await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120_000 });
       await page.waitForTimeout(2500);
       await page.screenshot({ path: path.join(SHOTS, `edit-sample-loaded-${kind}.png`) });
       await page.getByRole("tab", { name: "Export" }).click();
@@ -713,13 +729,8 @@ describe("behaviour", () => {
     assert.notEqual(outline.width, "0px");
   });
 
-  test("command menu opens with Cmd+K and navigates; / focuses the prompt", async () => {
-    const { context, page } = await open("desktop", "/");
-    await page.keyboard.press("Meta+k");
-    await page.getByPlaceholder("Search pages and actions…").fill("library");
-    await page.keyboard.press("Enter");
-    await page.waitForURL(`${BASE}/library`);
-    await page.goto(`${BASE}/create`, { waitUntil: "networkidle" });
+  test("/ focuses the prompt", async () => {
+    const { context, page } = await open("desktop", "/create");
     await page.locator("body").click({ position: { x: 600, y: 300 } });
     await page.keyboard.press("/");
     const focused = await page.evaluate(() => document.activeElement?.id);
@@ -738,7 +749,7 @@ describe("behaviour", () => {
     await context.close();
     assert.ok(
       tokens.every((token) => token === "0s" || token === "0ms"),
-      tokens.join(),
+      tokens.join(","),
     );
   });
 });
@@ -756,7 +767,7 @@ describe("audit fixes", () => {
     await setKey(page, "  test-key \t ");
     await page.getByLabel("Prompt").fill("A red car");
     await page.getByLabel("Prompt").press("Enter");
-    await page.getByText("Queued").waitFor({ timeout: 10000 });
+    await page.getByText("Queued").waitFor({ timeout: 10_000 });
     const stored = await page.evaluate(() => localStorage.getItem("fieldcut.falKey"));
     await page.getByRole("button", { name: "Cancel this generation" }).click();
     await context.close();
@@ -775,7 +786,7 @@ describe("audit fixes", () => {
       llm += 1;
       return route.abort();
     });
-    await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120000 });
+    await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120_000 });
     await page.waitForTimeout(1500);
     const value = await page.getByLabel("Instruction").inputValue();
     const status = await page.getByRole("status").first().textContent();
@@ -786,7 +797,7 @@ describe("audit fixes", () => {
   });
 
   test("hook lab: a failed model call on one opening marks it failed and no card stays on Cutting", async () => {
-    const context = await browser.newContext(VIEWPORTS.desktop);
+    const context = await newContext(browser, BASE, VIEWPORTS.desktop);
     await context.route("**/api/relay/**", (route) =>
       route.fulfill({ json: { command: null, client: null } }),
     );
@@ -837,9 +848,12 @@ describe("audit fixes", () => {
       });
     });
     const page = await context.newPage();
-    await page.goto(`${BASE}/edit?sample=car-fragrance&lab=1`, { waitUntil: "networkidle", timeout: 120000 });
+    await page.goto(`${BASE}/edit?sample=car-fragrance&lab=1`, {
+      waitUntil: "networkidle",
+      timeout: 120_000,
+    });
     const lab = page.getByRole("tabpanel", { name: "Hook Lab" });
-    await lab.getByRole("button", { name: /^Cut 3 new hooks$/ }).waitFor({ timeout: 240000 });
+    await lab.getByRole("button", { name: /^Cut 3 new hooks$/ }).waitFor({ timeout: 240_000 });
     const cards = await lab.locator("article").evaluateAll((nodes) => nodes.map((node) => node.textContent));
     await page.screenshot({ path: path.join(FIXES, "hook-lab-partial-failure.png") });
     await context.close();
@@ -854,7 +868,7 @@ describe("audit fixes", () => {
   });
 
   test("hook lab: a failed run shows its error in the Hook Lab panel", async () => {
-    const context = await browser.newContext(VIEWPORTS.desktop);
+    const context = await newContext(browser, BASE, VIEWPORTS.desktop);
     await context.route("**/api/relay/**", (route) =>
       route.fulfill({ json: { command: null, client: null } }),
     );
@@ -862,9 +876,12 @@ describe("audit fixes", () => {
       route.fulfill({ status: 502, json: { error: "The hook writer is down." } }),
     );
     const page = await context.newPage();
-    await page.goto(`${BASE}/edit?sample=car-fragrance&lab=1`, { waitUntil: "networkidle", timeout: 120000 });
+    await page.goto(`${BASE}/edit?sample=car-fragrance&lab=1`, {
+      waitUntil: "networkidle",
+      timeout: 120_000,
+    });
     const alert = page.getByRole("tabpanel", { name: "Hook Lab" }).getByRole("alert");
-    await alert.waitFor({ timeout: 120000 });
+    await alert.waitFor({ timeout: 120_000 });
     const text = await alert.textContent();
     await context.close();
     assert.match(text, /The hook writer is down\./);

@@ -1,10 +1,17 @@
-export const TICKS_PER_SECOND = 254016000000;
+export const TICKS_PER_SECOND = 254_016_000_000;
 
-export type RawParam = { keyframes: number; value: string };
+export interface RawParam {
+  keyframes: number;
+  value: string;
+}
 
-type RawEffect = { effect: string; enabled: boolean; params: Record<string, RawParam> };
+interface RawEffect {
+  effect: string;
+  enabled: boolean;
+  params: Record<string, RawParam>;
+}
 
-export type RawItem = {
+export interface RawItem {
   clip: number;
   item: number;
   name: string;
@@ -19,36 +26,44 @@ export type RawItem = {
   gainDb: number;
   link: number | null;
   effects: RawEffect[];
-};
+}
 
-type RawTransition = {
+interface RawTransition {
   effect: string;
   from: number | null;
   to: number | null;
   start: number;
   duration: number;
-};
+}
 
-export type RawTrack = { id: number; name: string; items: RawItem[]; transitions: RawTransition[] };
+export interface RawTrack {
+  id: number;
+  name: string;
+  items: RawItem[];
+  transitions: RawTransition[];
+}
 
-export type RawSequence = {
+export interface RawSequence {
   duration: number;
   settings: { width: number; height: number; frame_rate: { num: number; den: number } };
   video: RawTrack[];
   audio: RawTrack[];
-};
+}
 
-export type Job = {
+export interface Job {
   id: number;
   finished: boolean;
   progress: number;
   status: string;
   result?: { frames: number; path: string };
-};
+}
 
 export type DockNode = { Tabs: { panels: string[] } } | { Split: { first: DockNode; second: DockNode } };
 
-type DockLayout = { root: DockNode; floating: { panels: string[] }[] };
+interface DockLayout {
+  root: DockNode;
+  floating: { panels: string[] }[];
+}
 
 export type Point = [x: number, y: number];
 
@@ -63,18 +78,23 @@ export type MediaExport = { range: "custom"; startSeconds: number; endSeconds: n
   | FrameExport
 );
 
-type Transition = { clip: number; effect: string; frames: number; edge: "out" };
+interface Transition {
+  clip: number;
+  effect: string;
+  frames: number;
+  edge: "out";
+}
 
-type SetParam = {
+interface SetParam {
   clip: number;
   effect: string;
   param: string;
   value: number | Point;
   keyframe?: boolean;
   time?: number;
-};
+}
 
-export type Commands = {
+export interface Commands {
   "sequence.inspect": { params: None; result: RawSequence };
   "history.list": { params: None; result: { undo: string[]; redo: string[] } };
   "jobs.list": { params: None; result: Job[] };
@@ -151,14 +171,14 @@ export type Commands = {
     result: { appearance: { uiScale: string } };
   };
   "window.dockAction": { params: { action: { CloseGroup: { panel: string } } }; result: null };
-};
+}
 
-export type Requests = {
+export interface Requests {
   "ui.docking": { params: None; result: { focused: string; layout: DockLayout } };
   "ui.panel.close": { params: { panel: string }; result: null };
-};
+}
 
-export type FilmcraftApi = {
+export interface FilmcraftApi {
   execute<C extends keyof Commands>(
     command: C,
     params: Commands[C]["params"],
@@ -169,9 +189,14 @@ export type FilmcraftApi = {
     file: File,
   ): Promise<{ path: string; schemaVersion: number; missingMedia: number; migrated: boolean }>;
   readFile(path: string): Promise<Uint8Array<ArrayBuffer>>;
-};
+}
 
-export type FrameLoad = { wasmMs?: number; readyMs?: number; error?: string; fatal?: string };
+export interface FrameLoad {
+  wasmMs?: number;
+  readyMs?: number;
+  error?: string;
+  fatal?: string;
+}
 
 declare global {
   interface Window {

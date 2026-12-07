@@ -8,9 +8,12 @@ import {
   PopoverTrigger,
 } from "@ui-sdk/react/popover";
 import { useRef, useState } from "react";
-import { IconCheck, IconPlug, IconRefresh } from "../icons";
+
+import { IconCheck } from "@/components/ui/icons";
+
 import { button } from "../ui";
-import { type AgentPopoverProps, TRIGGER } from "./connect-agent";
+import type { AgentPopoverProps } from "./connect-agent";
+import { TRIGGER } from "./connect-agent";
 
 function CopyLine({ name, text }: { name: string; text: string }) {
   const [copied, setCopied] = useState(false);
@@ -20,14 +23,16 @@ function CopyLine({ name, text }: { name: string; text: string }) {
     await navigator.clipboard.writeText(text);
     setCopied(true);
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setCopied(false), 1500);
+    timer.current = window.setTimeout(() => {
+      setCopied(false);
+    }, 1500);
   }
 
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-meta text-muted">{name}</span>
-      <div className="flex h-9 items-center gap-1 rounded-md border border-line bg-bg pr-1 pl-2.5">
-        <code className="min-w-0 flex-1 truncate text-tag text-soft" title={text}>
+      <div className="border-line bg-bg flex h-9 items-center gap-1 rounded-md border pr-1 pl-2.5">
+        <code className="text-tag text-soft min-w-0 flex-1 truncate" title={text}>
           {text}
         </code>
         <button
@@ -51,9 +56,8 @@ export default function AgentPopover({ connected, tone, state, url, onOpen, onRe
         data-agent-trigger
         className={`${TRIGGER} ${connected ? "text-text" : "text-muted"}`}
       >
-        <IconPlug />
         Agent
-        {connected && <span aria-hidden="true" className="size-1.5 rounded-full bg-success" />}
+        {connected && <span aria-hidden="true" className="bg-success size-1.5" />}
       </PopoverTrigger>
       <PopoverContent
         side="bottom"
@@ -65,7 +69,7 @@ export default function AgentPopover({ connected, tone, state, url, onOpen, onRe
       >
         <div className="flex flex-col gap-1">
           <PopoverTitle className="text-meta font-medium">Connect an agent</PopoverTitle>
-          <p className="flex items-center gap-2 text-tag text-muted">
+          <p className="text-tag text-muted flex items-center gap-2">
             <span className={`size-1.5 shrink-0 rounded-full ${tone}`} />
             <span className="truncate" data-link-state>
               {state}
@@ -75,8 +79,7 @@ export default function AgentPopover({ connected, tone, state, url, onOpen, onRe
         <CopyLine name="Claude Code" text={`claude mcp add --transport http fieldcut ${url}`} />
         <CopyLine name="Any MCP client" text={url} />
         <PopoverDescription className="text-tag text-muted">
-          Anyone with this link can edit and export this video and generate with the fal key saved here. It
-          stops working when you close this tab.
+          Anyone with this link can edit and export this video. It stops when you close this tab.
         </PopoverDescription>
         <button
           type="button"
@@ -84,7 +87,6 @@ export default function AgentPopover({ connected, tone, state, url, onOpen, onRe
           title="The current link stops working"
           className={`${button("ghost", "xs")} -ml-1 self-start`}
         >
-          <IconRefresh />
           New link
         </button>
       </PopoverContent>

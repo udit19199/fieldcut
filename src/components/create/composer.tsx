@@ -1,25 +1,28 @@
 "use client";
 
-import { type ComponentProps, useRef, useState, useSyncExternalStore } from "react";
+import type { ComponentProps } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
+
+import { island } from "@/components/ui/island";
+import { KeyField } from "@/components/ui/key-field";
 import type { Clip } from "@/lib/contract";
 import { imageDataUrl } from "@/lib/library";
 import { MODELS } from "@/lib/models";
 import { CAMERA_PRESETS, withPreset } from "@/lib/presets";
-import { IconCamera, IconKey, IconPaperclip } from "../icons";
-import { island } from "../island";
-import { KeyField } from "../key-field";
-import { createStore, useStore } from "../store";
-import { chip } from "../ui";
-import { ChipMenu, ChipPopover, type Option } from "./chip-group";
-import { resolve, type Settings, settings } from "./settings";
+import { createStore, useStore } from "@/lib/store";
+
+import { button, chip } from "../ui";
+import type { Option } from "./chip-group";
+import { ChipMenu, ChipPopover } from "./chip-group";
+import type { Settings } from "./settings";
+import { resolve, settings } from "./settings";
 import type { StartImage as StartImageView } from "./start-image";
 import { FAL_KEY, jobs, startJob } from "./use-generation";
 
 const StartImage = island<ComponentProps<typeof StartImageView>>(
-  () => import("./start-image").then((module) => ({ default: module.StartImage })),
+  async () => await import("./start-image").then((module) => ({ default: module.StartImage })),
   () => (
     <button type="button" className={chip(false)}>
-      <IconPaperclip />
       Start image
     </button>
   ),
@@ -95,7 +98,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   return (
     <form
       aria-label="Generate"
-      className="glass grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-accent"
+      className="glass has-[textarea:focus-visible]:outline-accent grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -110,7 +113,9 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
         data-prompt
         rows={1}
         value={value.prompt}
-        onChange={(event) => update({ prompt: event.target.value })}
+        onChange={(event) => {
+          update({ prompt: event.target.value });
+        }}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
             event.preventDefault();
@@ -119,11 +124,11 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
         }}
         placeholder={isImage ? "Describe the image…" : "Describe the shot…"}
         aria-invalid={problem !== null && !input.prompt}
-        className="field-sizing-content col-span-2 row-start-1 max-h-36 min-h-11 w-full resize-none bg-transparent px-2 pt-2 pb-1 text-field text-text outline-none placeholder:text-faint md:text-body"
+        className="text-field text-text placeholder:text-faint md:text-body col-span-2 row-start-1 field-sizing-content max-h-36 min-h-12 w-full resize-none bg-transparent px-2 pt-2 pb-1 outline-none"
       />
       <p
         aria-live="polite"
-        className={`col-span-2 row-start-2 px-2 text-meta text-danger ${problem ? "" : "sr-only"}`}
+        className={`text-meta text-text col-span-2 row-start-2 px-2 ${problem ? "" : "sr-only"}`}
       >
         {problem}
       </p>
@@ -133,7 +138,9 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           display={MODEL_OPTIONS.find((option) => option.value === model.id)?.label ?? model.label}
           options={MODEL_OPTIONS}
           value={model.id}
-          onChange={(modelId) => update({ modelId })}
+          onChange={(modelId) => {
+            update({ modelId });
+          }}
           width="w-60"
         />
         {model.kind === "image-to-video" && (
@@ -145,7 +152,9 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
             display={`${input.durationS}s`}
             options={model.durations.map((seconds) => ({ value: seconds, label: `${seconds} seconds` }))}
             value={input.durationS}
-            onChange={(durationS) => update({ durationS })}
+            onChange={(durationS) => {
+              update({ durationS });
+            }}
             width="w-36"
           />
         )}
@@ -154,7 +163,9 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           display={input.aspect}
           options={model.aspects.map((aspect) => ({ value: aspect, label: aspect }))}
           value={input.aspect}
-          onChange={(aspect) => update({ aspect })}
+          onChange={(aspect) => {
+            update({ aspect });
+          }}
           width="w-32"
         />
         {model.resolutions.length > 1 && (
@@ -163,14 +174,15 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
             display={input.resolution}
             options={model.resolutions.map((resolution) => ({ value: resolution, label: resolution }))}
             value={input.resolution}
-            onChange={(resolution) => update({ resolution })}
+            onChange={(resolution) => {
+              update({ resolution });
+            }}
             width="w-32"
           />
         )}
         {!isImage && (
           <ChipMenu
             label="Camera move"
-            icon={<IconCamera />}
             display={preset?.label ?? "Camera"}
             options={[
               { value: "", label: "No camera move" },
@@ -191,11 +203,10 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           triggerClass={`${chip(false)} relative`}
           trigger={
             <>
-              <IconKey />
               <span className="hidden sm:inline">fal key</span>
               <span
                 aria-hidden="true"
-                className={`size-1.5 rounded-full ${falKey ? "bg-success" : "bg-faint"}`}
+                className={`size-1.5 rounded-full ${falKey ? "bg-accent" : "bg-faint"}`}
               />
             </>
           }
@@ -203,16 +214,13 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           <KeyField
             label="Your fal.ai key"
             placeholder="Paste the key"
-            description="Kept in this browser. Sent only as a header to this app's /api/fal route."
+            description="Kept in this browser."
             value={falKey}
             onChange={changeKey}
           />
         </ChipPopover>
       </div>
-      <button
-        type="submit"
-        className="press col-start-2 row-start-3 flex h-9 shrink-0 items-center gap-2 self-end rounded-md bg-accent px-3 text-meta font-medium text-accent-ink hover:bg-[#d6fa80]"
-      >
+      <button type="submit" className={`${button("primary", "sm")} col-start-2 row-start-3 self-end`}>
         {pending && <span className="spinner size-3.5" />}
         Generate
       </button>

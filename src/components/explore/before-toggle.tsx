@@ -2,7 +2,8 @@
 
 import { Toggle } from "@ui-sdk/react/toggle";
 import { useRef } from "react";
-import { type BeforeToggleProps, TOGGLE, toggleState } from "./gallery-grid";
+import type { BeforeToggleProps } from "./gallery-grid";
+import { TOGGLE, toggleState } from "./gallery-grid";
 
 const TAP_MS = 250;
 
@@ -12,9 +13,11 @@ export default function BeforeToggle({ shown, pinned, onPinned, onHolding }: Bef
     <Toggle
       pressed={pinned}
       onPressedChange={(next, details) => {
-        if (details.event?.type === "click" && Date.now() - pressed.current > TAP_MS && pressed.current > 0)
+        if (details.event?.type === "click" && Date.now() - pressed.current > TAP_MS && pressed.current > 0) {
           details.cancel();
-        else onPinned(next);
+        } else {
+          onPinned(next);
+        }
         pressed.current = 0;
       }}
       title="Hold to see the source clip, or tap to keep it on"
@@ -22,16 +25,22 @@ export default function BeforeToggle({ shown, pinned, onPinned, onHolding }: Bef
         pressed.current = Date.now();
         onHolding(true);
       }}
-      onPointerUp={() => onHolding(false)}
+      onPointerUp={() => {
+        onHolding(false);
+      }}
       onPointerCancel={() => {
         pressed.current = 0;
         onHolding(false);
       }}
       onPointerLeave={(event) => {
-        if (event.pointerType === "mouse") pressed.current = 0;
+        if (event.pointerType === "mouse") {
+          pressed.current = 0;
+        }
         onHolding(false);
       }}
-      onContextMenu={(event) => event.preventDefault()}
+      onContextMenu={(event) => {
+        event.preventDefault();
+      }}
       className={`${TOGGLE} ${toggleState(shown)}`}
     >
       {shown ? "Showing before" : "See before"}

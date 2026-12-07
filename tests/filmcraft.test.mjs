@@ -4,12 +4,12 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { after, before, beforeEach, describe, it } from "node:test";
-import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+
 import { browserOptions } from "./browser.mjs";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const outDir = path.join(root, "tests", ".out");
 const PORT = 8770;
 const TIME_SCALE = process.env.CI ? 4 : 1;
@@ -26,8 +26,8 @@ let server;
 let browser;
 let page;
 
-const serve = () =>
-  new Promise((resolve) => {
+const serve = async () =>
+  await new Promise((resolve) => {
     const s = http.createServer((req, res) => {
       const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
       if (url === "/") {
@@ -49,7 +49,9 @@ const serve = () =>
       res.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" });
       fs.createReadStream(file).pipe(res);
     });
-    s.listen(PORT, "127.0.0.1", () => resolve(s));
+    s.listen(PORT, "127.0.0.1", () => {
+      resolve(s);
+    });
   });
 
 const run = (name, args = {}) => page.evaluate(([n, a]) => window.editor.run(n, a), [name, args]);
@@ -80,7 +82,7 @@ const pixels = (seconds) =>
       w: bitmap.width,
       h: bitmap.height,
       type: blob.type,
-      data: Array.from(ctx.getImageData(0, 0, 64, 36).data),
+      data: [...ctx.getImageData(0, 0, 64, 36).data],
     };
   }, seconds);
 
@@ -91,14 +93,18 @@ const changed = (a, b) => {
       Math.abs(a.data[i] - b.data[i]) +
       Math.abs(a.data[i + 1] - b.data[i + 1]) +
       Math.abs(a.data[i + 2] - b.data[i + 2]);
-    if (d > 60) n++;
+    if (d > 60) {
+      n++;
+    }
   }
   return n;
 };
 
 const meanDiff = (a, b) => {
   let sum = 0;
-  for (let i = 0; i < a.data.length; i++) sum += Math.abs(a.data[i] - b.data[i]);
+  for (let i = 0; i < a.data.length; i++) {
+    sum += Math.abs(a.data[i] - b.data[i]);
+  }
   return sum / a.data.length;
 };
 
@@ -114,26 +120,30 @@ const mean = (a, channel) => {
 
 const grayness = (a) => {
   let sum = 0;
-  for (let i = 0; i < a.data.length; i += 4)
+  for (let i = 0; i < a.data.length; i += 4) {
     sum += Math.abs(a.data[i] - a.data[i + 1]) + Math.abs(a.data[i + 1] - a.data[i + 2]);
+  }
   return sum / (a.data.length / 4);
 };
 
-const near = (actual, expected, tolerance, label) =>
+const near = (actual, expected, tolerance, label) => {
   assert.ok(
     Math.abs(actual - expected) <= tolerance,
     `${label}: expected ${expected} +- ${tolerance}, got ${actual}`,
   );
+};
 
-const differs = (a, b, label) =>
+const differs = (a, b, label) => {
   assert.ok(changed(a, b) >= 8, `${label}: frames should differ, only ${changed(a, b)} pixels changed`);
+};
 
-const same = (a, b, label) =>
+const same = (a, b, label) => {
   assert.ok(changed(a, b) <= 2, `${label}: frames should match, ${changed(a, b)} pixels changed`);
+};
 
 const probe = (file) => {
   const r = spawnSync("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", file], {
-    encoding: "utf8",
+    encoding: "utf-8",
   });
   assert.equal(r.status, 0, r.stderr);
   return JSON.parse(r.stdout);
@@ -143,7 +153,7 @@ const meanVolume = (file) => {
   const r = spawnSync(
     "ffmpeg",
     ["-hide_banner", "-i", file, "-af", "volumedetect", "-vn", "-f", "null", "-"],
-    { encoding: "utf8" },
+    { encoding: "utf-8" },
   );
   const m = /mean_volume: (-?[\d.]+|-inf) dB/.exec(r.stderr);
   assert.ok(m, r.stderr);
@@ -158,7 +168,9 @@ const exportToFile = async (range, file) => {
     const ms = Math.round(performance.now() - t0);
     const url = await new Promise((resolve) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
+      reader.onload = () => {
+        resolve(reader.result);
+      };
       reader.readAsDataURL(blob);
     });
     return { url, ms, marks, type: blob.type };
@@ -180,7 +192,9 @@ before(async () => {
   server = await serve();
   browser = await chromium.launch(browserOptions);
   page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-  page.on("pageerror", (e) => console.log("PAGE ERROR", e.message));
+  page.on("pageerror", (e) => {
+    console.log("PAGE ERROR", e.message);
+  });
   await page.goto(`http://127.0.0.1:${PORT}/`);
   await page.evaluate(() => window.editorReady);
   await page.evaluate(async () => {
@@ -509,7 +523,7 @@ describe("picture", () => {
     const s1 = await ok("split_at", { seconds: 6 });
     await ok("delete_clip", { clip: s1.video[1].id });
     const clips = (await inspect()).video;
-    const cutBefore = await pixels(3.0);
+    const cutBefore = await pixels(3);
     const early = await pixels(1);
     const s2 = await ok("fade", { clip: clips[0].id, type: "cross_dissolve", seconds: 1 });
     assert.ok(
@@ -520,7 +534,7 @@ describe("picture", () => {
       s2.transitions.some((t) => t.kind === "constant_power"),
       "audio crossfade",
     );
-    differs(cutBefore, await pixels(3.0), "mid dissolve differs from the hard cut");
+    differs(cutBefore, await pixels(3), "mid dissolve differs from the hard cut");
     same(early, await pixels(1), "away from the cut nothing changes");
     assert.match(await fails("fade", { clip: clips[1].id, type: "cross_dissolve" }), /no clip after it/);
   });
@@ -572,8 +586,9 @@ describe("titles and edits together", () => {
     assert.equal(s2.video.length, 2);
     assert.equal(s2.titles.length, 1);
     assert.equal(s2.titles[0].text, "Over");
-    for (let i = 1; i < s2.video.length; i++)
+    for (let i = 1; i < s2.video.length; i++) {
       near(s2.video[i].startS, s2.video[i - 1].endS, 0.001, "no gaps");
+    }
   });
 });
 
@@ -629,7 +644,7 @@ describe("projects", () => {
   it("snapshot, edit, restore brings the earlier timeline back and editing continues", async () => {
     await ok("split_at", { seconds: 3 });
     const frameBefore = await pixels(4);
-    const saved = await page.evaluate(async () => Array.from(await window.editor.snapshot()));
+    const saved = await page.evaluate(async () => [...(await window.editor.snapshot())]);
     assert.ok(saved.length > 1000);
     const stateSaved = await inspect();
     await ok("delete_clip", { clip: stateSaved.video[0].id });
@@ -645,15 +660,15 @@ describe("projects", () => {
   });
 
   it("one timeline branches into three variants that stay independent", async () => {
-    const root = await page.evaluate(async () => Array.from(await window.editor.snapshot()));
+    const root = await page.evaluate(async () => [...(await window.editor.snapshot())]);
     await ok("set_speed", { clip: (await inspect()).video[0].id, speed: 2 });
-    const a = await page.evaluate(async () => Array.from(await window.editor.snapshot()));
+    const a = await page.evaluate(async () => [...(await window.editor.snapshot())]);
     await page.evaluate((b) => window.editor.restore(new Uint8Array(b)), root);
     await ok("set_aspect", { aspect: "9:16" });
-    const b = await page.evaluate(async () => Array.from(await window.editor.snapshot()));
+    const b = await page.evaluate(async () => [...(await window.editor.snapshot())]);
     await page.evaluate((x) => window.editor.restore(new Uint8Array(x)), root);
     await ok("add_text", { text: "C", start_s: 1, end_s: 2 });
-    const c = await page.evaluate(async () => Array.from(await window.editor.snapshot()));
+    const c = await page.evaluate(async () => [...(await window.editor.snapshot())]);
     const load = (bytes) => page.evaluate((x) => window.editor.restore(new Uint8Array(x)), bytes);
     const sa = await load(a);
     assert.equal(sa.video[0].speed, 2);
@@ -699,7 +714,7 @@ describe("export", () => {
     console.log(`exportMp4 whole 8 s clip: ${r.ms} ms`);
     assert.equal(r.type, "video/mp4");
     assert.ok(r.marks.length > 5);
-    assert.equal(r.marks[r.marks.length - 1][0], 1);
+    assert.equal(r.marks.at(-1)[0], 1);
     assert.ok(
       r.marks.every(([d], i) => i === 0 || d >= r.marks[i - 1][0] - 1e-9),
       "progress never goes backwards",
@@ -714,7 +729,7 @@ describe("export", () => {
     assert.equal(video.r_frame_rate, "30/1");
     near(Number(info.format.duration), 8, 0.15, "ffprobe duration");
     near(Number(video.nb_frames), 240, 2, "frames");
-    const decode = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-f", "null", "-"], { encoding: "utf8" });
+    const decode = spawnSync("ffmpeg", ["-v", "error", "-i", file, "-f", "null", "-"], { encoding: "utf-8" });
     assert.equal(decode.status, 0, decode.stderr);
     assert.equal(decode.stderr.trim(), "");
     assert.ok(meanVolume(file) > -45, `audio is audible: ${meanVolume(file)} dB`);
@@ -739,7 +754,9 @@ describe("export", () => {
       video.src = URL.createObjectURL(blob);
       await new Promise((resolve, reject) => {
         video.onloadeddata = resolve;
-        video.onerror = () => reject(new Error(`video error ${video.error?.message}`));
+        video.onerror = () => {
+          reject(new Error(`video error ${video.error?.message}`));
+        };
       });
       await video.play();
       await new Promise((resolve) => setTimeout(resolve, 600));
@@ -750,7 +767,11 @@ describe("export", () => {
       ctx.drawImage(video, 0, 0);
       const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
       let red = 0;
-      for (let i = 0; i < d.length; i += 4) if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) red++;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i] > 200 && d[i + 1] < 60 && d[i + 2] < 60) {
+          red++;
+        }
+      }
       return { duration: video.duration, w: video.videoWidth, h: video.videoHeight, played, red };
     }, bytes);
     near(result.duration, 3, 0.15, "browser duration");
@@ -773,10 +794,10 @@ describe("export", () => {
     assert.ok(meanVolume(loud) > -45, `unmuted audio: ${meanVolume(loud)} dB`);
     const bad = await page.evaluate(() =>
       window.editor
-        .exportMp4({ startS: 5, endS: 99 }, () => undefined)
+        .exportMp4({ startS: 5, endS: 99 }, () => {})
         .then(
           () => "no error",
-          (e) => String(e.message),
+          (error) => String(error.message),
         ),
     );
     assert.match(bad, /export range/);
@@ -816,10 +837,10 @@ describe("export", () => {
     const file = path.join(outDir, "export-advert.mp4");
     const r = await exportToFile(null, file);
     console.log(`exportMp4 advert, four edits: ${r.ms} ms`);
-    assert.ok(r.ms < 45000 * TIME_SCALE, `export took ${r.ms} ms`);
+    assert.ok(r.ms < 45_000 * TIME_SCALE, `export took ${r.ms} ms`);
     const stalls = r.marks.slice(1).map(([, t], i) => t - r.marks[i][1]);
     assert.ok(Math.max(...stalls) < 3000 * TIME_SCALE, `progress stalled for ${Math.max(...stalls)} ms`);
-    assert.equal(r.marks[r.marks.length - 1][0], 1);
+    assert.equal(r.marks.at(-1)[0], 1);
     const info = probe(file);
     const video = info.streams.find((x) => x.codec_type === "video");
     const audio = info.streams.find((x) => x.codec_type === "audio");
@@ -852,7 +873,7 @@ describe("export", () => {
       { encoding: "buffer" },
     );
     assert.equal(raw.status, 0);
-    const exported = { data: Array.from(raw.stdout) };
+    const exported = { data: [...raw.stdout] };
     assert.ok(
       meanDiff(reference, exported) < (process.env.CI ? 8 : 4),
       `graded look matches: ${meanDiff(reference, exported)}`,
@@ -863,7 +884,7 @@ describe("export", () => {
 describe("workspace", () => {
   const frameCall = (method, params) =>
     page.evaluate(
-      ([m, p]) => document.getElementById("fc").contentWindow.filmcraft.request(m, p),
+      ([m, p]) => document.querySelector("#fc").contentWindow.filmcraft.request(m, p),
       [method, params],
     );
 
@@ -907,7 +928,7 @@ describe("workspace", () => {
     await ok("set_aspect", { aspect: "9:16" });
     await ok("undo");
     await pixels(1);
-    await page.evaluate(() => window.editor.exportMp4({ startS: 0, endS: 1 }, () => undefined));
+    await page.evaluate(() => window.editor.exportMp4({ startS: 0, endS: 1 }, () => {}));
     assert.deepEqual(await openPanels(), ["Program", "Timeline"]);
     await page.evaluate(async () => {
       const blob = await (await fetch("/fixtures/web-test.mp4")).blob();
@@ -934,7 +955,7 @@ describe("workspace", () => {
     assert.equal(
       await page.evaluate(() =>
         document
-          .getElementById("fc")
+          .querySelector("#fc")
           .contentWindow.filmcraft.execute("prefs.get", { key: "appearance.uiScale" }),
       ),
       "auto",
@@ -943,12 +964,12 @@ describe("workspace", () => {
 
   it("two editors started together on a reset layout both start and leave the tidy layout", async () => {
     await page.evaluate(() =>
-      document.getElementById("fc").contentWindow.filmcraft.execute("window.workspace.editing", {}),
+      document.querySelector("#fc").contentWindow.filmcraft.execute("window.workspace.editing", {}),
     );
     assert.ok((await openPanels()).length > 2);
-    await page.evaluate(() => {
-      const frame = document.getElementById("fc");
-      return Promise.all([FC.createEditor(frame), FC.createEditor(frame)]);
+    await page.evaluate(async () => {
+      const frame = document.querySelector("#fc");
+      return await Promise.all([FC.createEditor(frame), FC.createEditor(frame)]);
     });
     assert.deepEqual(await openPanels(), ["Program", "Timeline"]);
   });
@@ -956,7 +977,7 @@ describe("workspace", () => {
   it("the header does not overlap at frame widths from 1024 to 1600 px", async () => {
     for (const width of [1024, 1280, 1440, 1600]) {
       await page.evaluate((w) => {
-        document.getElementById("fc").style.width = `${w}px`;
+        document.querySelector("#fc").style.width = `${w}px`;
       }, width);
       await page.waitForTimeout(600);
       const gaps = await headerGaps();
@@ -965,7 +986,7 @@ describe("workspace", () => {
       assert.deepEqual(await openPanels(), ["Program", "Timeline"]);
     }
     await page.evaluate(() => {
-      document.getElementById("fc").style.width = "1280px";
+      document.querySelector("#fc").style.width = "1280px";
     });
     await page.waitForTimeout(600);
   });

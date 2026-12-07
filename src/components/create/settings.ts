@@ -1,15 +1,15 @@
 import type { GalleryItem, GenInput, GenModel } from "@/lib/contract";
 import { MODELS } from "@/lib/models";
-import { createStore } from "../store";
+import { createStore } from "@/lib/store";
 
-export type Settings = {
+export interface Settings {
   prompt: string;
   modelId: string;
   durationS: number;
   aspect: string;
   resolution: string;
   presetId: string | null;
-};
+}
 
 const STORE_KEY = "fieldcut.composer";
 
@@ -40,10 +40,18 @@ function restoreSettings(params: URLSearchParams) {
   const fromUrl: Partial<Settings> = {};
   const model = params.get("model");
   const duration = Number(params.get("duration"));
-  if (model && MODELS.some((entry) => entry.id === model)) fromUrl.modelId = model;
-  if (duration) fromUrl.durationS = duration;
-  if (params.get("aspect")) fromUrl.aspect = params.get("aspect") ?? undefined;
-  if (params.get("resolution")) fromUrl.resolution = params.get("resolution") ?? undefined;
+  if (model && MODELS.some((entry) => entry.id === model)) {
+    fromUrl.modelId = model;
+  }
+  if (duration) {
+    fromUrl.durationS = duration;
+  }
+  if (params.get("aspect")) {
+    fromUrl.aspect = params.get("aspect") ?? undefined;
+  }
+  if (params.get("resolution")) {
+    fromUrl.resolution = params.get("resolution") ?? undefined;
+  }
   settings.set((value) => ({ ...value, ...saved, ...fromUrl }));
 }
 
@@ -59,7 +67,9 @@ export function recreate(item: GalleryItem) {
   }));
 }
 
-if (typeof window !== "undefined") restoreSettings(new URLSearchParams(window.location.search));
+if (typeof window !== "undefined") {
+  restoreSettings(new URLSearchParams(window.location.search));
+}
 
 function choose<T>(options: T[], preferred: T, fallback: T): T {
   return options.includes(preferred) ? preferred : (options[0] ?? fallback);

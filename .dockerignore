@@ -1,0 +1,12 @@
+node_modules
+.next
+tests/.out
+.git
+vendor
+*.log
+.env*
+!.env.example
+.vercel
+*.tsbuildinfo
+.DS_Store
+public/filmcraft-br

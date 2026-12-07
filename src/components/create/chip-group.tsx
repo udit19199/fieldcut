@@ -1,12 +1,18 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { island } from "../island";
+
+import { island } from "@/components/ui/island";
+
 import { chip } from "../ui";
 
-export type Option<T> = { value: T; label: string; group?: string };
+export interface Option<T> {
+  value: T;
+  label: string;
+  group?: string;
+}
 
-export type ChipMenuProps<T extends string | number> = {
+export interface ChipMenuProps<T extends string | number> {
   label: string;
   icon?: ReactNode;
   display: string;
@@ -14,9 +20,9 @@ export type ChipMenuProps<T extends string | number> = {
   value: T;
   onChange(value: T): void;
   width?: string;
-};
+}
 
-export type ChipPopoverProps = {
+export interface ChipPopoverProps {
   label: string;
   title: string;
   trigger: ReactNode;
@@ -26,10 +32,10 @@ export type ChipPopoverProps = {
   open?: boolean;
   onOpenChange?(open: boolean): void;
   children: ReactNode;
-};
+}
 
 const LazyMenu = island(
-  () => import("./chip-menu"),
+  async () => await import("./chip-menu"),
   ({ label, display, icon }: ChipMenuProps<string | number>) => (
     <button type="button" aria-label={`${label}: ${display}`} className={chip(false)}>
       {icon}
@@ -43,7 +49,7 @@ export function ChipMenu<T extends string | number>(props: ChipMenuProps<T>) {
 }
 
 export const ChipPopover = island(
-  () => import("./chip-popover"),
+  async () => await import("./chip-popover"),
   ({ label, trigger, triggerClass }: ChipPopoverProps) => (
     <button type="button" aria-label={label} className={triggerClass}>
       {trigger}

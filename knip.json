@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "tests/**/*.mjs",
-    "src/lib/agent.ts",
+    "src/lib/agent/index.ts",
     "src/lib/filmcraft/index.ts",
     "src/lib/filmcraft/tools.ts",
     "src/lib/hooklab.ts",

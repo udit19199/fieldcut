@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
+
+import { Picture } from "@/components/ui/picture";
+import { Segmented } from "@/components/ui/segmented";
 import type { Preview } from "@/lib/session";
-import { Picture } from "../picture";
-import { Segmented } from "../segmented";
 
 const BOX = "media-frame relative aspect-video w-full overflow-hidden rounded-lg bg-black";
 
@@ -37,7 +38,9 @@ export function PhonePreview({ originalUrl, preview }: { originalUrl: string; pr
               { value: "edited", label: "Edited" },
               { value: "original", label: "Original" },
             ]}
-            onChange={(next) => setShowOriginal(next === "original")}
+            onChange={(next) => {
+              setShowOriginal(next === "original");
+            }}
           />
         </div>
       )}

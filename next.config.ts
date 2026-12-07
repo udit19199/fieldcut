@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants";
+
 import { filmcraftAssets, PACKED, packFilmcraft } from "./src/app/filmcraft-assets";
 
 const dev = process.env.NODE_ENV === "development";
@@ -23,7 +24,9 @@ const csp = [
 const acceptsBrotli = [{ type: "header" as const, key: "accept-encoding", value: ".*\\bbr\\b.*" }];
 
 export default async function config(phase: string): Promise<NextConfig> {
-  if (phase === PHASE_PRODUCTION_BUILD) await packFilmcraft();
+  if (phase === PHASE_PRODUCTION_BUILD) {
+    await packFilmcraft();
+  }
   const packed = phase === PHASE_PRODUCTION_BUILD || phase === PHASE_PRODUCTION_SERVER ? PACKED : [];
   return {
     poweredByHeader: false,

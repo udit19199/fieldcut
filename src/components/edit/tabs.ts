@@ -6,5 +6,5 @@ export const TABS: { id: Tab; label: string }[] = [
   { id: "export", label: "Export" },
 ];
 
-export const preloadAssistant = () =>
-  Promise.all([import("./assistant"), import("./hook-lab"), import("./export-status")]);
+export const preloadAssistant = async () =>
+  await Promise.all([import("./assistant"), import("./hook-lab"), import("./export-status")]);

@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+
 import type {
   FalStatusResponse,
   FalSubmitRequest,
@@ -7,24 +8,29 @@ import type {
   GenModel,
 } from "@/lib/contract";
 import { falInput, MODELS } from "@/lib/models";
+
 import { fetchJson, HttpError } from "./http";
 
-type QueueSubmit = {
+interface QueueSubmit {
   request_id: string;
   response_url: string;
   status_url: string;
   cancel_url: string;
   queue_position: number;
-};
+}
 
 type QueueStatus =
   | { status: "IN_QUEUE"; request_id: string; response_url: string; queue_position: number }
   | { status: "IN_PROGRESS"; request_id: string; response_url: string }
   | { status: "COMPLETED"; request_id: string; response_url: string; error?: string; error_type?: string };
 
-type VideoOutput = { video: { url: string } };
+interface VideoOutput {
+  video: { url: string };
+}
 
-type ImageOutput = { images: { url: string; width: number; height: number; content_type: string }[] };
+interface ImageOutput {
+  images: { url: string; width: number; height: number; content_type: string }[];
+}
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,14 +38,17 @@ const baseUrl = () => process.env.FAL_BASE_URL ?? "https://queue.fal.run";
 
 function findModel(modelId: string): GenModel {
   const model = MODELS.find((m) => m.id === modelId);
-  if (!model) throw new HttpError(400, "Unknown model.");
+  if (!model) {
+    throw new HttpError(400, "Unknown model.");
+  }
   return model;
 }
 
 export function falKey(req: Request): string {
   const key = req.headers.get("x-fal-key");
-  if (!key)
+  if (!key) {
     throw new HttpError(401, "Paste your fal.ai key to generate. It is sent in the x-fal-key header.");
+  }
   return key;
 }
 
@@ -56,12 +65,19 @@ async function submit(model: GenModel, input: GenInput, key: string, seed?: numb
 export async function falSubmit(req: FalSubmitRequest, key: string): Promise<FalSubmitResponse> {
   const model = findModel(req.modelId);
   const n = req.variations ?? 1;
-  if (!Number.isInteger(n) || n < 1 || n > 4)
+  if (!Number.isInteger(n) || n < 1 || n > 4) {
     throw new HttpError(400, "variations must be a whole number from 1 to 4.");
-  if (n === 1) return { requestId: await submit(model, req.input, key) };
+  }
+  if (n === 1) {
+    return { requestId: await submit(model, req.input, key) };
+  }
   const seeds = new Set<number>();
-  while (seeds.size < n) seeds.add(randomInt(2 ** 32));
-  const requestIds = await Promise.all([...seeds].map((seed) => submit(model, req.input, key, seed)));
+  while (seeds.size < n) {
+    seeds.add(randomInt(2 ** 32));
+  }
+  const requestIds = await Promise.all(
+    [...seeds].map(async (seed) => await submit(model, req.input, key, seed)),
+  );
   return { requestId: requestIds[0] as string, requestIds };
 }
 
@@ -75,7 +91,9 @@ async function output(model: GenModel, url: string, init: RequestInit): Promise<
 }
 
 function requestUrl(model: GenModel, requestId: string): string {
-  if (!REQUEST_ID.test(requestId)) throw new HttpError(400, "requestId must be a fal request UUID.");
+  if (!REQUEST_ID.test(requestId)) {
+    throw new HttpError(400, "requestId must be a fal request UUID.");
+  }
   const app = model.endpoint.split("/").slice(0, 2).join("/");
   return `${baseUrl()}/${app}/requests/${requestId}`;
 }
@@ -86,7 +104,10 @@ export async function falCancel(
   key: string,
 ): Promise<{ status: string }> {
   const url = `${requestUrl(findModel(modelId), requestId)}/cancel`;
-  return fetchJson<{ status: string }>(url, { method: "PUT", headers: { authorization: `Key ${key}` } });
+  return await fetchJson<{ status: string }>(url, {
+    method: "PUT",
+    headers: { authorization: `Key ${key}` },
+  });
 }
 
 export async function falStatus(modelId: string, requestId: string, key: string): Promise<FalStatusResponse> {
@@ -94,11 +115,19 @@ export async function falStatus(modelId: string, requestId: string, key: string)
   const url = requestUrl(model, requestId);
   const init = { headers: { authorization: `Key ${key}` } };
   const queue = await fetchJson<QueueStatus>(`${url}/status`, init);
-  if (queue.status === "IN_QUEUE") return { status: "queued" };
-  if (queue.status === "IN_PROGRESS") return { status: "running" };
-  if (queue.error) return { status: "failed", error: queue.error };
-  return output(model, url, init).catch((error: HttpError) => {
-    if (error.status < 500) return { status: "failed", error: error.message };
+  if (queue.status === "IN_QUEUE") {
+    return { status: "queued" };
+  }
+  if (queue.status === "IN_PROGRESS") {
+    return { status: "running" };
+  }
+  if (queue.error) {
+    return { status: "failed", error: queue.error };
+  }
+  return await output(model, url, init).catch((error: HttpError) => {
+    if (error.status < 500) {
+      return { status: "failed", error: error.message };
+    }
     throw error;
   });
 }

@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, mock, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
 import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const fixture = (name) => JSON.parse(readFileSync(`${root}tests/fixtures/hooks/${name}.json`, "utf8"));
+process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-api-auth-")), "auth.db");
+process.env.BETTER_AUTH_SECRET = "fieldcut-api-test-secret-0123456789abcdef";
+const fixture = (name) => JSON.parse(readFileSync(`${root}tests/fixtures/hooks/${name}.json`, "utf-8"));
 const FIXTURES = {
   write_hooks: fixture("write_hooks"),
   rank_hooks: fixture("rank_hooks"),
@@ -21,18 +26,22 @@ let fal;
 let relayNext;
 let relayResult;
 let mcp;
+let auth;
 let tools;
 let describeTools;
 let rateLimit;
+let cookie = "";
 let ipCounter = 0;
 
 const newIp = () => `10.0.0.${++ipCounter}`;
 
-function readBody(req) {
-  return new Promise((resolve) => {
+async function readBody(req) {
+  return await new Promise((resolve) => {
     const chunks = [];
     req.on("data", (c) => chunks.push(c));
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => {
+      resolve(Buffer.concat(chunks).toString("utf-8"));
+    });
   });
 }
 
@@ -49,9 +58,12 @@ before(async () => {
     const entry = { method: req.method, url: req.url, headers: req.headers, body };
     seen[area].push(entry);
     const reply = await upstream[area](entry);
-    if (!reply) return res.socket.destroy();
-    if (typeof reply[1] === "string")
+    if (!reply) {
+      return res.socket.destroy();
+    }
+    if (typeof reply[1] === "string") {
       return res.writeHead(reply[0], { "content-type": "text/html" }).end(reply[1]);
+    }
     send(res, reply[0], reply[1]);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -68,7 +80,8 @@ before(async () => {
       "relay-next": `${root}src/app/api/relay/[session]/next/route.ts`,
       "relay-result": `${root}src/app/api/relay/[session]/result/route.ts`,
       mcp: `${root}src/app/mcp/[session]/route.ts`,
-      agent: `${root}src/lib/agent.ts`,
+      "auth-route": `${root}src/app/api/auth/[...all]/route.ts`,
+      agent: `${root}src/lib/agent/index.ts`,
       "editor-tools": `${root}src/lib/filmcraft/tools.ts`,
       hooklab: `${root}src/lib/hooklab.ts`,
       "rate-limit": `${root}src/lib/server/rate-limit.ts`,
@@ -80,26 +93,44 @@ before(async () => {
     alias: { "@": `${root}src` },
     logLevel: "silent",
   });
-  const load = (name) => import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
+  const load = async (name) => await import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
   let agent;
   let editorTools;
   let hooklab;
-  [llm, hooks, fal, relayNext, relayResult, mcp, agent, editorTools, hooklab, rateLimit] = await Promise.all(
-    [
-      "llm",
-      "hooks",
-      "fal",
-      "relay-next",
-      "relay-result",
-      "mcp",
-      "agent",
-      "editor-tools",
-      "hooklab",
-      "rate-limit",
-    ].map(load),
-  );
+  const loaded = [];
+  for (const name of [
+    "llm",
+    "hooks",
+    "fal",
+    "relay-next",
+    "relay-result",
+    "mcp",
+    "auth-route",
+    "agent",
+    "editor-tools",
+    "hooklab",
+    "rate-limit",
+  ]) {
+    loaded.push(await load(name));
+  }
+  [llm, hooks, fal, relayNext, relayResult, mcp, auth, agent, editorTools, hooklab, rateLimit] = loaded;
   tools = agent.agentTools(editorTools.toolSpecs);
   describeTools = agent.agentTools(editorTools.toolSpecs, hooklab.DESCRIBE);
+  const signedUp = await auth.POST(
+    new Request("http://localhost/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost" },
+      body: JSON.stringify({
+        name: "API Test",
+        email: "api@example.com",
+        password: "fieldcut-api-test-password",
+      }),
+    }),
+  );
+  cookie = signedUp.headers
+    .getSetCookie()
+    .find((value) => value.startsWith("better-auth.session_token="))
+    .split(";")[0];
 });
 
 after(() => server.close());
@@ -108,7 +139,7 @@ function post(handler, path, body, headers = {}) {
   return handler.POST(
     new Request(`http://localhost${path}`, {
       method: "POST",
-      headers: { "content-type": "application/json", ...headers },
+      headers: { "content-type": "application/json", cookie, ...headers },
       body: JSON.stringify(body),
     }),
   );
@@ -201,7 +232,9 @@ test("llm: only the editor's tool sets and a bounded message list are accepted",
       messages: Array.from({ length: 223 }, () => ({ role: "user", content: "hi" })),
     }),
   ];
-  for (const body of rejected) assert.equal((await llmCall(body)).status, 400);
+  for (const body of rejected) {
+    assert.equal((await llmCall(body)).status, 400);
+  }
   assert.equal(seen.opencode.length, 0);
   const describe = llmBody("glm-5.3-flash", { tools: describeTools });
   assert.equal((await llmCall(describe)).status, 200);
@@ -223,7 +256,9 @@ test("errors: a 400 is not retried and keeps its status", async () => {
 test("rate limit: request 151 from one IP gets 429, userKey is exempt and used", async () => {
   upstream.opencode = () => say("ok");
   const ip = newIp();
-  for (let i = 0; i < 150; i++) assert.equal((await llmCall(llmBody("glm-5.3-flash"), ip)).status, 200);
+  for (let i = 0; i < 150; i++) {
+    assert.equal((await llmCall(llmBody("glm-5.3-flash"), ip)).status, 200);
+  }
   const blocked = await llmCall(llmBody("glm-5.3-flash"), ip);
   assert.equal(blocked.status, 429);
   assert.match((await blocked.json()).error, /own/);
@@ -248,7 +283,9 @@ test("rate limit: a site-wide daily cap stops many visitors together", async () 
   let blocked;
   for (let i = 0; i < 4000 && !blocked; i++) {
     const res = await llmCall(llmBody("glm-5.3-flash"), `172.16.${i >> 7}.1`);
-    if (res.status === 429) blocked = res;
+    if (res.status === 429) {
+      blocked = res;
+    }
   }
   assert.ok(blocked);
   assert.match((await blocked.json()).error, /budget for today/);
@@ -259,7 +296,9 @@ test("rate limit: the count map stops at 50 000 ids by dropping the oldest", () 
   const { takeDaily, visitorIp } = rateLimit;
   assert.equal(takeDaily("mcp", "oldest", 1), true);
   assert.equal(takeDaily("mcp", "oldest", 1), false);
-  for (let i = 1; i < 50_000; i++) takeDaily("mcp", `fake-${i}`, 5);
+  for (let i = 1; i < 50_000; i++) {
+    takeDaily("mcp", `fake-${i}`, 5);
+  }
   assert.equal(takeDaily("mcp", "newest", 5), true);
   assert.equal(takeDaily("mcp", "oldest", 1), true);
   const odd = new Request("http://x/", { headers: { "x-forwarded-for": "1:2:3:4:5:6:7:8::9:a" } });
@@ -292,8 +331,10 @@ const ranked = {
 };
 
 test("hooks: real tools/list fixture lists the two tools used", () => {
-  const names = fixture("tools-list").result.tools.map((t) => t.name);
-  for (const name of ["write_hooks", "rank_hooks"]) assert.ok(names.includes(name));
+  const names = new Set(fixture("tools-list").result.tools.map((t) => t.name));
+  for (const name of ["write_hooks", "rank_hooks"]) {
+    assert.ok(names.has(name));
+  }
 });
 
 test("hooks: a conclusive rank is returned as attentiongrab with the right MCP call", async () => {
@@ -387,7 +428,9 @@ test("hooks: 20 per IP per day", async () => {
   upstream.mcp = () => [200, mcpReply(ranked)];
   const ip = newIp();
   const body = { tool: "rank_hooks", hooks: [hookA, hookB] };
-  for (let i = 0; i < 20; i++) assert.equal((await hookCall(body, ip)).status, 200);
+  for (let i = 0; i < 20; i++) {
+    assert.equal((await hookCall(body, ip)).status, 200);
+  }
   const blocked = await hookCall(body, ip);
   assert.equal(blocked.status, 429);
   assert.equal(typeof (await blocked.json()).error, "string");
@@ -397,7 +440,11 @@ const falHeaders = { "x-fal-key": "visitor-fal" };
 const genInput = { prompt: "A car vent clip", durationS: 5, aspect: "9:16", resolution: "720p" };
 
 const falGet = (modelId, requestId, headers = falHeaders) =>
-  fal.GET(new Request(`http://localhost/api/fal?modelId=${modelId}&requestId=${requestId}`, { headers }));
+  fal.GET(
+    new Request(`http://localhost/api/fal?modelId=${modelId}&requestId=${requestId}`, {
+      headers: { cookie, ...headers },
+    }),
+  );
 
 test("fal: submit sends the model input with the visitor key", async () => {
   seen.fal.length = 0;
@@ -422,7 +469,9 @@ test("fal: cancel sends PUT to the request's cancel URL with the visitor key", a
   upstream.fal = () => [202, { status: "CANCELLATION_REQUESTED" }];
   const id = "00000000-0000-4000-8000-000000000001";
   const res = await fal.PUT(
-    new Request(`http://localhost/api/fal?modelId=pixverse-v6-t2v&requestId=${id}`, { headers: falHeaders }),
+    new Request(`http://localhost/api/fal?modelId=pixverse-v6-t2v&requestId=${id}`, {
+      headers: { cookie, ...falHeaders },
+    }),
   );
   assert.deepEqual(await res.json(), { status: "CANCELLATION_REQUESTED" });
   const [call] = seen.fal;
@@ -569,7 +618,9 @@ test("relay: a full store evicts its least recently used idle session", async ()
   const store = globalThis.relayStore;
   const id = (n) => `cap${String(n).padStart(40, "0")}`;
   store.hello(id(0), "first");
-  for (let n = 1; n < 10_000; n++) store.hello(id(n), "filler");
+  for (let n = 1; n < 10_000; n++) {
+    store.hello(id(n), "filler");
+  }
   store.hello(id(0), "first again");
   store.hello(id(10_000), "newest");
   assert.equal(store.client(id(0)), "first again");
@@ -601,15 +652,15 @@ test("mcp: malformed JSON gets -32700 and a batch gets -32600, both answered at 
   assert.deepEqual(await broken.json(), {
     jsonrpc: "2.0",
     id: null,
-    error: { code: -32700, message: "Parse error: the body is not JSON" },
+    error: { code: -32_700, message: "Parse error: the body is not JSON" },
   });
   const batch = await mcpPost(TOKEN, [{ jsonrpc: "2.0", id: 1, method: "ping" }]);
   const body = await batch.json();
-  assert.equal(body.error.code, -32600);
+  assert.equal(body.error.code, -32_600);
   assert.equal(body.id, null);
   for (const value of ["null", "5"]) {
     const scalar = await (await mcpPost(TOKEN, value)).json();
-    assert.equal(scalar.error.code, -32600);
+    assert.equal(scalar.error.code, -32_600);
   }
   for (const body of ["{not json", "null"]) {
     const result = await relayResult.POST(relayPost(TOKEN, body), ctx(TOKEN));
@@ -617,11 +668,23 @@ test("mcp: malformed JSON gets -32700 and a batch gets -32600, both answered at 
   }
 });
 
+test("auth: the model proxies refuse a request without a session", async () => {
+  const res = await llm.POST(
+    new Request("http://localhost/api/llm", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(llmBody("glm-5.3-flash")),
+    }),
+  );
+  assert.equal(res.status, 401);
+  assert.deepEqual(await res.json(), { error: "Sign in to continue." });
+});
+
 test("body size: a declared content-length over the cap is refused before the body is read", async () => {
   const oversized = (url, length, headers = {}) => {
     const req = new Request(url, {
       method: "POST",
-      headers: { "content-type": "application/json", "content-length": String(length), ...headers },
+      headers: { "content-type": "application/json", "content-length": String(length), cookie, ...headers },
       body: "{}",
     });
     req.text = () => assert.fail("the body was read");
@@ -635,7 +698,9 @@ test("body size: a declared content-length over the cap is refused before the bo
     [relayResult.POST(oversized(`http://localhost/api/relay/${TOKEN}/result`, 4_000_001), ctx(TOKEN)), 413],
     [mcp.POST(oversized(`http://localhost/mcp/${TOKEN}`, 256_001), ctx(TOKEN)), 413],
   ];
-  for (const [response, status] of cases) assert.equal((await response).status, status);
+  for (const [response, status] of cases) {
+    assert.equal((await response).status, status);
+  }
 });
 
 test("relay: a foreign Origin is refused and a result must be JSON", async () => {

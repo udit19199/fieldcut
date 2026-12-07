@@ -2,9 +2,10 @@
 
 import { createLocalStorage } from "@ui-sdk/core";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
-import { type RestoredRun, readRun, saveRun } from "@/components/edit/saved-run";
-import { type AgentEvent, frameDataUrl, runAgent } from "./agent";
-import { type AgentLink, createAgentLink } from "./agent-link";
+import type { AgentEvent } from "./agent";
+import { frameDataUrl, runAgent } from "./agent";
+import type { AgentLink } from "./agent/link";
+import { createAgentLink } from "./agent/link";
 import type {
   AgentStep,
   ChatItem,
@@ -16,14 +17,21 @@ import type {
   TimelineState,
 } from "./contract";
 import { createEditor } from "./filmcraft";
-import { type LabResult, runLab } from "./hooklab";
-import { createVersions, type EditEntry, type VersionNode } from "./versions";
+import type { LabResult } from "./hooklab";
+import { runLab } from "./hooklab";
+import type { RestoredRun } from "./saved-run";
+import { readRun, saveRun } from "./saved-run";
+import type { EditEntry, VersionNode } from "./versions";
+import { createVersions } from "./versions";
 
 type Range = { startS: number; endS: number } | null;
 
-export type Preview = { url: string; seconds: number };
+export interface Preview {
+  url: string;
+  seconds: number;
+}
 
-type SessionLink = {
+interface SessionLink {
   editor(): Editor | null;
   busy(): boolean;
   act<T>(busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<T>): Promise<T>;
@@ -33,9 +41,9 @@ type SessionLink = {
   variant(id: string): Uint8Array | undefined;
   keepVariant(id: string, project: Uint8Array): void;
   exportRange(editor: Editor, range: Range, onProgress: (done: number) => void): Promise<Blob>;
-};
+}
 
-export type EditSession = {
+export interface EditSession {
   frameRef(frame: HTMLIFrameElement): () => void;
   status: "loading" | "ready" | "busy" | "exporting";
   clip: Clip | null;
@@ -67,9 +75,12 @@ export type EditSession = {
   referenceFrame(): Promise<string>;
   link: SessionLink;
   agent: AgentLink;
-};
+}
 
-type SampleFacts = { brief: string; shots: { start: number; end: number; description: string }[] };
+interface SampleFacts {
+  brief: string;
+  shots: { start: number; end: number; description: string }[];
+}
 
 const keyStore = createLocalStorage("fieldcut.opencode-key");
 
@@ -77,10 +88,10 @@ const readKey = () => keyStore.get() ?? "";
 
 const REFERENCE_EDGE = 1280;
 
-const IDS = ["id", "clip", "fromClip", "toClip"];
+const IDS = new Set(["id", "clip", "fromClip", "toClip"]);
 
 const shape = (timeline: TimelineState) =>
-  JSON.stringify(timeline, (key: string, value: JsonValue) => (IDS.includes(key) ? undefined : value));
+  JSON.stringify(timeline, (key: string, value: JsonValue) => (IDS.has(key) ? undefined : value));
 
 export function useEditSession(): EditSession {
   const editorRef = useRef<Editor | null>(null);
@@ -117,7 +128,7 @@ export function useEditSession(): EditSession {
   }, []);
   const [ready] = useState(() => {
     const gate = Promise.withResolvers<void>();
-    gate.promise.catch(() => undefined);
+    gate.promise.catch(() => {});
     return gate;
   });
   const [agent] = useState(() => createAgentLink(() => selfRef.current as EditSession));
@@ -125,8 +136,10 @@ export function useEditSession(): EditSession {
 
   const referenceFrame = useCallback(async () => {
     const editor = editorRef.current;
-    if (!editor) throw new Error("The editor has not started yet.");
-    return frameDataUrl(await editor.frame(0), REFERENCE_EDGE);
+    if (!editor) {
+      throw new Error("The editor has not started yet.");
+    }
+    return await frameDataUrl(await editor.frame(0), REFERENCE_EDGE);
   }, []);
 
   const frameRef = useCallback(
@@ -134,14 +147,16 @@ export function useEditSession(): EditSession {
       let live = true;
       createEditor(frame).then(
         (editor) => {
-          if (!live) return;
+          if (!live) {
+            return;
+          }
           editorRef.current = editor;
           ready.resolve();
           setStatus("ready");
           agent.resume();
         },
-        (failure: Error) => {
-          const text = `The editor did not start: ${failure.message}`;
+        (error_: Error) => {
+          const text = `The editor did not start: ${error_.message}`;
           setItems([{ kind: "error", id: "editor", text }]);
           setError(text);
           ready.reject(new Error(`${text}. Reload the page to try again.`));
@@ -156,7 +171,9 @@ export function useEditSession(): EditSession {
     [ready, agent],
   );
 
-  const push = useCallback((item: ChatItem) => setItems((list) => [...list, item]), []);
+  const push = useCallback((item: ChatItem) => {
+    setItems((list) => [...list, item]);
+  }, []);
 
   const showPreview = useCallback(async (editor: Editor, next: TimelineState) => {
     const edited = shape(next) !== loadedRef.current;
@@ -164,7 +181,9 @@ export function useEditSession(): EditSession {
     const seconds = title ? (title.startS + title.endS) / 2 : Math.min(1, next.durationS / 2);
     const url = edited ? URL.createObjectURL(await editor.frame(seconds)) : null;
     setPreview((old) => {
-      if (old) URL.revokeObjectURL(old.url);
+      if (old) {
+        URL.revokeObjectURL(old.url);
+      }
       return url ? { url, seconds } : null;
     });
   }, []);
@@ -173,7 +192,11 @@ export function useEditSession(): EditSession {
     async (editor: Editor, busy: "busy" | "exporting") => {
       const next = await editor.inspect();
       setTimeline(next);
-      if (busy === "busy") showPreview(editor, next).catch(() => setPreview(null));
+      if (busy === "busy") {
+        showPreview(editor, next).catch(() => {
+          setPreview(null);
+        });
+      }
     },
     [showPreview],
   );
@@ -181,7 +204,9 @@ export function useEditSession(): EditSession {
   const work = useCallback(
     async (busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<void>) => {
       const editor = editorRef.current;
-      if (!editor) return;
+      if (!editor) {
+        return;
+      }
       const abort = new AbortController();
       abortRef.current = abort;
       busyRef.current = true;
@@ -189,9 +214,9 @@ export function useEditSession(): EditSession {
       setError(null);
       try {
         await job(editor, abort.signal);
-      } catch (failure) {
+      } catch (error_) {
         if (!abort.signal.aborted) {
-          const text = failure instanceof Error ? failure.message : String(failure);
+          const text = error_ instanceof Error ? error_.message : String(error_);
           push({ kind: "error", id: crypto.randomUUID(), text });
           setError(text);
         }
@@ -207,7 +232,9 @@ export function useEditSession(): EditSession {
   const act = useCallback(
     async <T>(busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<T>) => {
       const editor = editorRef.current;
-      if (!editor) throw new Error("The editor has not started yet.");
+      if (!editor) {
+        throw new Error("The editor has not started yet.");
+      }
       const abort = new AbortController();
       abortRef.current = abort;
       busyRef.current = true;
@@ -216,7 +243,7 @@ export function useEditSession(): EditSession {
         setExportUrl(null);
         historyRef.current = [];
       }
-      return job(editor, abort.signal)
+      return await job(editor, abort.signal)
         .then(async (result) => {
           await settle(editor, busy);
           return result;
@@ -259,7 +286,9 @@ export function useEditSession(): EditSession {
       projectsRef.current.clear();
       historyRef.current = [];
       setOriginalUrl((url) => {
-        if (url) URL.revokeObjectURL(url);
+        if (url) {
+          URL.revokeObjectURL(url);
+        }
         return null;
       });
       shotsRef.current = null;
@@ -289,16 +318,16 @@ export function useEditSession(): EditSession {
   const loadClip = useCallback(
     async (next: Clip) => {
       await ready.promise;
-      await work("busy", (editor) => openClip(editor, next));
+      await work("busy", async (editor) => await openClip(editor, next));
       return clipRef.current === next;
     },
     [ready, work, openClip],
   );
 
   const send = useCallback(
-    (text: string) => {
+    async (text: string) => {
       push({ kind: "user", id: crypto.randomUUID(), text });
-      return work("busy", async (editor, signal) => {
+      return await work("busy", async (editor, signal) => {
         setExportUrl(null);
         const was = shape(await editor.inspect());
         historyRef.current.push({ project: await editor.snapshot(), text });
@@ -326,8 +355,11 @@ export function useEditSession(): EditSession {
           signal,
           emit,
         }).finally(async () => {
-          if (shape(await editor.inspect()) === was) historyRef.current.pop();
-          else lineage.add("edit", text, edits);
+          if (shape(await editor.inspect()) === was) {
+            historyRef.current.pop();
+          } else {
+            lineage.add("edit", text, edits);
+          }
         });
       });
     },
@@ -340,8 +372,12 @@ export function useEditSession(): EditSession {
       setRationale(null);
       setVariants((old) => {
         for (const variant of old) {
-          if (variant.videoUrl) URL.revokeObjectURL(variant.videoUrl);
-          if (variant.posterUrl) URL.revokeObjectURL(variant.posterUrl);
+          if (variant.videoUrl) {
+            URL.revokeObjectURL(variant.videoUrl);
+          }
+          if (variant.posterUrl) {
+            URL.revokeObjectURL(variant.posterUrl);
+          }
         }
         return [];
       });
@@ -355,33 +391,37 @@ export function useEditSession(): EditSession {
         signal,
         projects: projectsRef.current,
         update: setVariants,
-      }).catch((failure: Error) => {
+      }).catch((error_: Error) => {
         setVariants((list) =>
           list.map((variant) => (variant.status === "cutting" ? { ...variant, status: "failed" } : variant)),
         );
-        throw failure;
+        throw error_;
       });
       setRankedBy(result.rankedBy);
       setRationale(result.rationale);
-      if (clipRef.current) saveRun(clipRef.current.id, result, projectsRef.current).then(setSavedRun);
+      if (clipRef.current) {
+        saveRun(clipRef.current.id, result, projectsRef.current).then(setSavedRun);
+      }
       return result;
     },
     [model, userKey],
   );
 
   const cutHooks = useCallback(
-    () =>
-      work("busy", async (editor, signal) => {
+    async () =>
+      await work("busy", async (editor, signal) => {
         await lab(editor, signal, briefRef.current);
       }),
     [lab, work],
   );
 
   const applyVariant = useCallback(
-    (id: string, label: string) =>
-      work("busy", async (editor) => {
+    async (id: string, label: string) =>
+      await work("busy", async (editor) => {
         const project = projectsRef.current.get(id);
-        if (!project) throw new Error(`${label} is no longer in this tab. Cut new hooks.`);
+        if (!project) {
+          throw new Error(`${label} is no longer in this tab. Cut new hooks.`);
+        }
         setExportUrl(null);
         historyRef.current.push({ project: await editor.snapshot(), text: `Use ${label}` });
         await editor.restore(project);
@@ -398,10 +438,14 @@ export function useEditSession(): EditSession {
           setExportProgress(done);
           onProgress(done);
         })
-        .finally(() => setExportProgress(null));
+        .finally(() => {
+          setExportProgress(null);
+        });
       const next = URL.createObjectURL(video);
       setExportUrl((url) => {
-        if (url) URL.revokeObjectURL(url);
+        if (url) {
+          URL.revokeObjectURL(url);
+        }
         return next;
       });
       return video;
@@ -410,9 +454,9 @@ export function useEditSession(): EditSession {
   );
 
   const exportMp4 = useCallback(
-    () =>
-      work("exporting", async (editor) => {
-        await exportRange(editor, null, () => undefined);
+    async () =>
+      await work("exporting", async (editor) => {
+        await exportRange(editor, null, () => {});
       }),
     [work, exportRange],
   );
@@ -430,18 +474,22 @@ export function useEditSession(): EditSession {
     setUserKey: keyStore.set,
     send,
     stop: () => abortRef.current?.abort(),
-    undo: () =>
-      work("busy", async (editor) => {
+    undo: async () =>
+      await work("busy", async (editor) => {
         setExportUrl(null);
         const before = historyRef.current.pop();
-        const undone = (text: string) => push({ kind: "undone", id: crypto.randomUUID(), text });
+        const undone = (text: string) => {
+          push({ kind: "undone", id: crypto.randomUUID(), text });
+        };
         if (before) {
           await editor.restore(before.project);
           undone(before.text);
           return;
         }
         const was = shape(await editor.inspect());
-        if (shape(await editor.undo()) !== was) undone("the last edit");
+        if (shape(await editor.undo()) !== was) {
+          undone("the last edit");
+        }
       }),
     loadClip,
     brief,
@@ -463,7 +511,9 @@ export function useEditSession(): EditSession {
       editor: () => editorRef.current,
       busy: () => busyRef.current,
       act,
-      track: (step) => onEvent({ type: "step", step }),
+      track: (step) => {
+        onEvent({ type: "step", step });
+      },
       openClip,
       cutHooks: lab,
       variant: (id) => projectsRef.current.get(id),

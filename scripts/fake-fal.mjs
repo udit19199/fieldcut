@@ -6,13 +6,15 @@ import { pathToFileURL } from "node:url";
 const POLLS_QUEUED = 2;
 const POLLS_RUNNING = 4;
 
-export function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } = {}) {
+export async function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } = {}) {
   const clips = fs
     .readdirSync(clipDir)
     .filter((name) => name.endsWith(".mp4"))
     .sort()
     .map((name) => path.resolve(clipDir, name));
-  if (clips.length === 0) throw new Error(`No .mp4 files in ${clipDir}`);
+  if (clips.length === 0) {
+    throw new Error(`No .mp4 files in ${clipDir}`);
+  }
   const polls = new Map();
   let submitted = 0;
   const server = http.createServer((req, res) => {
@@ -28,8 +30,9 @@ export function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } = {}) {
       });
       return fs.createReadStream(file).pipe(res);
     }
-    if (req.method === "POST")
+    if (req.method === "POST") {
       return json({ request_id: `00000000-0000-4000-8000-${String(submitted++).padStart(12, "0")}` });
+    }
     const id = url.split("/requests/")[1]?.split("/")[0] ?? "";
     if (url.endsWith("/status")) {
       const count = (polls.get(id) ?? 0) + 1;
@@ -40,9 +43,11 @@ export function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } = {}) {
     }
     json({ video: { url: `http://127.0.0.1:${port}/media/${Number(id.split("-")[4])}` } });
   });
-  return new Promise((resolve, reject) => {
+  return await new Promise((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, "127.0.0.1", () => resolve(server));
+    server.listen(port, "127.0.0.1", () => {
+      resolve(server);
+    });
   });
 }
 

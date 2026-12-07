@@ -1,16 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import type { Clip } from "@/lib/contract";
-import { PendingTile } from "../create/preview";
-import { deleteClip, finished, type Job } from "../create/use-generation";
-import { ClipCard } from "../library/clip-card";
-import { Modal } from "../modal";
-import { FullPicture } from "../picture";
-import { CardGrid } from "./card-grid-parts";
-import { useNow } from "./feed";
 
-type Viewing = { clip: Clip; url: string };
+import { Modal } from "@/components/ui/modal";
+import { FullPicture } from "@/components/ui/picture";
+import type { Clip } from "@/lib/contract";
+
+import { PendingTile } from "../create/preview";
+import type { Job } from "../create/use-generation";
+import { deleteClip, finished } from "../create/use-generation";
+import { ClipCard } from "../library/clip-card";
+import { CardGrid } from "./card-grid-parts";
+
+interface Viewing {
+  clip: Clip;
+  url: string;
+}
 
 function ImageView({ viewing, onClose }: { viewing: Viewing | null; onClose(): void }) {
   return (
@@ -19,7 +24,7 @@ function ImageView({ viewing, onClose }: { viewing: Viewing | null; onClose(): v
         <FullPicture
           src={viewing.url}
           alt={viewing.clip.prompt ?? viewing.clip.name}
-          className="h-auto max-h-[88dvh] w-auto max-w-[92vw] rounded-lg border border-line"
+          className="border-line h-auto max-h-[88dvh] w-auto max-w-[92vw] rounded-lg border"
         />
       )}
     </Modal>
@@ -37,7 +42,6 @@ export default function FeedList({
   label: string;
   className: string;
 }) {
-  const now = useNow();
   const [viewing, setViewing] = useState<Viewing | null>(null);
   return (
     <>
@@ -51,9 +55,10 @@ export default function FeedList({
           <li key={clip.id}>
             <ClipCard
               clip={clip}
-              now={now}
               fresh={finished.has(clip.id)}
-              onView={(next) => setViewing({ clip: next, url: URL.createObjectURL(next.blob) })}
+              onView={(next) => {
+                setViewing({ clip: next, url: URL.createObjectURL(next.blob) });
+              }}
               onRemove={deleteClip}
             />
           </li>
@@ -62,7 +67,9 @@ export default function FeedList({
       <ImageView
         viewing={viewing}
         onClose={() => {
-          if (viewing) URL.revokeObjectURL(viewing.url);
+          if (viewing) {
+            URL.revokeObjectURL(viewing.url);
+          }
           setViewing(null);
         }}
       />

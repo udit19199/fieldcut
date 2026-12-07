@@ -1,4 +1,8 @@
-export type CameraPreset = { id: string; label: string; phrase: string };
+export interface CameraPreset {
+  id: string;
+  label: string;
+  phrase: string;
+}
 
 export const CAMERA_PRESETS: CameraPreset[] = [
   { id: "dolly-in", label: "Dolly in", phrase: "slow dolly in toward the subject" },
@@ -18,6 +22,8 @@ export function withPreset(prompt: string, previous: CameraPreset | null, next: 
     ? prompt.replace(`, ${previous.phrase}`, "").replace(previous.phrase, "")
     : prompt;
   const base = stripped.replace(/[,.\s]+$/, "").trim();
-  if (!next) return base;
+  if (!next) {
+    return base;
+  }
   return base ? `${base}, ${next.phrase}` : next.phrase;
 }

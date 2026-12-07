@@ -1,13 +1,15 @@
 import { del, entries, set } from "idb-keyval";
+
 import type { Clip, FalStatusResponse, FalSubmitRequest, FalSubmitResponse } from "@/lib/contract";
 import { clipFromFile, listClips, removeClip, saveClip } from "@/lib/library";
+import { createStore, useClock } from "@/lib/store";
+
 import { toast } from "../shell/toasts";
-import { createStore, useClock } from "../store";
 import { plainError } from "./fal-error";
 
 export type JobPhase = "submitting" | "queued" | "running" | "saving" | "done" | "failed";
 
-export type Job = {
+export interface Job {
   id: string;
   request: FalSubmitRequest;
   modelLabel: string;
@@ -15,7 +17,7 @@ export type Job = {
   phase: JobPhase;
   requestId?: string;
   error?: string;
-};
+}
 
 export const FAL_KEY = "fieldcut.falKey";
 const POLL_MS = 2000;
@@ -27,7 +29,11 @@ export const library = createStore<Clip[] | null>(null);
 export const finished = new Set<string>();
 const controls = new Map<string, AbortController>();
 
-if (typeof window !== "undefined") listClips().then((clips) => library.set(clips));
+if (typeof window !== "undefined") {
+  listClips().then((clips) => {
+    library.set(clips);
+  });
+}
 
 export function addClip(clip: Clip) {
   library.set((list) => [clip, ...(list ?? []).filter((entry) => entry.id !== clip.id)]);
@@ -45,7 +51,9 @@ export function isActive(job: Job): boolean {
 function patch(id: string, change: Partial<Job>) {
   jobs.set((list) => list.map((job) => (job.id === id ? { ...job, ...change } : job)));
   const job = jobs.get().find((entry) => entry.id === id);
-  if (job) set(SAVED + id, job);
+  if (job) {
+    set(SAVED + id, job);
+  }
 }
 
 function drop(id: string) {
@@ -53,8 +61,8 @@ function drop(id: string) {
   del(SAVED + id);
 }
 
-function wait(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve) => {
+async function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return await new Promise((resolve) => {
     const timer = setTimeout(resolve, ms);
     signal.addEventListener(
       "abort",
@@ -80,9 +88,9 @@ async function errorText(response: Response): Promise<string> {
 function fileName(prompt: string, mime: string): string {
   const slug = prompt
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
+    .replaceAll(/[^a-z0-9]+/g, "-")
     .slice(0, 40)
-    .replace(/^-|-$/g, "");
+    .replaceAll(/^-|-$/g, "");
   return `${slug || "generation"}.${mime.split("/")[1] ?? "mp4"}`;
 }
 
@@ -101,7 +109,9 @@ async function run(job: Job) {
         body: JSON.stringify(request),
         signal: abort.signal,
       });
-      if (!submit.ok) throw new Error(await errorText(submit));
+      if (!submit.ok) {
+        throw new Error(await errorText(submit));
+      }
       const submitted: FalSubmitResponse = await submit.json();
       requestId = submitted.requestId;
       patch(job.id, { phase: "queued", requestId });
@@ -111,20 +121,29 @@ async function run(job: Job) {
       await wait(POLL_MS, abort.signal);
       abort.signal.throwIfAborted();
       const response = await fetch(`/api/fal?${query}`, { headers, signal: abort.signal });
-      if (!response.ok) throw new Error(await errorText(response));
+      if (!response.ok) {
+        throw new Error(await errorText(response));
+      }
       const status: FalStatusResponse = await response.json();
-      if (status.status === "failed") throw new Error(status.error ?? "The model could not make this.");
+      if (status.status === "failed") {
+        throw new Error(status.error ?? "The model could not make this.");
+      }
       if (status.status !== "done") {
-        if (Date.now() - job.startedAt > DEADLINE_MS)
+        if (Date.now() - job.startedAt > DEADLINE_MS) {
           throw new Error("The model did not finish in time. Retry to send it again.");
+        }
         patch(job.id, { phase: status.status });
         continue;
       }
       const source = status.videoUrl ?? status.imageUrl;
-      if (!source) throw new Error("The model finished but made no file.");
+      if (!source) {
+        throw new Error("The model finished but made no file.");
+      }
       patch(job.id, { phase: "saving" });
       const download = await fetch(source, { signal: abort.signal });
-      if (!download.ok) throw new Error("The file was ready but could not be downloaded. Try again.");
+      if (!download.ok) {
+        throw new Error("The file was ready but could not be downloaded. Try again.");
+      }
       const blob = await download.blob();
       const file = new File([blob], fileName(request.input.prompt, blob.type), { type: blob.type });
       const clip: Clip = {
@@ -146,10 +165,21 @@ async function run(job: Job) {
       return;
     }
   } catch (error) {
-    if (abort.signal.aborted) return;
+    if (abort.signal.aborted) {
+      return;
+    }
     const message = plainError(error instanceof Error ? error.message : String(error));
     patch(job.id, { phase: "failed", error: message });
-    toast({ tone: "error", text: message, action: { label: "Retry", run: () => retryJob(job.id) } });
+    toast({
+      tone: "error",
+      text: message,
+      action: {
+        label: "Retry",
+        run: () => {
+          retryJob(job.id);
+        },
+      },
+    });
   } finally {
     controls.delete(job.id);
   }
@@ -170,7 +200,9 @@ export function startJob(request: FalSubmitRequest, modelLabel: string) {
 
 export function retryJob(id: string) {
   const job = jobs.get().find((entry) => entry.id === id);
-  if (!job) return;
+  if (!job) {
+    return;
+  }
   const next: Job = {
     ...job,
     phase: "submitting",
@@ -189,7 +221,7 @@ export function dismissJob(id: string) {
     fetch(`/api/fal?${query}`, {
       method: "PUT",
       headers: { "x-fal-key": localStorage.getItem(FAL_KEY) ?? "" },
-    }).catch(() => undefined);
+    }).catch(() => {});
   }
   controls.get(id)?.abort();
   drop(id);
@@ -202,17 +234,23 @@ async function resumeJobs() {
     .sort((a, b) => b.startedAt - a.startedAt);
   jobs.set((list) => [...list, ...saved.filter((job) => !list.some((entry) => entry.id === job.id))]);
   for (const job of saved) {
-    if (!isActive(job)) continue;
-    if (job.requestId) run(job);
-    else
+    if (!isActive(job)) {
+      continue;
+    }
+    if (job.requestId) {
+      run(job);
+    } else {
       patch(job.id, {
         phase: "failed",
         error: "The page closed before this request was sent. Retry to send it.",
       });
+    }
   }
 }
 
-if (typeof window !== "undefined") resumeJobs();
+if (typeof window !== "undefined") {
+  resumeJobs();
+}
 
 export function useElapsed(since: number, active: boolean): number {
   return Math.max(0, Math.floor((useClock(1000, active) - since) / 1000));

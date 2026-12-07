@@ -1,10 +1,13 @@
 "use client";
 
 import Link from "next/link";
+
+import { useStore } from "@/lib/store";
+
 import { Dock } from "../create/dock";
 import { jobs } from "../create/use-generation";
 import { Feed, useLibrary } from "../media/feed";
-import { useStore } from "../store";
+import { heading } from "../ui";
 
 export function Recent() {
   const clips = useLibrary();
@@ -15,7 +18,7 @@ export function Recent() {
       {shown && (
         <section id="recent" aria-labelledby="recent-title" className="fade-in scroll-mt-6">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 id="recent-title" className="text-h2">
+            <h2 id="recent-title" className={heading}>
               Your recent
             </h2>
             <Link href="/library" className="text-meta text-muted hover:text-text">
@@ -27,7 +30,7 @@ export function Recent() {
       )}
       <Dock
         onSubmitted={() =>
-          requestAnimationFrame(() => document.getElementById("recent")?.scrollIntoView({ block: "nearest" }))
+          requestAnimationFrame(() => document.querySelector("#recent")?.scrollIntoView({ block: "nearest" }))
         }
       />
     </>

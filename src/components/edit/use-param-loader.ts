@@ -1,11 +1,15 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
+
 import type { Clip } from "@/lib/contract";
 import { getClip } from "@/lib/library";
 import type { EditSession } from "@/lib/session";
+
 import { galleryEdit, SAMPLE_NAME, sampleClip } from "./sample";
 
-export type Opening = { source: () => Promise<Clip | undefined> };
+export interface Opening {
+  source: () => Promise<Clip | undefined>;
+}
 
 export function useParamLoader(session: EditSession, cut: () => void) {
   const params = useSearchParams();
@@ -17,9 +21,15 @@ export function useParamLoader(session: EditSession, cut: () => void) {
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState(params.get("instruction"));
   const [opening, setOpening] = useState<Opening | null>(() => {
-    if (clipId) return { source: () => getClip(clipId) };
-    if (sample) return { source: () => sampleClip(sample) };
-    if (!gallery) return null;
+    if (clipId) {
+      return { source: async () => await getClip(clipId) };
+    }
+    if (sample) {
+      return { source: async () => await sampleClip(sample) };
+    }
+    if (!gallery) {
+      return null;
+    }
     return {
       source: async () => {
         const { clip, instruction } = await galleryEdit(gallery);
@@ -40,7 +50,9 @@ export function useParamLoader(session: EditSession, cut: () => void) {
   const shown = useRef<string | null>(null);
 
   function show(url: string | null) {
-    if (shown.current) URL.revokeObjectURL(shown.current);
+    if (shown.current) {
+      URL.revokeObjectURL(shown.current);
+    }
     shown.current = url;
     setIncoming(url);
   }
@@ -50,19 +62,23 @@ export function useParamLoader(session: EditSession, cut: () => void) {
     setOpening(next);
     try {
       const clip = await next.source();
-      if (started.current !== next) return;
+      if (started.current !== next) {
+        return;
+      }
       if (!clip) {
         setError("That clip is not in this browser's library.");
         return;
       }
       show(clip.blob.type.startsWith("video/") ? URL.createObjectURL(clip.blob) : null);
-      if (!(await latest.current.loadClip(clip))) return;
+      if (!(await latest.current.loadClip(clip))) {
+        return;
+      }
       if (lab && !cutting.current) {
         cutting.current = true;
         cut();
       }
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
+    } catch (error_) {
+      setError(error_ instanceof Error ? error_.message : String(error_));
     } finally {
       if (started.current === next) {
         setOpening(null);
@@ -78,14 +94,20 @@ export function useParamLoader(session: EditSession, cut: () => void) {
   }
 
   const resume = useEffectEvent(() => {
-    if (opening && started.current !== opening) load(opening);
+    if (opening && started.current !== opening) {
+      load(opening);
+    }
   });
   const leave = useEffectEvent(() => {
-    if (shown.current) URL.revokeObjectURL(shown.current);
+    if (shown.current) {
+      URL.revokeObjectURL(shown.current);
+    }
   });
   useEffect(() => {
     resume();
-    return () => leave();
+    return () => {
+      leave();
+    };
   }, []);
 
   return {
@@ -99,7 +121,7 @@ export function useParamLoader(session: EditSession, cut: () => void) {
       open(async () => clip, clip.name);
     },
     openSample() {
-      open(() => sampleClip(SAMPLE_NAME), "the sample advert");
+      open(async () => await sampleClip(SAMPLE_NAME), "the sample advert");
     },
   };
 }

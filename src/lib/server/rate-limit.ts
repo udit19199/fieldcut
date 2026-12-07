@@ -18,14 +18,20 @@ function ipv6Prefix(ip: string): string {
 
 export function visitorIp(req: Request): string {
   const ip = clientIp(req).replace(/%.*$/, "");
-  if (!ip.includes(":")) return ip;
-  if (ip.includes(".")) return ip.slice(ip.lastIndexOf(":") + 1);
+  if (!ip.includes(":")) {
+    return ip;
+  }
+  if (ip.includes(".")) {
+    return ip.slice(ip.lastIndexOf(":") + 1);
+  }
   return ipv6Prefix(ip);
 }
 
 function today(): void {
   const day = new Date().toISOString().slice(0, 10);
-  if (day === countedDay) return;
+  if (day === countedDay) {
+    return;
+  }
   countedDay = day;
   counts.clear();
   totals.clear();
@@ -33,7 +39,9 @@ function today(): void {
 
 function take(map: Map<string, number>, key: string, limit: number): boolean {
   const used = map.get(key) ?? 0;
-  if (used === 0 && map.size >= MAX_KEYS) map.delete(String(map.keys().next().value));
+  if (used === 0 && map.size >= MAX_KEYS) {
+    map.delete(String(map.keys().next().value));
+  }
   map.set(key, used + 1);
   return used < limit;
 }

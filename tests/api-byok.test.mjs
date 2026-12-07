@@ -1,21 +1,31 @@
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
+
 import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-byok-auth-")), "auth.db");
+process.env.BETTER_AUTH_SECRET = "fieldcut-byok-test-secret-0123456789abcdef";
 
 const seen = [];
 let server;
 let llm;
+let auth;
 let upstream;
+let cookie = "";
 
-function readBody(req) {
-  return new Promise((resolve) => {
+async function readBody(req) {
+  return await new Promise((resolve) => {
     const chunks = [];
     req.on("data", (c) => chunks.push(c));
-    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("end", () => {
+      resolve(Buffer.concat(chunks).toString("utf-8"));
+    });
   });
 }
 
@@ -33,7 +43,10 @@ before(async () => {
   process.env.OPENCODE_BASE_URL = `http://127.0.0.1:${server.address().port}/opencode`;
   process.env.OPENCODE_API_KEY = "env-opencode";
   await build({
-    entryPoints: { llm: `${root}src/app/api/llm/route.ts` },
+    entryPoints: {
+      llm: `${root}src/app/api/llm/route.ts`,
+      "byok-auth-route": `${root}src/app/api/auth/[...all]/route.ts`,
+    },
     bundle: true,
     platform: "node",
     format: "esm",
@@ -42,6 +55,22 @@ before(async () => {
     logLevel: "silent",
   });
   llm = await import(pathToFileURL(`${root}tests/.out/llm.js`).href);
+  auth = await import(pathToFileURL(`${root}tests/.out/byok-auth-route.js`).href);
+  const signedUp = await auth.POST(
+    new Request("http://localhost/api/auth/sign-up/email", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "http://localhost" },
+      body: JSON.stringify({
+        name: "BYOK Test",
+        email: "byok@example.com",
+        password: "fieldcut-byok-test-password",
+      }),
+    }),
+  );
+  cookie = signedUp.headers
+    .getSetCookie()
+    .find((value) => value.startsWith("better-auth.session_token="))
+    .split(";")[0];
 });
 
 after(() => server.close());
@@ -58,7 +87,7 @@ const llmCall = (body) =>
   llm.POST(
     new Request("http://localhost/api/llm", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", cookie },
       body: JSON.stringify(body),
     }),
   );

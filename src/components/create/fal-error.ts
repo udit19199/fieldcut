@@ -1,14 +1,22 @@
-type Detail = { detail?: string | { msg?: string }[] };
+interface Detail {
+  detail?: string | { msg?: string }[];
+}
 
 function detailText(raw: string): string {
   const start = raw.indexOf("{");
-  if (start < 0) return raw.trim();
+  if (start === -1) {
+    return raw.trim();
+  }
   try {
     const { detail }: Detail = JSON.parse(raw.slice(start));
-    if (typeof detail === "string") return detail.trim();
+    if (typeof detail === "string") {
+      return detail.trim();
+    }
     if (Array.isArray(detail)) {
       const messages = detail.flatMap((entry) => (entry.msg ? [entry.msg] : []));
-      if (messages.length > 0) return messages.join(" ");
+      if (messages.length > 0) {
+        return messages.join(" ");
+      }
     }
   } catch {
     return raw.trim();

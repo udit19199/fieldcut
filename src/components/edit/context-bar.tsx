@@ -1,14 +1,15 @@
+import { Hint } from "@/components/ui/hint";
+import { IconDownload, IconSidebar, IconUndo } from "@/components/ui/icons";
+import { island } from "@/components/ui/island";
+import { formatDuration } from "@/lib/format";
 import type { EditSession } from "@/lib/session";
-import { formatDuration } from "../format";
-import { Hint } from "../hint";
-import { IconDownload, IconSidebar, IconUndo } from "../icons";
-import { island } from "../island";
+
 import { button } from "../ui";
 
 export const PANEL_BUTTON = "w-8 px-0 max-lg:hidden data-pressed:border-line-strong data-pressed:bg-hover";
 
 const PanelToggle = island<{ open: boolean; onToggle(): void }>(
-  () => import("./panel-toggle"),
+  async () => await import("./panel-toggle"),
   ({ open, onToggle }) => (
     <button
       type="button"
@@ -32,7 +33,7 @@ const STATUS: Record<EditSession["status"], string> = {
 
 const DOT: Record<EditSession["status"], string> = {
   loading: "bg-faint",
-  ready: "bg-success",
+  ready: "bg-accent",
   busy: "bg-text",
   exporting: "bg-text",
 };
@@ -60,21 +61,21 @@ export function ContextBar({
 
   return (
     <div
-      className={`relative h-11 shrink-0 items-center gap-3 border-b border-line bg-surface pr-2 pl-4 ${clip ? "flex" : "hidden lg:flex"}`}
+      className={`border-line bg-surface relative h-10 shrink-0 items-center gap-3 border-b pr-2 pl-4 ${clip ? "flex" : "hidden lg:flex"}`}
     >
       {clip ? (
         <p className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate text-meta" title={clip.name}>
+          <span className="text-meta truncate" title={clip.name}>
             {clip.name}
           </span>
-          <span className="shrink-0 text-meta text-muted">
+          <span className="text-tag text-muted tnum shrink-0 font-mono">
             {formatDuration(session.timeline?.durationS ?? clip.durationS)}
           </span>
         </p>
       ) : (
-        <p className="truncate text-meta text-muted">{opening ? `Opening ${opening}…` : "No clip open"}</p>
+        <p className="text-meta text-muted truncate">{opening ? `Opening ${opening}…` : "No clip open"}</p>
       )}
-      <p className="flex shrink-0 items-center gap-1.5 text-meta text-muted" role="status">
+      <p className="text-meta text-muted flex shrink-0 items-center gap-1.5" role="status">
         <span className={`size-1.5 rounded-full ${DOT[status]}`} />
         <span className={status === "ready" ? "sr-only" : "max-sm:sr-only"}>{state}</span>
       </p>
@@ -84,6 +85,7 @@ export function ContextBar({
             <Hint label="Undo the last edit">
               <button
                 type="button"
+                aria-label="Undo the last edit"
                 disabled={working || status === "loading"}
                 data-command="undo"
                 onClick={session.undo}

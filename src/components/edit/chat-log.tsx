@@ -1,8 +1,12 @@
 "use client";
 
-import { createStickToBottom, createVirtualizer, type Virtualizer } from "@ui-sdk/core";
-import { memo, type ReactNode, useCallback, useRef, useState, useSyncExternalStore } from "react";
+import type { Virtualizer } from "@ui-sdk/core";
+import { createStickToBottom, createVirtualizer } from "@ui-sdk/core";
+import type { ReactNode } from "react";
+import { memo, useCallback, useRef, useState, useSyncExternalStore } from "react";
+
 import type { ChatItem } from "@/lib/contract";
+
 import { Item, planState, retryText } from "./chat-item";
 
 const ESTIMATE: Record<ChatItem["kind"], number> = {
@@ -14,31 +18,33 @@ const ESTIMATE: Record<ChatItem["kind"], number> = {
   error: 88,
 };
 
-const Row = memo(function Row({
-  index,
-  start,
-  virtual,
-  children,
-}: {
-  index: number;
-  start: number;
-  virtual: Virtualizer;
-  children: ReactNode;
-}) {
-  const measure = useCallback(
-    (el: HTMLDivElement | null) => (el ? virtual.measure(index, el) : undefined),
-    [index, virtual],
-  );
-  return (
-    <div
-      ref={measure}
-      className="absolute inset-x-0 top-0 flex flex-col pb-2"
-      style={{ transform: `translateY(${start}px)` }}
-    >
-      {children}
-    </div>
-  );
-});
+const Row = memo(
+  ({
+    index,
+    start,
+    virtual,
+    children,
+  }: {
+    index: number;
+    start: number;
+    virtual: Virtualizer;
+    children: ReactNode;
+  }) => {
+    const measure = useCallback(
+      (el: HTMLDivElement | null) => (el ? virtual.measure(index, el) : undefined),
+      [index, virtual],
+    );
+    return (
+      <div
+        ref={measure}
+        className="absolute inset-x-0 top-0 flex flex-col pb-2"
+        style={{ transform: `translateY(${start}px)` }}
+      >
+        {children}
+      </div>
+    );
+  },
+);
 
 export function ChatLog({
   items,
@@ -71,7 +77,9 @@ export function ChatLog({
       scroller.current = element;
       const stop = [virtual.connect(element), stick.connect(element)];
       return () => {
-        for (const cleanup of stop) cleanup();
+        for (const cleanup of stop) {
+          cleanup();
+        }
       };
     },
     [virtual, stick],
@@ -80,7 +88,9 @@ export function ChatLog({
   const count = items.length;
   const refresh = useCallback(
     (node: HTMLDivElement | null) => {
-      if (node && count > 0) virtual.refresh();
+      if (node && count > 0) {
+        virtual.refresh();
+      }
     },
     [count, virtual],
   );
@@ -95,14 +105,16 @@ export function ChatLog({
         aria-label="Edit log"
         aria-busy={running}
         tabIndex={-1}
-        className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 outline-offset-[-2px] [scrollbar-gutter:stable]"
+        className="flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col overflow-y-auto p-3 outline-offset-[-2px]"
       >
         {children}
         {items.length > 0 && (
           <div ref={refresh} className="relative shrink-0" style={{ height: virtual.size() }}>
             {rows.map((row) => {
               const item = items[row.index];
-              if (!item) return null;
+              if (!item) {
+                return null;
+              }
               const plan = item.kind === "plan" ? planState(items, row.index, item.items.length) : null;
               return (
                 <Row key={row.key} index={row.index} start={row.start} virtual={virtual}>
@@ -127,9 +139,9 @@ export function ChatLog({
             stick.scrollToBottom({ behavior: "smooth" });
             scroller.current?.focus({ preventScroll: true });
           }}
-          className={`press float fade-in absolute bottom-3 left-1/2 flex h-7 -translate-x-1/2 items-center gap-1.5 rounded-md px-2.5 text-meta ${follow.unseen ? "text-text" : "text-muted"}`}
+          className={`press float fade-in text-meta absolute bottom-3 left-1/2 flex h-7 -translate-x-1/2 items-center gap-1.5 rounded-md px-2.5 ${follow.unseen ? "text-text" : "text-muted"}`}
         >
-          {follow.unseen && <span aria-hidden="true" className="size-1.5 rounded-full bg-text" />}
+          {follow.unseen && <span aria-hidden="true" className="bg-text size-1.5 rounded-full" />}
           {follow.unseen ? "New steps below" : "Jump to latest"}
         </button>
       )}

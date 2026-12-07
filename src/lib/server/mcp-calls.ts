@@ -1,11 +1,16 @@
 import type { JsonObject } from "@/lib/contract";
 import type { McpCall, ServerArgs, ServerCall } from "@/lib/mcp-tools";
+
 import { takeDaily } from "./rate-limit";
 import { relay } from "./relay";
 
 type ContentBlock = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
-export type CallToolResult = { content: ContentBlock[]; structuredContent?: JsonObject; isError?: boolean };
+export interface CallToolResult {
+  content: ContentBlock[];
+  structuredContent?: JsonObject;
+  isError?: boolean;
+}
 
 const DAILY_CALLS = 600;
 
@@ -22,7 +27,11 @@ const connectHelp = (origin: string) =>
 const onServer: { [K in keyof ServerArgs]: (args: ServerArgs[K], origin: string) => CallToolResult } = {
   open_editor: (args, origin) => {
     const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(args)) if (value) params.set(key, value);
+    for (const [key, value] of Object.entries(args)) {
+      if (value) {
+        params.set(key, value);
+      }
+    }
     return done({
       url: `${origin}/edit${params.size ? `?${params}` : ""}`,
       next: "Ask the person to open the URL, click Connect an agent, and run the command shown. Then call editor_status.",
@@ -41,11 +50,15 @@ export async function callTool(
   call: McpCall,
   timeoutS: number,
 ): Promise<CallToolResult> {
-  if (!session) return failed(`This Fieldcut MCP URL has no editor link. ${connectHelp(origin)}`);
+  if (!session) {
+    return failed(`This Fieldcut MCP URL has no editor link. ${connectHelp(origin)}`);
+  }
   if (!takeDaily("mcp", session, DAILY_CALLS)) {
     return failed(`This link reached its limit of ${DAILY_CALLS} calls today. Try again tomorrow.`);
   }
-  if (isServer(call)) return runServer(call, origin);
+  if (isServer(call)) {
+    return runServer(call, origin);
+  }
   if (!relay.connected(session)) {
     if (call.tool === "editor_status") {
       return done({ connected: false, open_url: `${origin}/edit`, message: connectHelp(origin) });
@@ -54,8 +67,12 @@ export async function callTool(
   }
   const client = relay.client(session) ?? "MCP client";
   const outcome = await relay.call(session, { ...call, id: crypto.randomUUID(), client }, timeoutS * 1000);
-  if (!outcome.ok) return failed(outcome.error);
+  if (!outcome.ok) {
+    return failed(outcome.error);
+  }
   const result = done(outcome.result);
-  if (outcome.image) result.content.unshift({ type: "image", ...outcome.image });
+  if (outcome.image) {
+    result.content.unshift({ type: "image", ...outcome.image });
+  }
   return result;
 }

@@ -1,11 +1,13 @@
-import { IconX } from "../icons";
+import { IconX } from "@/components/ui/icons";
 
 export function SessionError({ text }: { text: string | null }) {
-  if (!text) return null;
+  if (!text) {
+    return null;
+  }
   return (
     <p
       role="alert"
-      className="enter flex gap-2 rounded-lg border border-danger/40 px-3 py-2.5 text-meta break-words text-danger"
+      className="enter border-danger/40 text-meta text-danger flex gap-2 rounded-lg border px-3 py-2.5 break-words"
     >
       <span className="mt-px">
         <IconX />

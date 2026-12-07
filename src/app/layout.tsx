@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Geist_Mono } from "next/font/google";
 import type { ReactNode } from "react";
-import { Rail } from "@/components/rail";
+
 import { CommandMenu } from "@/components/shell/command-menu";
+import { PromptShortcut } from "@/components/shell/prompt-shortcut";
 import { SkipLink } from "@/components/shell/skip-link";
 import { Toaster } from "@/components/shell/toasts";
+import { TopNav } from "@/components/shell/top-nav";
+
 import "./globals.css";
 
 const mono = Geist_Mono({
@@ -20,7 +23,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0c0c0e",
+  themeColor: "#070707",
   viewportFit: "cover",
   colorScheme: "dark",
 };
@@ -28,13 +31,14 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={mono.variable}>
-      <body className="min-h-dvh bg-bg text-text">
+      <body className="bg-bg text-text min-h-dvh">
         <SkipLink />
-        <Rail />
-        <main className="min-h-dvh pb-[calc(60px+env(safe-area-inset-bottom))] md:pb-0 md:pl-(--rail)">
+        <TopNav />
+        <main id="content" tabIndex={-1} className="min-h-[calc(100dvh-var(--nav))]">
           {children}
         </main>
         <CommandMenu />
+        <PromptShortcut />
         <Toaster />
       </body>
     </html>

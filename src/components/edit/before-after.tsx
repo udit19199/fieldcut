@@ -2,8 +2,9 @@
 
 import { Slider, SliderControl, SliderIndicator, SliderThumb, SliderTrack } from "@ui-sdk/react/slider";
 import { useCallback, useRef, useState } from "react";
-import { formatDuration } from "../format";
-import { IconPause, IconPlay } from "../icons";
+
+import { IconPause, IconPlay } from "@/components/ui/icons";
+import { formatDuration } from "@/lib/format";
 
 const VIDEO = "media-frame aspect-video w-full rounded-md bg-black object-contain";
 
@@ -17,7 +18,9 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
 
   function toggle() {
     const [a, b] = [after.current, before.current];
-    if (!a || !b) return;
+    if (!a || !b) {
+      return;
+    }
     if (a.paused) {
       b.currentTime = a.currentTime;
       a.play();
@@ -30,15 +33,16 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
 
   function scrub(seconds: number) {
     for (const video of [before.current, after.current]) {
-      if (video?.duration) video.currentTime = Math.min(seconds, video.duration);
+      if (video?.duration) {
+        video.currentTime = Math.min(seconds, video.duration);
+      }
     }
     setTime(seconds);
   }
 
-  const measure = useCallback(
-    () => setLengths({ before: before.current?.duration || 0, after: after.current?.duration || 0 }),
-    [],
-  );
+  const measure = useCallback(() => {
+    setLengths({ before: before.current?.duration || 0, after: after.current?.duration || 0 });
+  }, []);
 
   return (
     <div ref={measure} className="flex flex-col gap-2.5">
@@ -66,9 +70,15 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
             playsInline
             preload="metadata"
             onLoadedMetadata={measure}
-            onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
-            onPlay={() => setPlaying(true)}
-            onPause={() => setPlaying(false)}
+            onTimeUpdate={(event) => {
+              setTime(event.currentTarget.currentTime);
+            }}
+            onPlay={() => {
+              setPlaying(true);
+            }}
+            onPause={() => {
+              setPlaying(false);
+            }}
             onEnded={() => before.current?.pause()}
           />
           <figcaption className="text-tag text-muted">
@@ -80,7 +90,7 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
         <button
           type="button"
           aria-label={playing ? "Pause both" : "Play both"}
-          className="press hit flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-raised text-text hover:border-line-strong hover:bg-hover"
+          className="press hit border-line bg-raised text-text hover:border-line-strong hover:bg-hover flex size-8 shrink-0 items-center justify-center rounded-md border"
           onClick={toggle}
         >
           {playing ? <IconPause /> : <IconPlay />}
@@ -96,16 +106,16 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
           className="min-w-0 flex-1"
         >
           <SliderControl className="flex h-8 cursor-pointer items-center">
-            <SliderTrack className="relative h-1 w-full rounded-sm bg-pressed">
-              <SliderIndicator className="absolute inset-y-0 rounded-sm bg-text" />
+            <SliderTrack className="bg-pressed relative h-1 w-full rounded-sm">
+              <SliderIndicator className="bg-text absolute inset-y-0 rounded-sm" />
               <SliderThumb
                 aria-label="Scrub both videos"
-                className="absolute top-1/2 h-3.5 w-2 rounded-sm bg-text transition-[scale] duration-(--duration-press) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent data-dragging:scale-110"
+                className="bg-text has-focus-visible:outline-accent absolute top-1/2 h-3.5 w-2 rounded-sm transition-[scale] duration-(--duration-press) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 data-dragging:scale-110"
               />
             </SliderTrack>
           </SliderControl>
         </Slider>
-        <span className="shrink-0 text-tag text-muted">
+        <span className="text-tag text-muted shrink-0">
           {formatDuration(time)} / {formatDuration(length)}
         </span>
       </div>

@@ -2,7 +2,9 @@
 
 import { Toast, ToastAction, ToastRegion, ToastTitle, toast } from "@ui-sdk/react/toast";
 import Link from "next/link";
-import { IconCheck, IconX } from "../icons";
+
+import { IconCheck, IconX } from "@/components/ui/icons";
+
 import type { ToastInput } from "./toasts";
 
 export function show({ text, tone, action }: ToastInput) {
@@ -12,7 +14,9 @@ export function show({ text, tone, action }: ToastInput) {
     data: href,
     action: action && {
       label: action.label,
-      onAction: () => ("run" in action ? action.run() : undefined),
+      onAction: () => {
+        "run" in action ? action.run() : undefined;
+      },
     },
   });
 }
@@ -32,7 +36,7 @@ export default function Region() {
       {(item) => {
         const href = typeof item.data === "string" ? item.data : undefined;
         return (
-          <Toast className="toast float flex items-center gap-2.5 rounded-lg py-2.5 pr-2.5 pl-3.5 text-meta">
+          <Toast className="toast float text-meta flex items-center gap-2.5 rounded-lg py-2.5 pr-2.5 pl-3.5">
             <span className={`self-start pt-0.5 ${item.type === "error" ? "text-danger" : "text-success"}`}>
               {item.type === "error" ? <IconX /> : <IconCheck />}
             </span>

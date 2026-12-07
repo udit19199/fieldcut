@@ -1,4 +1,5 @@
 import { del, entries, get, set } from "idb-keyval";
+
 import type { Clip, ClipSource } from "./contract";
 
 const PREFIX = "clip:";
@@ -13,16 +14,16 @@ export async function listClips(): Promise<Clip[]> {
     .sort((a, b) => b.createdAt - a.createdAt);
 }
 
-export function getClip(id: string): Promise<Clip | undefined> {
-  return get<Clip>(PREFIX + id);
+export async function getClip(id: string): Promise<Clip | undefined> {
+  return await get<Clip>(PREFIX + id);
 }
 
-export function saveClip(clip: Clip): Promise<void> {
-  return set(PREFIX + clip.id, clip);
+export async function saveClip(clip: Clip): Promise<void> {
+  return await set(PREFIX + clip.id, clip);
 }
 
-export function removeClip(id: string): Promise<void> {
-  return del(PREFIX + id);
+export async function removeClip(id: string): Promise<void> {
+  return await del(PREFIX + id);
 }
 
 function scaled(source: CanvasImageSource, width: number, height: number, edge: number): string {
@@ -31,35 +32,47 @@ function scaled(source: CanvasImageSource, width: number, height: number, edge: 
   canvas.width = Math.max(1, Math.round(width * ratio));
   canvas.height = Math.max(1, Math.round(height * ratio));
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("This browser cannot draw images.");
+  if (!context) {
+    throw new Error("This browser cannot draw images.");
+  }
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL("image/jpeg", 0.85);
 }
 
-function loadVideo(url: string): Promise<HTMLVideoElement> {
-  return new Promise((resolve, reject) => {
+async function loadVideo(url: string): Promise<HTMLVideoElement> {
+  return await new Promise((resolve, reject) => {
     const video = document.createElement("video");
     video.muted = true;
     video.playsInline = true;
     video.preload = "auto";
-    video.onloadeddata = () => resolve(video);
-    video.onerror = () => reject(new Error("This file could not be read as a video."));
+    video.onloadeddata = () => {
+      resolve(video);
+    };
+    video.onerror = () => {
+      reject(new Error("This file could not be read as a video."));
+    };
     video.src = url;
   });
 }
 
-function loadImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
+async function loadImage(url: string): Promise<HTMLImageElement> {
+  return await new Promise((resolve, reject) => {
     const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("This file could not be read as an image."));
+    image.onload = () => {
+      resolve(image);
+    };
+    image.onerror = () => {
+      reject(new Error("This file could not be read as an image."));
+    };
     image.src = url;
   });
 }
 
-function seek(video: HTMLVideoElement, seconds: number): Promise<void> {
-  return new Promise((resolve) => {
-    video.onseeked = () => resolve();
+async function seek(video: HTMLVideoElement, seconds: number): Promise<void> {
+  return await new Promise((resolve) => {
+    video.onseeked = () => {
+      resolve();
+    };
     video.currentTime = seconds;
   });
 }
@@ -83,14 +96,18 @@ async function readClip(file: File, source: ClipSource, url: string): Promise<Cl
   };
 }
 
-export function clipFromFile(file: File, source: ClipSource): Promise<Clip> {
+export async function clipFromFile(file: File, source: ClipSource): Promise<Clip> {
   const url = URL.createObjectURL(file);
-  return readClip(file, source, url).finally(() => URL.revokeObjectURL(url));
+  return await readClip(file, source, url).finally(() => {
+    URL.revokeObjectURL(url);
+  });
 }
 
-export function imageDataUrl(blob: Blob): Promise<string> {
+export async function imageDataUrl(blob: Blob): Promise<string> {
   const url = URL.createObjectURL(blob);
-  return loadImage(url)
+  return await loadImage(url)
     .then((image) => scaled(image, image.naturalWidth, image.naturalHeight, START_IMAGE_EDGE))
-    .finally(() => URL.revokeObjectURL(url));
+    .finally(() => {
+      URL.revokeObjectURL(url);
+    });
 }

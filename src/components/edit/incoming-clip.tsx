@@ -5,7 +5,7 @@ export function IncomingClip({ url, boot }: { url: string; boot: Boot }) {
   return (
     <div className="relative flex aspect-video flex-col bg-black lg:absolute lg:inset-0 lg:z-10 lg:aspect-auto">
       <video src={url} controls muted playsInline preload="auto" className="min-h-0 w-full flex-1" />
-      <p role="status" className="shrink-0 px-3 py-2 text-tag text-muted tnum">
+      <p role="status" className="text-tag text-muted tnum shrink-0 px-3 py-2">
         {boot.phase === "ready" ? "Opening in the editor…" : `Loading the editor${percent}`}
       </p>
     </div>

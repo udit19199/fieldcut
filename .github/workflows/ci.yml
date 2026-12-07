@@ -21,6 +21,5 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: pnpm exec next typegen
-      - run: pnpm typecheck
-      - run: pnpm lint
+      - run: pnpm check
       - run: pnpm test

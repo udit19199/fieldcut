@@ -2,10 +2,12 @@
 
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import { useState } from "react";
+
+import { IconChevron, IconX } from "@/components/ui/icons";
+import { Picture } from "@/components/ui/picture";
 import type { Hook, HookVariant } from "@/lib/contract";
 import type { EditSession } from "@/lib/session";
-import { IconCheck, IconChevron, IconX } from "../icons";
-import { Picture } from "../picture";
+
 import { toast } from "../shell/toasts";
 import { button, field, tag } from "../ui";
 import { SessionError } from "./session-error";
@@ -21,17 +23,22 @@ const FIELDS: { key: keyof Hook; title: string }[] = [
 
 function playInView(video: HTMLVideoElement) {
   const observer = new IntersectionObserver(([entry]) => {
-    if (entry?.isIntersecting) video.play().catch(() => undefined);
-    else video.pause();
+    if (entry?.isIntersecting) {
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
   });
   observer.observe(video);
-  return () => observer.disconnect();
+  return () => {
+    observer.disconnect();
+  };
 }
 
 function Preview({ variant }: { variant: HookVariant }) {
   return (
     <div
-      className={`media-frame relative aspect-video w-[44%] shrink-0 self-start overflow-hidden rounded-sm ${variant.status === "cutting" ? "shimmer" : "bg-black"}`}
+      className={`media-frame relative aspect-video w-[48%] shrink-0 self-start overflow-hidden rounded-sm ${variant.status === "cutting" ? "shimmer" : "bg-black"}`}
     >
       {variant.posterUrl && <Picture src={variant.posterUrl} alt="" sizes="180px" className="object-cover" />}
       {variant.videoUrl && (
@@ -46,7 +53,7 @@ function Preview({ variant }: { variant: HookVariant }) {
         />
       )}
       {variant.status === "failed" && (
-        <span className="absolute inset-0 flex items-center justify-center text-danger">
+        <span className="text-danger absolute inset-0 flex items-center justify-center">
           <IconX />
         </span>
       )}
@@ -57,7 +64,7 @@ function Preview({ variant }: { variant: HookVariant }) {
 function Progress({ variant }: { variant: HookVariant }) {
   if (variant.steps.length === 0) {
     return (
-      <p className="flex items-center gap-2 text-tag text-muted">
+      <p className="text-tag text-muted flex items-center gap-2">
         <StatusIcon status="running" />
         Waiting for the editor
       </p>
@@ -66,7 +73,7 @@ function Progress({ variant }: { variant: HookVariant }) {
   return (
     <ul className="flex flex-col gap-1">
       {variant.steps.slice(-3).map((step) => (
-        <li key={step.id} className="enter flex min-w-0 items-center gap-2 text-tag">
+        <li key={step.id} className="enter text-tag flex min-w-0 items-center gap-2">
           <StatusIcon status={step.status} />
           <span className={`truncate ${step.status === "error" ? "text-danger" : "text-muted"}`}>
             {step.tool}
@@ -78,7 +85,9 @@ function Progress({ variant }: { variant: HookVariant }) {
 }
 
 function record(variant: HookVariant): string | null {
-  if (!variant.standing) return null;
+  if (!variant.standing) {
+    return null;
+  }
   const { wins, ties, losses, inconclusive = 0 } = variant.standing;
   const tied = ties === 0 ? "" : `, tied ${ties}`;
   const unclear = inconclusive === 0 ? "" : `, ${inconclusive} without a result`;
@@ -113,9 +122,9 @@ function VariantCard({
             {variant.rank !== null && (
               <span className={tag(top)}>{String(variant.rank).padStart(2, "0")}</span>
             )}
-            <h3 className="min-w-0 flex-1 truncate text-meta font-medium">{variant.label}</h3>
-            {variant.status === "cutting" && <span className="shrink-0 text-tag text-muted">Cutting</span>}
-            {variant.status === "failed" && <span className="shrink-0 text-tag text-danger">Failed</span>}
+            <h3 className="text-meta min-w-0 flex-1 truncate font-medium">{variant.label}</h3>
+            {variant.status === "cutting" && <span className="text-tag text-muted shrink-0">Cutting</span>}
+            {variant.status === "failed" && <span className="text-tag text-danger shrink-0">Failed</span>}
           </div>
           {variant.status === "cutting" ? (
             <Progress variant={variant} />
@@ -132,11 +141,11 @@ function VariantCard({
       </div>
       {hook && (
         <CollapsiblePanel className="overflow-hidden transition-opacity duration-(--duration-exit) data-ending-style:opacity-0 data-starting-style:opacity-0">
-          <dl className="mx-1 grid grid-cols-[80px_1fr] gap-x-3 gap-y-1.5 border-t border-line-soft px-1 pt-2.5 pb-1.5">
+          <dl className="border-line-soft mx-1 grid grid-cols-[80px_1fr] gap-x-3 gap-y-1.5 border-t px-1 pt-2.5 pb-1.5">
             {FIELDS.map(({ key, title }) => (
               <div key={key} className="contents">
                 <dt className="text-tag text-muted">{title}</dt>
-                <dd className="text-tag break-words text-soft">{hook[key] || "None"}</dd>
+                <dd className="text-tag text-soft break-words">{hook[key] || "None"}</dd>
               </div>
             ))}
           </dl>
@@ -151,7 +160,6 @@ function VariantCard({
               onClick={onUse}
               className={`${button(top && !applied ? "primary" : "secondary", "sm")} flex-1`}
             >
-              {applied && <IconCheck />}
               {applied ? "On the timeline" : "Use this cut"}
             </button>
           )}
@@ -174,14 +182,14 @@ function Lanes() {
     <ul className="flex flex-col gap-2" aria-hidden="true">
       {["A", "B", "C"].map((name) => (
         <li key={name} className="card flex gap-3 rounded-lg p-1">
-          <div className="shimmer aspect-video w-[44%] shrink-0 rounded-sm" />
+          <div className="shimmer aspect-video w-[48%] shrink-0 rounded-sm" />
           <div className="flex min-w-0 flex-1 flex-col gap-2 py-1 pr-2">
             <div className="flex h-5 items-center justify-between gap-2">
               <span className="text-meta font-medium">Opening {name}</span>
               <span className="text-tag text-muted">Writing</span>
             </div>
-            <span className="h-3 w-4/5 rounded-sm bg-raised" />
-            <span className="h-3 w-3/5 rounded-sm bg-raised" />
+            <span className="bg-raised h-3 w-4/5 rounded-sm" />
+            <span className="bg-raised h-3 w-3/5 rounded-sm" />
           </div>
         </li>
       ))}
@@ -193,7 +201,7 @@ const WHY_SHOWN = 2;
 
 function Sentences({ items, className = "" }: { items: string[]; className?: string }) {
   return (
-    <ul className={`flex flex-col gap-1.5 text-meta text-soft ${className}`}>
+    <ul className={`text-meta text-soft flex flex-col gap-1.5 ${className}`}>
       {items.map((sentence) => (
         <li key={sentence}>{sentence}</li>
       ))}
@@ -248,11 +256,13 @@ function RankLine({ rankedBy, rationale }: { rankedBy: EditSession["rankedBy"]; 
       </div>
     );
   }
-  if (!rationale) return null;
+  if (!rationale) {
+    return null;
+  }
   return (
-    <div className="flex flex-col gap-1 rounded-lg border border-danger/40 px-3 py-2.5">
-      <p className="text-meta font-medium text-danger">Not ranked</p>
-      <p className="text-tag break-words text-muted">{rationale}</p>
+    <div className="border-danger/40 flex flex-col gap-1 rounded-lg border px-3 py-2.5">
+      <p className="text-meta text-danger font-medium">Not ranked</p>
+      <p className="text-tag text-muted break-words">{rationale}</p>
     </div>
   );
 }
@@ -273,12 +283,12 @@ export function HookLab({
   const saved = running || session.variants.length > 0 ? null : session.savedRun;
   const run = saved ?? session;
   const ordered = [...run.variants].sort((a, b) => (a.rank ?? 99) - (b.rank ?? 99));
-  const flip = useFlip(ordered.map((variant) => variant.id).join());
+  const flip = useFlip(ordered.map((variant) => variant.id).join(","));
   const done = session.variants.filter((variant) => variant.status !== "cutting").length;
   const hasRun = run.variants.length > 0;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-3 [scrollbar-gutter:stable]">
+    <div className="flex min-h-0 flex-1 [scrollbar-gutter:stable] flex-col gap-5 overflow-y-auto p-3">
       <SessionError text={session.error} />
       {session.clip === null ? (
         <div className="m-auto flex flex-col items-center gap-4 text-center">
@@ -296,7 +306,9 @@ export function HookLab({
             <textarea
               id="brief"
               value={session.brief}
-              onChange={(event) => session.setBrief(event.target.value)}
+              onChange={(event) => {
+                session.setBrief(event.target.value);
+              }}
               placeholder="What is the advert for, who is it for, and what is the offer?"
               className={`${field} field-sizing-content max-h-44 min-h-24 resize-none`}
             />
@@ -316,11 +328,9 @@ export function HookLab({
                   ? "Cut 3 new hooks"
                   : "Cut 3 hooks"}
             </button>
-            {!running && !hasRun && (
-              <p className="text-tag text-muted">Takes about 3 minutes. The editor is busy while it runs.</p>
-            )}
+            {!running && !hasRun && <p className="text-tag text-muted">About 3 minutes.</p>}
           </div>
-          {saved && <p className="-mb-3 text-tag text-muted">Saved run from {savedAtText(saved.savedAt)}</p>}
+          {saved && <p className="text-tag text-muted -mb-3">Saved run from {savedAtText(saved.savedAt)}</p>}
           <RankLine rankedBy={run.rankedBy} rationale={run.rationale} />
           {running && session.variants.length === 0 && <Lanes />}
           <ul className="flex flex-col gap-2">

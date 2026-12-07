@@ -3,10 +3,10 @@ node_modules
 .env*
 !.env.example
 vendor
-spike
 .vercel
 *.tsbuildinfo
 next-env.d.ts
 tests/.out
 .DS_Store
+data/
 /public/filmcraft-br/

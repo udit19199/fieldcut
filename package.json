@@ -3,19 +3,16 @@
   "version": "0.1.0",
   "description": "A video studio where an open-weight model edits your video in FilmCraft, in the browser, and an MCP server lets outside agents drive the same editor.",
   "license": "MIT",
-  "packageManager": "pnpm@11.5.0",
   "type": "module",
-  "engines": {
-    "node": ">=22",
-    "pnpm": ">=10"
-  },
   "scripts": {
     "dev": "next dev -p 3210",
     "build": "next build",
     "start": "next start -p 3210",
     "typecheck": "tsc --noEmit",
     "lint": "biome check src tests scripts",
-    "test": "node --test tests/api.test.mjs tests/api-byok.test.mjs tests/loop.test.mjs tests/versions.test.mjs tests/agent.test.mjs tests/filmcraft.test.mjs",
+    "fix": "biome check --write",
+    "check": "biome check src tests scripts && tsc --noEmit",
+    "test": "node --test tests/api.test.mjs tests/api-byok.test.mjs tests/loop.test.mjs tests/loop-edge.test.mjs tests/versions.test.mjs tests/agent.test.mjs tests/filmcraft.test.mjs tests/auth.test.mjs",
     "test:ui": "node --test tests/ui.test.mjs",
     "test:mcp": "node --test tests/mcp.test.mjs",
     "test:e2e": "E2E=1 node --test tests/e2e/*.e2e.mjs",
@@ -26,11 +23,14 @@
     "@phosphor-icons/react": "^2.1.10",
     "@ui-sdk/core": "0.1.0-beta.24",
     "@ui-sdk/react": "0.1.0-beta.24",
+    "@vgpu/wgsl": "0.6.0",
+    "better-auth": "1.7.29",
     "idb-keyval": "^6.3.0",
     "mediabunny": "^1.66.5",
     "next": "^16.5.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "vgpu": "0.6.0"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
@@ -42,5 +42,10 @@
     "playwright-core": "^1.65.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2"
-  }
+  },
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10"
+  },
+  "packageManager": "pnpm@11.5.0"
 }

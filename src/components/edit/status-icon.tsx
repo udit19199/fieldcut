@@ -1,4 +1,4 @@
-import { IconCheck, IconSpinner, IconX } from "../icons";
+import { IconCheck, IconSpinner, IconX } from "@/components/ui/icons";
 
 type Status = "running" | "ok" | "error";
 

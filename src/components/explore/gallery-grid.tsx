@@ -3,32 +3,33 @@
 import Link from "next/link";
 import { Suspense, use, useCallback, useState } from "react";
 import { preload } from "react-dom";
+
+import { IntentLink } from "@/components/shell/intent-link";
+import { island } from "@/components/ui/island";
 import type { GalleryItem } from "@/lib/contract";
+import { formatDuration } from "@/lib/format";
+import { useHydrated } from "@/lib/store";
+
 import { recreate } from "../create/settings";
-import { formatDuration } from "../format";
-import { IconRefresh, IconScissors } from "../icons";
-import { IntentLink } from "../intent-link";
-import { island } from "../island";
 import { ScrubMedia } from "../media/scrub-media";
-import { useHydrated } from "../store";
-import { button, tag } from "../ui";
+import { button, heading, tag } from "../ui";
 import { GALLERY, galleryItems } from "./gallery-data";
 
 const ratio = (item: GalleryItem) => item.aspect.replace(":", " / ");
 
-export type BeforeToggleProps = {
+export interface BeforeToggleProps {
   shown: boolean;
   pinned: boolean;
   onPinned(pinned: boolean): void;
   onHolding(holding: boolean): void;
-};
+}
 
 export const TOGGLE =
   "press absolute top-2 right-2 flex h-6 touch-none items-center rounded-sm border px-2 text-tag select-none";
 
 export function toggleState(shown: boolean): string {
   return shown
-    ? "border-transparent bg-text text-bg"
+    ? "border-transparent bg-accent text-accent-ink"
     : "border-line bg-bg/85 text-text opacity-0 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100";
 }
 
@@ -36,7 +37,7 @@ const TILE =
   "press-soft media-frame relative overflow-hidden rounded-lg bg-raised group-hover:border-line-strong";
 
 const BeforeToggle = island<BeforeToggleProps>(
-  () => import("./before-toggle"),
+  async () => await import("./before-toggle"),
   ({ shown }) => (
     <button type="button" className={`${TOGGLE} ${toggleState(shown)}`}>
       {shown ? "Showing before" : "See before"}
@@ -64,11 +65,16 @@ function GeneratedCard({ item, eager }: { item: GalleryItem; eager: boolean }) {
         </ScrubMedia>
       </div>
       <div className="flex items-center gap-2 pt-3">
-        <h3 className="min-w-0 flex-1 truncate text-meta text-soft" title={item.prompt}>
+        <h3 className="text-meta text-soft min-w-0 flex-1 truncate" title={item.prompt}>
           {item.title}
         </h3>
-        <Link href="/create" onClick={() => recreate(item)} className={button("secondary", "xs")}>
-          <IconRefresh />
+        <Link
+          href="/create"
+          onClick={() => {
+            recreate(item);
+          }}
+          className={button("secondary", "xs")}
+        >
           Recreate
         </Link>
       </div>
@@ -78,19 +84,27 @@ function GeneratedCard({ item, eager }: { item: GalleryItem; eager: boolean }) {
 
 function BeforeLayer({ src, shown }: { src: string; shown: boolean }) {
   const [wanted, setWanted] = useState(false);
-  if (shown && !wanted) setWanted(true);
+  if (shown && !wanted) {
+    setWanted(true);
+  }
   const sync = useCallback(
     (element: HTMLVideoElement | null) => {
-      if (!element) return;
+      if (!element) {
+        return;
+      }
       if (shown) {
         element.currentTime = 0;
-        element.play().catch(() => undefined);
-      } else element.pause();
+        element.play().catch(() => {});
+      } else {
+        element.pause();
+      }
     },
     [shown],
   );
 
-  if (!wanted) return null;
+  if (!wanted) {
+    return null;
+  }
   return (
     <video
       ref={sync}
@@ -126,7 +140,7 @@ function EditCard({ item, before, eager }: { item: GalleryItem; before: string; 
       </div>
       <div className="flex flex-col items-start gap-3 pt-3">
         <blockquote
-          className="line-clamp-2 text-meta break-words text-soft"
+          className="text-meta text-soft line-clamp-2 break-words"
           title={`${item.prompt}\n\nEdited by ${item.model}`}
         >
           “{item.prompt}”
@@ -135,7 +149,6 @@ function EditCard({ item, before, eager }: { item: GalleryItem; before: string; 
           href={`/edit?gallery=${encodeURIComponent(item.id)}`}
           className={button("secondary", "xs")}
         >
-          <IconScissors />
           Try this edit
         </IntentLink>
       </div>
@@ -155,10 +168,10 @@ function GalleryGrid({ items }: { items: GalleryItem[] }) {
   return (
     <div className={`gap-4 ${COLUMNS[items.length] ?? "columns-2 md:columns-3 xl:columns-4"}`}>
       {items.map((item, index) =>
-        item.kind !== "edit" ? (
-          <GeneratedCard key={item.id} item={item} eager={index < 4} />
-        ) : (
+        item.kind === "edit" ? (
           item.before && <EditCard key={item.id} item={item} before={item.before} eager={index < 4} />
+        ) : (
+          <GeneratedCard key={item.id} item={item} eager={index < 4} />
         ),
       )}
     </div>
@@ -174,8 +187,8 @@ function GallerySkeleton() {
         <div key={`${ratio}-${String(index)}`} className="mb-6 break-inside-avoid">
           <div className="shimmer rounded-lg" style={{ aspectRatio: ratio }} />
           <div className="flex flex-col gap-2 pt-3">
-            <div className="h-3 w-4/5 rounded-sm bg-raised" />
-            <div className="h-7 w-28 rounded-md bg-raised" />
+            <div className="bg-raised h-3 w-4/5 rounded-sm" />
+            <div className="bg-raised h-7 w-28 rounded-md" />
           </div>
         </div>
       ))}
@@ -192,7 +205,9 @@ export function Gallery() {
   preload(GALLERY, { as: "fetch", crossOrigin: "anonymous" });
   const pending = useHydrated() ? galleryItems() : null;
   const loading = <GallerySection items={null} />;
-  if (!pending) return loading;
+  if (!pending) {
+    return loading;
+  }
   return (
     <Suspense fallback={loading}>
       <Loaded pending={pending} />
@@ -203,7 +218,7 @@ export function Gallery() {
 function GallerySection({ items }: { items: GalleryItem[] | null }) {
   return (
     <section aria-labelledby="gallery" aria-busy={items === null}>
-      <h2 id="gallery" className="mb-4 text-h2">
+      <h2 id="gallery" className={`mb-4 ${heading}`}>
         From the gallery
       </h2>
       {items ? <GalleryGrid items={items} /> : <GallerySkeleton />}

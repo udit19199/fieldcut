@@ -11,12 +11,15 @@ import {
 } from "@ui-sdk/react/command";
 import { Dialog, DialogBackdrop, DialogContent, DialogTitle } from "@ui-sdk/react/dialog";
 import { usePathname, useRouter } from "next/navigation";
-import { IconSearch } from "../icons";
+
+import { IconSearch } from "@/components/ui/icons";
+
 import { kbd } from "../ui";
-import { type Command as Entry, focusPrompt, PAGE_COMMANDS } from "./commands";
+import type { Command as Entry } from "./commands";
+import { focusPrompt, PAGE_COMMANDS } from "./commands";
 
 const BASE: Entry[] = [
-  { id: "go-explore", label: "Explore", group: "Go to", href: "/" },
+  { id: "go-explore", label: "Explore", group: "Go to", href: "/explore" },
   { id: "go-create", label: "Create", group: "Go to", href: "/create" },
   { id: "go-edit", label: "Edit", group: "Go to", href: "/edit" },
   { id: "go-hooks", label: "Hook Lab", group: "Go to", href: "/edit?sample=car-fragrance&tab=hooks" },
@@ -39,7 +42,9 @@ const BASE: Entry[] = [
 
 function grouped(entries: Entry[]): { name: string; entries: Entry[] }[] {
   const groups = new Map<string, Entry[]>();
-  for (const entry of entries) groups.set(entry.group, [...(groups.get(entry.group) ?? []), entry]);
+  for (const entry of entries) {
+    groups.set(entry.group, [...(groups.get(entry.group) ?? []), entry]);
+  }
   return [...groups].map(([name, list]) => ({ name, entries: list }));
 }
 
@@ -55,9 +60,13 @@ export default function CommandPalette({
 
   function run(id: string) {
     const entry = all.find((candidate) => candidate.id === id);
-    if (!entry) return;
+    if (!entry) {
+      return;
+    }
     onOpenChange(false);
-    if (entry.href) router.push(entry.href);
+    if (entry.href) {
+      router.push(entry.href);
+    }
     requestAnimationFrame(() => entry.run?.());
   }
 
@@ -66,26 +75,26 @@ export default function CommandPalette({
       <DialogBackdrop className="fixed inset-0 bg-[rgb(3_3_5/0.6)]" />
       <DialogContent
         keepMounted
-        className="fixed inset-x-0 top-[12dvh] mx-auto w-[min(92vw,560px)] text-text outline-none"
+        className="text-text fixed inset-x-0 top-[12dvh] mx-auto w-[min(92vw,560px)] outline-none"
       >
         <DialogTitle className="sr-only">Command menu</DialogTitle>
         <Command onAction={run} className="float flex flex-col overflow-hidden rounded-lg">
-          <div className="flex h-12 items-center gap-2.5 border-b border-line px-4 text-muted">
+          <div className="border-line text-muted flex h-12 items-center gap-2.5 border-b px-4">
             <IconSearch />
             <CommandInput
               aria-label="Search pages and actions"
               placeholder="Search pages and actions…"
-              className="h-full min-w-0 flex-1 bg-transparent text-field text-text outline-none placeholder:text-faint md:text-body"
+              className="text-field text-text placeholder:text-faint md:text-body h-full min-w-0 flex-1 bg-transparent outline-none"
             />
             <span className={kbd}>esc</span>
           </div>
-          <CommandEmpty className="hidden px-3 py-6 text-center text-muted data-empty:block">
+          <CommandEmpty className="text-muted hidden px-3 py-6 text-center data-empty:block">
             No page or action matches.
           </CommandEmpty>
           <CommandList className="max-h-[min(60dvh,420px)] overflow-y-auto p-1 empty:hidden">
             {grouped(all).map((group) => (
               <CommandGroup key={group.name}>
-                <CommandGroupLabel className="px-2.5 pt-3 pb-1 text-tag text-muted">
+                <CommandGroupLabel className="text-tag text-muted px-2.5 pt-3 pb-1">
                   {group.name}
                 </CommandGroupLabel>
                 {group.entries.map((entry) => (
@@ -93,7 +102,7 @@ export default function CommandPalette({
                     key={entry.id}
                     value={entry.id}
                     label={entry.label}
-                    className="flex h-10 cursor-default items-center justify-between gap-3 rounded-sm px-2.5 text-meta text-soft data-highlighted:bg-hover data-highlighted:text-text"
+                    className="text-meta text-soft data-highlighted:bg-hover data-highlighted:text-text flex h-10 cursor-default items-center justify-between gap-3 rounded-sm px-2.5"
                   >
                     <span className="truncate">{entry.label}</span>
                     {entry.keys && <span className={kbd}>{entry.keys}</span>}

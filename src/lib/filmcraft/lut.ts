@@ -1,19 +1,26 @@
-export type Lut = { size: number; rgba: Float32Array };
+export interface Lut {
+  size: number;
+  rgba: Float32Array;
+}
 
-export type LutFilter = { apply(image: ImageBitmap, lut: Lut): OffscreenCanvas };
+export interface LutFilter {
+  apply(image: ImageBitmap, lut: Lut): OffscreenCanvas;
+}
 
 export const parseCube = (text: string): Lut => {
   let size = 0;
   const values: number[] = [];
   for (const line of text.split("\n")) {
-    if (line.startsWith("LUT_3D_SIZE")) size = Number(line.split(/\s+/)[1]);
-    else if (/^[-\d.]/.test(line)) {
+    if (line.startsWith("LUT_3D_SIZE")) {
+      size = Number(line.split(/\s+/)[1]);
+    } else if (/^[-\d.]/.test(line)) {
       const [r, g, b] = line.trim().split(/\s+/).map(Number);
       values.push(r ?? 0, g ?? 0, b ?? 0, 1);
     }
   }
-  if (size < 2 || values.length !== size ** 3 * 4)
+  if (size < 2 || values.length !== size ** 3 * 4) {
     throw new Error("FilmCraft wrote an unreadable colour table");
+  }
   return { size, rgba: Float32Array.from(values) };
 };
 
@@ -40,10 +47,14 @@ void main() {
 
 const shader = (gl: WebGL2RenderingContext, type: number, source: string): WebGLShader => {
   const s = gl.createShader(type);
-  if (s === null) throw new Error("cannot create a shader");
+  if (s === null) {
+    throw new Error("cannot create a shader");
+  }
   gl.shaderSource(s, source);
   gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? "shader error");
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    throw new Error(gl.getShaderInfoLog(s) ?? "shader error");
+  }
   return s;
 };
 
@@ -68,7 +79,9 @@ const bindFilter = (canvas: OffscreenCanvas, gl: WebGL2RenderingContext): LutFil
   const tables = new Map<Lut, WebGLTexture>();
   const tableOf = (lut: Lut): WebGLTexture => {
     const known = tables.get(lut);
-    if (known !== undefined) return known;
+    if (known !== undefined) {
+      return known;
+    }
     const t = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_3D, t);
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);

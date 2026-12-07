@@ -10,6 +10,7 @@ import type {
   VariationOpening,
 } from "@/lib/contract";
 import { checked } from "@/lib/filmcraft/args";
+
 import { fetchJson, HttpError, parseJson } from "./http";
 import { complete } from "./llm";
 
@@ -17,9 +18,16 @@ type HookResult = HookResponse["result"];
 
 type UpstreamRequest = Extract<HookRequest, { tool: "write_hooks" | "rank_hooks" }>;
 
-type TextContent = { type: "text"; text: string };
+interface TextContent {
+  type: "text";
+  text: string;
+}
 
-type CallToolResult = { content: TextContent[]; structuredContent?: HookResult; isError?: boolean };
+interface CallToolResult {
+  content: TextContent[];
+  structuredContent?: HookResult;
+  isError?: boolean;
+}
 
 type ToolsCallReply =
   | { jsonrpc: "2.0"; id: number; result: CallToolResult }
@@ -95,13 +103,17 @@ async function viaAttentionGrab({ tool, ...args }: UpstreamRequest): Promise<Hoo
         method: "tools/call",
         params: { name: tool, arguments: args },
       }),
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(60_000),
     },
   );
-  if ("error" in reply) throw new Error(reply.error.message);
+  if ("error" in reply) {
+    throw new Error(reply.error.message);
+  }
   const { content, structuredContent, isError } = reply.result;
   const message = content.map((block) => block.text).join("");
-  if (isError) throw new Error(message);
+  if (isError) {
+    throw new Error(message);
+  }
   return structuredContent ?? JSON.parse(message);
 }
 
@@ -117,16 +129,22 @@ async function viaOpenModel(req: UpstreamRequest): Promise<HookResult> {
   });
   const reply = message.content ?? "";
   const json = parseJson<JsonObject>(reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1));
-  if (json === undefined) throw new HttpError(502, "The open model did not reply with a JSON object.");
+  if (json === undefined) {
+    throw new HttpError(502, "The open model did not reply with a JSON object.");
+  }
   const result = checked<HookResult>(RESULT_SCHEMAS[req.tool], json);
-  if (!result.ok) throw new HttpError(502, `The open model replied in the wrong shape: ${result.error}`);
+  if (!result.ok) {
+    throw new HttpError(502, `The open model replied in the wrong shape: ${result.error}`);
+  }
   return result.args;
 }
 
 function withIds(result: HookRankResult, openings: VariationOpening[]): OpeningRankResult {
   const idOf = (index: number): string => {
     const opening = openings[index - 1];
-    if (!opening) throw new HttpError(502, `The ranker numbered opening ${index}, which was not sent.`);
+    if (!opening) {
+      throw new HttpError(502, `The ranker numbered opening ${index}, which was not sent.`);
+    }
     return opening.id;
   };
   return {
@@ -139,12 +157,16 @@ async function ranked(req: UpstreamRequest): Promise<HookResponse> {
   const remote = await viaAttentionGrab(req)
     .then((result) => (conclusive(result) ? result : null))
     .catch(() => null);
-  if (remote) return { ranker: "attentiongrab", result: remote };
+  if (remote) {
+    return { ranker: "attentiongrab", result: remote };
+  }
   return { ranker: "open-model", result: await viaOpenModel(req) };
 }
 
 export async function runHook(req: HookRequest): Promise<HookResponse> {
-  if (req.tool !== "rank_openings") return ranked(req);
+  if (req.tool !== "rank_openings") {
+    return await ranked(req);
+  }
   const inner: UpstreamRequest = {
     tool: "rank_hooks",
     hooks: req.openings.map((opening) => opening.hook),

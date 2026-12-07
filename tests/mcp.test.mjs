@@ -1,14 +1,16 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { pathToFileURL } from "node:url";
+
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
+
 import { browserOptions } from "./browser.mjs";
 
 const BASE = process.env.FIELDCUT_URL ?? "http://localhost:3210";
 const CLIENT = "fieldcut-test";
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const root = path.resolve(import.meta.dirname, "..");
 const toolsFile = path.join(root, "tests", ".out", "mcp-editor-tools.mjs");
 
 const HOOKS = [
@@ -24,7 +26,7 @@ let toolSpecs;
 let rpcId = 0;
 let llmCalls = 0;
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = async (ms) => await new Promise((resolve) => setTimeout(resolve, ms));
 
 async function rpc(url, method, params, id = ++rpcId) {
   const res = await fetch(`${BASE}${url}`, {
@@ -50,7 +52,9 @@ async function waitJobs(jobs, limitMs) {
   for (;;) {
     const result = await call("jobs_wait", { jobs, timeout_seconds: 15 });
     assert.ok(!result.isError, text(result));
-    if (result.structuredContent.all_terminal) return result.structuredContent.jobs;
+    if (result.structuredContent.all_terminal) {
+      return result.structuredContent.jobs;
+    }
     assert.ok(Date.now() < deadline, `jobs still running: ${JSON.stringify(result.structuredContent.jobs)}`);
     await sleep(result.structuredContent.poll_after_seconds * 1000);
   }
@@ -74,10 +78,11 @@ before(async () => {
   await page.route("**/api/hooks", async (route) => {
     const body = route.request().postDataJSON();
     if (body.tool === "write_hooks") {
-      return route.fulfill({ json: { ranker: "open-model", result: { status: "drafted", hooks: HOOKS } } });
+      await route.fulfill({ json: { ranker: "open-model", result: { status: "drafted", hooks: HOOKS } } });
+      return;
     }
     const standing = (index, wins, losses) => ({ index, wins, ties: 0, losses, inconclusive: 0 });
-    return route.fulfill({
+    await route.fulfill({
       json: {
         ranker: "attentiongrab",
         result: {
@@ -139,7 +144,7 @@ before(async () => {
       return sessionStorage.getItem("fieldcut.agentLink");
     },
     null,
-    { timeout: 60000, polling: 500 },
+    { timeout: 60_000, polling: 500 },
   );
   await page.keyboard.press("Escape");
   session = await page.evaluate(() => sessionStorage.getItem("fieldcut.agentLink"));
@@ -189,12 +194,12 @@ test("initialize negotiates the version and remembers the client name", async ()
   const ping = await rpc(mcp(), "ping", {});
   assert.deepEqual(ping.body.result, {});
   const missing = await rpc(mcp(), "no/such", {});
-  assert.equal(missing.body.error.code, -32601);
+  assert.equal(missing.body.error.code, -32_601);
 });
 
 test("tools/list generates one edit_ tool per editor tool, with annotations", async () => {
   const { body } = await rpc(mcp(), "tools/list", {});
-  const tools = body.result.tools;
+  const { tools } = body.result;
   const edits = tools.filter((tool) => tool.name.startsWith("edit_"));
   const expected = toolSpecs.filter((spec) => !["get_timeline", "undo"].includes(spec.name));
   assert.deepEqual(
@@ -234,7 +239,7 @@ test("tools/list generates one edit_ tool per editor tool, with annotations", as
     );
   }
   const bad = await rpc(mcp(), "tools/call", { name: "edit_split_at", arguments: { secs: 1 } });
-  assert.equal(bad.body.error.code, -32602);
+  assert.equal(bad.body.error.code, -32_602);
   assert.match(bad.body.error.message, /accepted: seconds, expected_revision/);
   const long = await rpc(mcp(), "tools/call", {
     name: "jobs_wait",
@@ -245,7 +250,7 @@ test("tools/list generates one edit_ tool per editor tool, with annotations", as
 
 test("no tool description names a tool that is not in the list", async () => {
   const { body } = await rpc(mcp(), "tools/list", {});
-  const tools = body.result.tools;
+  const { tools } = body.result;
   const listed = new Set(tools.map((tool) => tool.name));
   const known = new Set(
     [...listed, ...toolSpecs.map((spec) => spec.name)].filter((name) => name.includes("_")),
@@ -270,11 +275,13 @@ test("no tool description names a tool that is not in the list", async () => {
 });
 
 test("editor_status reports the connected tab once the sample is open", async () => {
-  const deadline = Date.now() + 240000;
+  const deadline = Date.now() + 240_000;
   let status;
   for (;;) {
     status = (await call("editor_status")).structuredContent;
-    if (status?.connected && status.clip && !status.busy) break;
+    if (status?.connected && status.clip && !status.busy) {
+      break;
+    }
     assert.ok(Date.now() < deadline, `editor never got ready: ${JSON.stringify(status)}`);
     await sleep(2000);
   }
@@ -329,7 +336,7 @@ test("a failing edit returns isError with the engine's message, and a failed bat
   const failed = await call("edit_split_at", { seconds: 9999 });
   assert.equal(failed.isError, true);
   assert.match(text(failed), /no clip spans 9999s/);
-  const unknown = await call("edit_delete_clip", { clip: 99999 });
+  const unknown = await call("edit_delete_clip", { clip: 99_999 });
   assert.equal(unknown.isError, true);
   assert.match(text(unknown), /call sequence_inspect to see the valid ids/);
 
@@ -369,24 +376,25 @@ test("expected_revision guards against edits on a changed timeline", async () =>
 test("export_video runs in the tab and jobs_wait reports the finished MP4", async () => {
   const started = await call("export_video", { start_s: 0, end_s: 2 });
   assert.ok(!started.isError, text(started));
-  const [job] = await waitJobs([started.structuredContent.job_id], 300000);
+  const [job] = await waitJobs([started.structuredContent.job_id], 300_000);
   assert.equal(job.status, "completed", JSON.stringify(job));
-  assert.ok(job.result.size_bytes > 10000);
+  assert.ok(job.result.size_bytes > 10_000);
   assert.equal(job.result.duration_s, 2);
 });
 
 test("cut_hooks runs the Hook Lab and apply_hook keeps an opening", async () => {
   const started = await call("cut_hooks");
   assert.ok(!started.isError, text(started));
-  const [job] = await waitJobs([started.structuredContent.job_id], 600000);
+  const [job] = await waitJobs([started.structuredContent.job_id], 600_000);
   assert.equal(job.status, "completed", JSON.stringify(job));
   assert.equal(job.result.openings.length, 3);
   assert.equal(job.result.ranked_by, "attentiongrab");
   const best = job.result.openings.find((opening) => opening.rank === 1);
   assert.equal(best.id, "hook-2");
   assert.deepEqual(best.standing, { wins: 2, ties: 0, losses: 0, inconclusive: 0 });
-  for (const field of ["picture", "on_screen_text", "speech", "sound"])
+  for (const field of ["picture", "on_screen_text", "speech", "sound"]) {
     assert.equal(typeof best[field], "string");
+  }
   assert.match(
     job.result.rationale,
     /Opening B shows a face in the first second, unlike Opening C\. Opening B names the benefit; Opening C and Opening C do not, so the hook a viewer sees matters\./,
@@ -417,7 +425,7 @@ test("every outside call shows in the Chat list as a step row with the client na
     return { rows: [...seen].filter((t) => t.includes("via MCP")), frames };
   });
   assert.ok(rows.length >= 10, `only ${rows.length} rows`);
-  assert.ok(rows.every((row) => row.includes(`${"fieldcut-test"} via MCP`)));
+  assert.ok(rows.every((row) => row.includes(`fieldcut-test via MCP`)));
   for (const tool of [
     "editor_status",
     "sequence_inspect",
@@ -448,12 +456,12 @@ test("every outside call shows in the Chat list as a step row with the client na
 
 test("generation tools are not offered over MCP", async () => {
   const { body } = await rpc(mcp(), "tools/list", {});
-  const names = body.result.tools.map((tool) => tool.name);
+  const names = new Set(body.result.tools.map((tool) => tool.name));
   const gone = ["generate_video", "generate_image", "media_to_editor", "models_explore", "estimate_cost"];
   for (const name of [...gone, "list_presets"]) {
-    assert.ok(!names.includes(name), name);
+    assert.ok(!names.has(name), name);
     const called = await rpc(mcp(), "tools/call", { name, arguments: {} });
-    assert.equal(called.body.error.code, -32602);
+    assert.equal(called.body.error.code, -32_602);
   }
   const init = await rpc(mcp(), "initialize", {
     protocolVersion: "2025-11-25",

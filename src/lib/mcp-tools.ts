@@ -1,5 +1,6 @@
 import type { JsonObject, JsonSchema, ObjectSchema } from "./contract";
-import { type EditorTool, toolSpecs } from "./filmcraft/tools";
+import type { EditorTool } from "./filmcraft/tools";
+import { toolSpecs } from "./filmcraft/tools";
 
 type ToolAnnotations = {
   title: string;
@@ -68,9 +69,9 @@ export const EDIT_PREFIX = "edit_";
 
 export const isEdit = (call: TabCall): call is EditCall => call.tool.startsWith(EDIT_PREFIX);
 
-const HIDDEN_EDITOR_TOOLS = ["get_timeline", "undo"];
+const HIDDEN_EDITOR_TOOLS = new Set(["get_timeline", "undo"]);
 
-const IDEMPOTENT = ["move_clip", "set_speed", "zoom", "set_volume", "set_aspect"];
+const IDEMPOTENT = new Set(["move_clip", "set_speed", "zoom", "set_volume", "set_aspect"]);
 
 type Hints = { read?: boolean; destructive?: boolean; idempotent?: boolean; open?: boolean };
 
@@ -115,7 +116,7 @@ const REVISION: JsonSchema = {
 const EDIT_RESULT =
   'Returns {ok, revision, timeline, verified}. verified stays "not_checked" until you call render_frame after the change.';
 
-export const EDITOR_TOOLS = toolSpecs.filter((spec) => !HIDDEN_EDITOR_TOOLS.includes(spec.name));
+export const EDITOR_TOOLS = toolSpecs.filter((spec) => !HIDDEN_EDITOR_TOOLS.has(spec.name));
 
 const MCP_NAMES: Record<string, string> = Object.fromEntries([
   ["get_timeline", "sequence_inspect"],
@@ -143,7 +144,7 @@ const editTools: McpTool[] = EDITOR_TOOLS.map((spec) =>
       expected_revision: REVISION,
     },
     spec.parameters.required ?? [],
-    { destructive: spec.name === "delete_clip", idempotent: IDEMPOTENT.includes(spec.name) },
+    { destructive: spec.name === "delete_clip", idempotent: IDEMPOTENT.has(spec.name) },
   ),
 );
 

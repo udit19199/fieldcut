@@ -10,19 +10,23 @@ function visible(element: HTMLElement): boolean {
 }
 
 export function SkipLink() {
-  if (usePathname() !== "/edit") return null;
+  const edit = usePathname() === "/edit";
   return (
     <button
       type="button"
-      onClick={() =>
+      onClick={() => {
+        if (!edit) {
+          document.querySelector<HTMLElement>("#content")?.focus();
+          return;
+        }
         [INPUT, TAB]
           .flatMap((query) => [...document.querySelectorAll<HTMLElement>(query)])
           .find(visible)
-          ?.focus()
-      }
-      className="press fixed top-3 left-3 z-[60] -translate-y-20 rounded-md bg-accent px-3 py-2 font-medium text-accent-ink focus:translate-y-0"
+          ?.focus();
+      }}
+      className="press bg-accent text-accent-ink fixed top-3 left-3 z-[60] -translate-y-20 rounded-md px-3 py-2 font-medium focus:translate-y-0"
     >
-      Skip to assistant
+      {edit ? "Skip to assistant" : "Skip to content"}
     </button>
   );
 }

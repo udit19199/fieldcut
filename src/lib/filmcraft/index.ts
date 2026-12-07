@@ -5,7 +5,7 @@ import { parseCall, runCall, toolSpecs } from "./tools";
 import type { FilmcraftApi } from "./types";
 import { tidyWorkspace } from "./workspace";
 
-const STARTUP_TIMEOUT_MS = 180000;
+const STARTUP_TIMEOUT_MS = 180_000;
 const SNAPSHOT_PATH = "/snapshots/snapshot.fcproj";
 
 const waitForWindow = async (host: HTMLIFrameElement): Promise<{ win: Window; api: FilmcraftApi }> => {
@@ -13,8 +13,12 @@ const waitForWindow = async (host: HTMLIFrameElement): Promise<{ win: Window; ap
   for (;;) {
     const win = host.contentWindow;
     const api = win?.filmcraft;
-    if (win && api && win.filmcraftLoad?.readyMs !== undefined) return { win, api };
-    if (Date.now() > deadline) throw new Error("FilmCraft did not start inside the iframe");
+    if (win && api && win.filmcraftLoad?.readyMs !== undefined) {
+      return { win, api };
+    }
+    if (Date.now() > deadline) {
+      throw new Error("FilmCraft did not start inside the iframe");
+    }
     await sleep(100);
   }
 };
@@ -25,10 +29,12 @@ const extensionOf = (type: string): string =>
 const painted = (host: HTMLIFrameElement): boolean =>
   document.visibilityState === "visible" && host.getBoundingClientRect().right > 0;
 
-const shown = (host: HTMLIFrameElement): Promise<void> =>
-  new Promise((resolve) => {
+const shown = async (host: HTMLIFrameElement): Promise<void> =>
+  await new Promise((resolve) => {
     const check = () => {
-      if (!painted(host)) return;
+      if (!painted(host)) {
+        return;
+      }
       document.removeEventListener("visibilitychange", check);
       window.removeEventListener("resize", check);
       resolve();
@@ -44,13 +50,13 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
   const steps: number[] = [];
   let queue = Promise.resolve();
 
-  const exclusive = <T>(task: () => Promise<T>): Promise<T> => {
+  const exclusive = async <T>(task: () => Promise<T>): Promise<T> => {
     const result = queue.then(task);
     queue = result.then(
-      () => undefined,
-      () => undefined,
+      () => {},
+      () => {},
     );
-    return result;
+    return await result;
   };
 
   const tidy = async (): Promise<void> => {
@@ -60,26 +66,36 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
         () => null,
         (error: Error) => error,
       );
-      if (failure === null) return;
-      if (!failure.message.includes("did not answer") || (started && painted(host))) throw failure;
+      if (failure === null) {
+        return;
+      }
+      if (!failure.message.includes("did not answer") || (started && painted(host))) {
+        throw failure;
+      }
       await shown(host);
     }
   };
 
   const undoSteps = async (count: number): Promise<void> => {
-    for (let i = 0; i < count; i++) await engine.call("edit.undo", {});
+    for (let i = 0; i < count; i++) {
+      await engine.call("edit.undo", {});
+    }
   };
 
   const undoLast = async (): Promise<TimelineState> => {
     await undoSteps(steps.pop() ?? 1);
-    return engine.state();
+    return await engine.state();
   };
 
   const runTool = async (name: string, args: JsonObject): Promise<ToolResult> => {
     const parsed = parseCall(name, args);
-    if (!parsed.ok) return parsed;
+    if (!parsed.ok) {
+      return parsed;
+    }
     const { call } = parsed;
-    if (call.tool === "undo") return { ok: true, result: await undoLast() };
+    if (call.tool === "undo") {
+      return { ok: true, result: await undoLast() };
+    }
     const before = await engine.undoDepth();
     const failure = await runCall(engine, call).then(
       () => null,
@@ -90,7 +106,9 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
       return { ok: false, error: failure.message };
     }
     const made = (await engine.undoDepth()) - before;
-    if (made > 0) steps.push(made);
+    if (made > 0) {
+      steps.push(made);
+    }
     return { ok: true, result: await engine.state() };
   };
 
@@ -100,8 +118,8 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
   return {
     tools: toolSpecs,
 
-    load: (clip: Clip) =>
-      exclusive(async () => {
+    load: async (clip: Clip) =>
+      await exclusive(async () => {
         const file = new win.File([clip.blob], `${clip.id}.${extensionOf(clip.blob.type)}`, {
           type: clip.blob.type,
         });
@@ -112,34 +130,41 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
         }
         await engine.call("file.newSequence", { fromItem: item });
         steps.length = 0;
-        return engine.state();
+        return await engine.state();
       }),
 
-    inspect: () => exclusive(() => engine.state()),
+    inspect: async () => await exclusive(async () => await engine.state()),
 
-    run: (name, args) =>
-      exclusive(() =>
-        runTool(name, args).catch((error: Error): ToolResult => ({ ok: false, error: error.message })),
+    run: async (name, args) =>
+      await exclusive(
+        async () =>
+          await runTool(name, args).catch(
+            (error: Error): ToolResult => ({
+              ok: false,
+              error: error.message,
+            }),
+          ),
       ),
 
-    frame: (seconds) => exclusive(() => frame(engine, seconds)),
+    frame: async (seconds) => await exclusive(async () => await frame(engine, seconds)),
 
-    exportMp4: (range, onProgress) => exclusive(() => exportMp4(engine, range, onProgress)),
+    exportMp4: async (range, onProgress) =>
+      await exclusive(async () => await exportMp4(engine, range, onProgress)),
 
-    snapshot: () =>
-      exclusive(async () => {
+    snapshot: async () =>
+      await exclusive(async () => {
         await engine.call("file.saveCopy", { path: SNAPSHOT_PATH });
         return Uint8Array.from(await api.readFile(SNAPSHOT_PATH));
       }),
 
-    restore: (project) =>
-      exclusive(async () => {
+    restore: async (project) =>
+      await exclusive(async () => {
         await api.openProject(new win.File([Uint8Array.from(project)], "snapshot.fcproj"));
         await tidy();
         steps.length = 0;
-        return engine.state();
+        return await engine.state();
       }),
 
-    undo: () => exclusive(undoLast),
+    undo: async () => await exclusive(undoLast),
   };
 };

@@ -1,8 +1,9 @@
 # Fieldcut
 
-A Higgsfield-style video studio with one added feature: an open model edits your video in FilmCraft. Next.js app router, TypeScript strict, Tailwind 4, pnpm, port 3210. Run `pnpm typecheck`, `pnpm lint` and `pnpm test` before a commit.
+A Higgsfield-style video studio with one added feature: an open model edits your video in FilmCraft. Next.js app router, TypeScript strict, Tailwind 4, pnpm, port 3210. Biome owns linting and formatting: `pnpm fix` autofixes, `pnpm lint` checks. Run `pnpm typecheck`, `pnpm lint` and `pnpm test` before a commit.
 
 ## Folders
+
 - `src/app/`: pages, plus `api/` (the only server code: `llm`, `hooks` and `fal` proxies, `relay`) and `mcp/` (the MCP endpoint). Keys live in env.
 - `src/components/`: UI, one folder per page.
 - `src/lib/`: shared code. `contract.ts` holds every shared type; `filmcraft/` drives the editor through `window.filmcraft` in a same-origin iframe; `server/` is server-only; `mcp-tools.ts` lists the MCP tools.
@@ -12,6 +13,7 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - `.agents/skills/`: third-party design skills. Do not edit them.
 
 ## Rules
+
 - `contract.ts` changes only with the owner of the other side.
 - MCP edit tools are generated from `editor.tools` (`toolSpecs` in `src/lib/filmcraft/tools.ts`): add an editor tool there, not in `mcp-tools.ts`.
 - Browser tests take their launch options from `tests/browser.mjs` (`BROWSER_PATH` overrides the browser).
@@ -19,6 +21,7 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - No comments, no defensive code, no `any`. Commit by named path. No `Co-Authored-By` lines.
 
 ## Interface work
+
 - Direction: load `fieldcut-design` before any UI change or UI review, and name it in every subagent brief that touches UI.
 - Polish: load `emil-design-eng` or `craft-design-engineering` when styling or reviewing a component's interaction, motion, type or colour.
 - Jank: load `animation-performance` when an animation drops frames.
@@ -27,6 +30,7 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - Controls: use the components from ui-sdk.dev (`@ui-sdk/react`) instead of custom code. Load `ui-sdk` before building or changing any menu, popover, dialog, tabs, list or other interactive control.
 
 ### Craft
+
 - Geometry: one radius system everywhere (inner = outer − padding); never mix sharp and rounded on one surface. Fewer elements, not smaller ones. Optical alignment over math.
 - Detail: images get a 1px inset outline at ~10% opacity, not a border; `-webkit-font-smoothing: antialiased` on dark; `tabular-nums` for changing numbers and right-aligned numeric columns.
 - Colour: monochrome plus exactly one accent (`#d1fe17`): primary action, active state, one data emphasis. Nothing else.

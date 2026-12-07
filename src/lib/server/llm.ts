@@ -3,21 +3,22 @@ import { CHAT_MODELS } from "@/lib/chat-models";
 import type { ChatMessage, LlmRequest, LlmResponse, ModelId, ToolCall, ToolSpec } from "@/lib/contract";
 import { toolSpecs } from "@/lib/filmcraft/tools";
 import { DESCRIBE } from "@/lib/hooklab";
+
 import { fetchJson, HttpError } from "./http";
 
-type FunctionTool = {
+interface FunctionTool {
   type: "function";
   function: { name: string; description: string; parameters: ToolSpec["parameters"] };
-};
+}
 
-type ChatCompletionRequest = {
+interface ChatCompletionRequest {
   model: string;
   messages: ChatMessage[];
   tools?: FunctionTool[];
   max_tokens: number;
-};
+}
 
-type ChatCompletion = {
+interface ChatCompletion {
   id: string;
   object: "chat.completion";
   created: number;
@@ -33,7 +34,7 @@ type ChatCompletion = {
     finish_reason: "stop" | "length" | "tool_calls" | "content_filter";
   }[];
   usage: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
-};
+}
 
 const AGENT_TURNS = 22;
 const MAX_MESSAGES = 2 + AGENT_TURNS * 10;
@@ -42,15 +43,17 @@ const TIMEOUT_MS = 60_000;
 const FAILED = "The model did not answer. Try again in a minute.";
 
 const NO_TOOLS = "[]";
-const TOOL_SETS = [
+const TOOL_SETS = new Set([
   NO_TOOLS,
   ...[agentTools(toolSpecs), agentTools(toolSpecs, DESCRIBE)].map((set) => JSON.stringify(set)),
-];
+]);
 
 export function editorRequest({ messages, tools }: LlmRequest): boolean {
-  if (!Array.isArray(messages) || messages.length > MAX_MESSAGES) return false;
+  if (!Array.isArray(messages) || messages.length > MAX_MESSAGES) {
+    return false;
+  }
   const set = JSON.stringify(tools);
-  return TOOL_SETS.includes(set) && (set !== NO_TOOLS || messages.length === 1);
+  return TOOL_SETS.has(set) && (set !== NO_TOOLS || messages.length === 1);
 }
 
 const fallbackOf = (model: ModelId): ModelId =>
@@ -82,7 +85,9 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
   const choice = reply.choices[0];
-  if (!choice) throw new HttpError(502, `${model} returned no choice.`);
+  if (!choice) {
+    throw new HttpError(502, `${model} returned no choice.`);
+  }
   const { content, tool_calls, reasoning_content } = choice.message;
   return {
     message: {
@@ -99,14 +104,16 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
 export async function complete(req: LlmRequest): Promise<LlmResponse> {
   const key = req.userKey ?? String(process.env.OPENCODE_API_KEY);
   if (req.userKey) {
-    return callModel(req, req.model, key).catch((error: Error) => {
+    return await callModel(req, req.model, key).catch((error: Error) => {
       throw new HttpError(error instanceof HttpError ? error.status : 502, FAILED);
     });
   }
-  return callModel(req, req.model, key)
-    .catch((error: Error) => {
-      if (!(error instanceof HttpError && (error.status === 429 || error.status >= 500))) throw error;
-      return callModel(req, fallbackOf(req.model), key);
+  return await callModel(req, req.model, key)
+    .catch(async (error: Error) => {
+      if (!(error instanceof HttpError && (error.status === 429 || error.status >= 500))) {
+        throw error;
+      }
+      return await callModel(req, fallbackOf(req.model), key);
     })
     .catch((error: Error) => {
       throw new HttpError(error instanceof HttpError ? error.status : 502, FAILED);

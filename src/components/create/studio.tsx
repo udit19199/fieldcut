@@ -1,18 +1,18 @@
 "use client";
 
-import { IntentLink } from "../intent-link";
+import { IntentLink } from "@/components/shell/intent-link";
+import { useHydrated, useStore } from "@/lib/store";
+
 import { Feed } from "../media/feed";
-import { useHydrated, useStore } from "../store";
 import { useFalKey } from "./composer";
 import { Dock } from "./dock";
 import { settings } from "./settings";
 import { isActive, jobs } from "./use-generation";
 
 const STARTERS = [
-  "A red car on an empty mountain highway at golden hour, slow dolly in",
-  "Close-up of a perfume bottle on wet black stone, soft rim light, rack focus",
-  "A night food stall in the rain, steam rising, handheld",
-  "A vintage car parked by the sea at dawn, crane shot rising up and away",
+  "A red car on an empty mountain highway at golden hour",
+  "A perfume bottle on wet black stone, soft rim light",
+  "A night food stall in the rain, steam rising",
 ];
 
 function Empty() {
@@ -22,16 +22,16 @@ function Empty() {
   return (
     <div className="flex min-h-[calc(100dvh-280px)] flex-col items-center justify-center gap-5 py-12 text-center">
       <h2 className="text-h2">Describe a shot</h2>
-      <ul className="flex w-full max-w-[600px] flex-col gap-2">
+      <ul className="flex w-full max-w-[560px] flex-col gap-1.5">
         {STARTERS.map((text) => (
           <li key={text}>
             <button
               type="button"
               onClick={() => {
                 settings.set((value) => ({ ...value, prompt: text, presetId: null }));
-                document.getElementById("prompt")?.focus();
+                document.querySelector<HTMLElement>("#prompt")?.focus();
               }}
-              className="press w-full rounded-md border border-line bg-surface px-3 py-2 text-left text-meta text-soft hover:border-line-strong hover:bg-raised hover:text-text"
+              className="press text-meta text-muted hover:bg-hover hover:text-text w-full rounded-md px-3 py-2 text-left"
             >
               {text}
             </button>
@@ -41,9 +41,9 @@ function Empty() {
       {keyless && (
         <IntentLink
           href="/edit?sample=car-fragrance"
-          className="text-meta text-soft underline decoration-line-strong underline-offset-4 hover:text-text"
+          className="text-meta text-soft decoration-line-strong hover:text-text underline underline-offset-4"
         >
-          No fal key? Edit a sample clip instead
+          Edit a sample instead
         </IntentLink>
       )}
     </div>
@@ -55,10 +55,15 @@ export function Studio() {
   const active = all.filter(isActive).length;
   const failed = all.length - active;
   return (
-    <div className="px-4 pt-5 pb-60 md:px-6 md:pt-6">
-      <header className="mb-6 flex items-baseline gap-3">
+    <div className="mx-auto w-full max-w-[1120px] px-4 pt-5 pb-60 md:px-6 md:pt-6">
+      <header className="mb-5 flex items-baseline gap-3">
         <h1 className="text-h1">Create</h1>
-        {active > 0 && <span className="text-meta text-muted">{active} in progress</span>}
+        {active > 0 && (
+          <span className="text-meta text-muted flex items-center gap-1.5">
+            <span aria-hidden="true" className="bg-accent size-1.5 rounded-full" />
+            {active} in progress
+          </span>
+        )}
         {failed > 0 && <span className="text-meta text-danger">{failed} failed</span>}
       </header>
       <Feed keep={(clip) => clip.source === "generated"} skeletons={8} empty={<Empty />} />

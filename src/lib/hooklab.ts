@@ -1,4 +1,5 @@
-import { type AgentEvent, callModel, frameDataUrl, postApi, runAgent } from "./agent";
+import type { AgentEvent } from "./agent";
+import { callModel, frameDataUrl, postApi, runAgent } from "./agent";
 import type {
   ChatPart,
   Editor,
@@ -11,7 +12,7 @@ import type {
   ToolSpec,
 } from "./contract";
 
-export type LabRun = {
+export interface LabRun {
   editor: Editor;
   model: ModelId;
   session: string;
@@ -21,13 +22,13 @@ export type LabRun = {
   signal: AbortSignal;
   projects: Map<string, Uint8Array>;
   update(variants: HookVariant[]): void;
-};
+}
 
-export type LabResult = {
+export interface LabResult {
   variants: HookVariant[];
   rankedBy: HookResponse["ranker"] | null;
   rationale: string;
-};
+}
 
 const HOOK_SECONDS = 3;
 const PREVIEW_SECONDS = 6;
@@ -55,10 +56,10 @@ export const DESCRIBE: ToolSpec = {
   },
 };
 
-const askHooks = <Tool extends HookTool>(
+const askHooks = async <Tool extends HookTool>(
   request: Extract<HookRequest, { tool: Tool }>,
   signal: AbortSignal,
-): Promise<HookResponse<Tool>> => postApi<HookResponse<Tool>>("/api/hooks", request, { signal });
+): Promise<HookResponse<Tool>> => await postApi<HookResponse<Tool>>("/api/hooks", request, { signal });
 
 export async function describeFootage(
   run: Omit<LabRun, "update" | "brief" | "shots" | "projects">,
@@ -94,7 +95,7 @@ function hookText(hook: Hook): string {
 
 export async function runLab(run: LabRun): Promise<LabResult> {
   const base = await run.editor.snapshot();
-  return cutAndRank(run, base).finally(() => run.editor.restore(base));
+  return await cutAndRank(run, base).finally(async () => await run.editor.restore(base));
 }
 
 async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
@@ -112,8 +113,9 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
     signal,
   );
   const ideas = written.result.status === "drafted" ? written.result.hooks.slice(0, 3) : [];
-  if (!ideas.length)
+  if (!ideas.length) {
     throw new Error("No opening ideas came back. Add the product, audience and offer to the brief.");
+  }
 
   let variants: HookVariant[] = ideas.map((idea, index) => ({
     id: `hook-${index + 1}`,
@@ -137,7 +139,9 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   for (const variant of variants) {
     await editor.restore(base);
     const collect = (event: AgentEvent) => {
-      if (event.type !== "step") return;
+      if (event.type !== "step") {
+        return;
+      }
       patch(variant.id, ({ steps }) => ({
         steps: [...steps.filter((step) => step.id !== event.step.id), event.step],
       }));
@@ -154,7 +158,9 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
       emit: collect,
       finishTool: DESCRIBE,
     }).catch((error: Error) => {
-      if (signal.aborted) throw error;
+      if (signal.aborted) {
+        throw error;
+      }
       failure = error.message;
       return null;
     });
@@ -176,13 +182,16 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   }
 
   const ready = variants.flatMap(({ id, label, hook }) => (hook ? [{ id, label, hook }] : []));
-  if (ready.length < 2)
+  if (ready.length < 2) {
     throw new Error(`Fewer than two openings could be cut, so there is nothing to rank. ${failure}`.trim());
+  }
   const ranked = await askHooks(
     { tool: "rank_hooks", hooks: ready.map(({ hook }) => hook), context: run.brief.slice(0, 2000) },
     signal,
   ).catch((error: Error) => {
-    if (signal.aborted) throw error;
+    if (signal.aborted) {
+      throw error;
+    }
     return error;
   });
   if (ranked instanceof Error) {
@@ -192,7 +201,9 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   const order = [...result.leaderboard].sort((a, b) => b.wins - b.losses - (a.wins - a.losses));
   for (const [place, standing] of order.entries()) {
     const winner = ready[standing.index - 1];
-    if (!winner) continue;
+    if (!winner) {
+      continue;
+    }
     const { wins, ties, losses, inconclusive } = standing;
     patch(winner.id, () => ({
       status: "ranked",
@@ -203,7 +214,7 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
   const rationale = result.comparisons
     .filter((comparison) => comparison.winner !== "inconclusive")
     .map(({ a, b, reasoning }) =>
-      reasoning.replace(/\b[Hh]ooks? #?([AB]|\d)\b/g, (text, ref: string) => {
+      reasoning.replaceAll(/\b[Hh]ooks? #?([AB]|\d)\b/g, (text, ref: string) => {
         const index = ref === "A" ? a : ref === "B" ? b : Number(ref);
         return ready[index - 1]?.label ?? text;
       }),
