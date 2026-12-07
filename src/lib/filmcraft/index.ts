@@ -22,6 +22,22 @@ const waitForWindow = async (host: HTMLIFrameElement): Promise<{ win: Window; ap
 const extensionOf = (type: string): string =>
   type.includes("webm") ? "webm" : type.includes("quicktime") ? "mov" : "mp4";
 
+const painted = (host: HTMLIFrameElement): boolean =>
+  document.visibilityState === "visible" && host.getBoundingClientRect().right > 0;
+
+const shown = (host: HTMLIFrameElement): Promise<void> =>
+  new Promise((resolve) => {
+    const check = () => {
+      if (!painted(host)) return;
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("resize", check);
+      resolve();
+    };
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("resize", check);
+    check();
+  });
+
 export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => {
   const { win, api } = await waitForWindow(host);
   const engine = new Engine(api);
@@ -37,7 +53,18 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
     return result;
   };
 
-  const tidy = (): Promise<void> => tidyWorkspace(engine, host.clientWidth);
+  const tidy = async (): Promise<void> => {
+    for (;;) {
+      const started = painted(host);
+      const failure = await tidyWorkspace(engine, host.clientWidth).then(
+        () => null,
+        (error: Error) => error,
+      );
+      if (failure === null) return;
+      if (!failure.message.includes("did not answer") || (started && painted(host))) throw failure;
+      await shown(host);
+    }
+  };
 
   const undoSteps = async (count: number): Promise<void> => {
     for (let i = 0; i < count; i++) await engine.call("edit.undo", {});
