@@ -1,13 +1,6 @@
 import type { FalSubmitRequest } from "@/lib/contract";
-import { falCancel, falStatus, falSubmit } from "@/lib/server/fal";
-import { HttpError, handle, readJson } from "@/lib/server/http";
-
-function falKey(req: Request): string {
-  const key = req.headers.get("x-fal-key");
-  if (!key)
-    throw new HttpError(401, "Paste your fal.ai key to generate. It is sent in the x-fal-key header.");
-  return key;
-}
+import { falCancel, falKey, falStatus, falSubmit } from "@/lib/server/fal";
+import { handle, readJson } from "@/lib/server/http";
 
 export const POST = handle(async (req) => {
   const key = falKey(req);

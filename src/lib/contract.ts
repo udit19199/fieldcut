@@ -132,9 +132,12 @@ export type LlmResponse = {
 
 export type Hook = { picture: string; on_screen_text: string; speech: string; sound: string };
 
+export type VariationOpening = { id: string; hook: Hook };
+
 export type HookRequest =
   | { tool: "write_hooks"; brief: string; count: 1 | 2 | 3; language: "english" | "hinglish" | "hindi" }
-  | { tool: "rank_hooks"; hooks: Hook[]; context?: string };
+  | { tool: "rank_hooks"; hooks: Hook[]; context?: string }
+  | { tool: "rank_openings"; openings: VariationOpening[]; context?: string };
 
 export type HookTool = HookRequest["tool"];
 
@@ -155,6 +158,23 @@ export type HookStanding = {
 
 export type HookRankResult = { leaderboard: HookStanding[]; comparisons: HookComparison[] };
 
+export type OpeningStanding = {
+  id: string;
+  wins: number;
+  ties: number;
+  losses: number;
+  inconclusive: number;
+};
+
+export type OpeningComparison = {
+  a: string;
+  b: string;
+  winner: "A" | "B" | "tie" | "inconclusive";
+  reasoning: string;
+};
+
+export type OpeningRankResult = { leaderboard: OpeningStanding[]; comparisons: OpeningComparison[] };
+
 export type HookWriteResult =
   | { status: "drafted"; creative_direction: string; hooks: Hook[] }
   | { status: "needs_context"; questions: string[] };
@@ -162,6 +182,7 @@ export type HookWriteResult =
 export type HookResults = {
   write_hooks: HookWriteResult;
   rank_hooks: HookRankResult;
+  rank_openings: OpeningRankResult;
 };
 
 export type HookResponse<Tool extends HookTool = HookTool> = {
@@ -191,9 +212,18 @@ export type GenModel = {
   pricePerImage?: number;
 };
 
-export type FalSubmitRequest = { modelId: string; input: GenInput };
+export type FalSubmitRequest = { modelId: string; input: GenInput; variations?: number };
 
-export type FalSubmitResponse = { requestId: string };
+export type FalSubmitResponse = { requestId: string; requestIds?: string[] };
+
+export type RegenerateRequest = {
+  originalPrompt: string;
+  editSummary: string;
+  referenceImage?: string;
+  durationS: number;
+  aspect: string;
+  resolution: string;
+};
 
 export type FalStatusResponse = {
   status: "queued" | "running" | "done" | "failed";

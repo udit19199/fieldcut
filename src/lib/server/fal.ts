@@ -1,4 +1,11 @@
-import type { FalStatusResponse, FalSubmitRequest, FalSubmitResponse, GenModel } from "@/lib/contract";
+import { randomInt } from "node:crypto";
+import type {
+  FalStatusResponse,
+  FalSubmitRequest,
+  FalSubmitResponse,
+  GenInput,
+  GenModel,
+} from "@/lib/contract";
 import { falInput, MODELS } from "@/lib/models";
 import { fetchJson, HttpError } from "./http";
 
@@ -29,14 +36,33 @@ function findModel(modelId: string): GenModel {
   return model;
 }
 
-export async function falSubmit(req: FalSubmitRequest, key: string): Promise<FalSubmitResponse> {
-  const model = findModel(req.modelId);
+export function falKey(req: Request): string {
+  const key = req.headers.get("x-fal-key");
+  if (!key)
+    throw new HttpError(401, "Paste your fal.ai key to generate. It is sent in the x-fal-key header.");
+  return key;
+}
+
+async function submit(model: GenModel, input: GenInput, key: string, seed?: number): Promise<string> {
+  const body = falInput(model, input);
   const reply = await fetchJson<QueueSubmit>(`${baseUrl()}/${model.endpoint}`, {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Key ${key}` },
-    body: JSON.stringify(falInput(model, req.input)),
+    body: JSON.stringify(seed === undefined ? body : { ...body, seed }),
   });
-  return { requestId: reply.request_id };
+  return reply.request_id;
+}
+
+export async function falSubmit(req: FalSubmitRequest, key: string): Promise<FalSubmitResponse> {
+  const model = findModel(req.modelId);
+  const n = req.variations ?? 1;
+  if (!Number.isInteger(n) || n < 1 || n > 4)
+    throw new HttpError(400, "variations must be a whole number from 1 to 4.");
+  if (n === 1) return { requestId: await submit(model, req.input, key) };
+  const seeds = new Set<number>();
+  while (seeds.size < n) seeds.add(randomInt(2 ** 32));
+  const requestIds = await Promise.all([...seeds].map((seed) => submit(model, req.input, key, seed)));
+  return { requestId: requestIds[0] as string, requestIds };
 }
 
 async function output(model: GenModel, url: string, init: RequestInit): Promise<FalStatusResponse> {

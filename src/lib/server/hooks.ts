@@ -1,16 +1,21 @@
 import type {
+  HookRankResult,
   HookRequest,
   HookResponse,
   HookTool,
   JsonObject,
   JsonSchema,
   ObjectSchema,
+  OpeningRankResult,
+  VariationOpening,
 } from "@/lib/contract";
 import { checked } from "@/lib/filmcraft/args";
 import { fetchJson, HttpError, parseJson } from "./http";
 import { complete } from "./llm";
 
 type HookResult = HookResponse["result"];
+
+type UpstreamRequest = Extract<HookRequest, { tool: "write_hooks" | "rank_hooks" }>;
 
 type TextContent = { type: "text"; text: string };
 
@@ -30,6 +35,14 @@ const object = (properties: Record<string, JsonSchema>): ObjectSchema => ({
   required: Object.keys(properties),
 });
 
+const RANK_SCHEMA: ObjectSchema = object({
+  leaderboard: {
+    type: "array",
+    items: object({ index: count, wins: count, ties: count, losses: count, inconclusive: count }),
+  },
+  comparisons: { type: "array", items: object({ a: count, b: count, winner, reasoning: text }) },
+});
+
 const RESULT_SCHEMAS: Record<HookTool, ObjectSchema> = {
   write_hooks: object({
     status: { type: "string", enum: ["drafted"] },
@@ -40,13 +53,8 @@ const RESULT_SCHEMAS: Record<HookTool, ObjectSchema> = {
       items: object({ picture: text, on_screen_text: text, speech: text, sound: text }),
     },
   }),
-  rank_hooks: object({
-    leaderboard: {
-      type: "array",
-      items: object({ index: count, wins: count, ties: count, losses: count, inconclusive: count }),
-    },
-    comparisons: { type: "array", items: object({ a: count, b: count, winner, reasoning: text }) },
-  }),
+  rank_hooks: RANK_SCHEMA,
+  rank_openings: RANK_SCHEMA,
 };
 
 export const isHookTool = (tool: string): tool is HookTool => Object.hasOwn(RESULT_SCHEMAS, tool);
@@ -54,7 +62,7 @@ export const isHookTool = (tool: string): tool is HookTool => Object.hasOwn(RESU
 const SYSTEM =
   "You judge and write the first three seconds of short-form video ads. Reply with one JSON object and no other text.";
 
-function prompt(req: HookRequest): string {
+function prompt(req: UpstreamRequest): string {
   if (req.tool === "write_hooks") {
     return [
       `Write ${req.count} different hooks in ${req.language} for this brief:`,
@@ -75,7 +83,7 @@ function conclusive(result: HookResult): boolean {
   return !("comparisons" in result) || result.comparisons.some((c) => c.winner !== "inconclusive");
 }
 
-async function viaAttentionGrab({ tool, ...args }: HookRequest): Promise<HookResult> {
+async function viaAttentionGrab({ tool, ...args }: UpstreamRequest): Promise<HookResult> {
   const reply = await fetchJson<ToolsCallReply>(
     process.env.HOOKS_MCP_URL ?? "https://convictionlabs.ai/hook-model/mcp",
     {
@@ -97,7 +105,7 @@ async function viaAttentionGrab({ tool, ...args }: HookRequest): Promise<HookRes
   return structuredContent ?? JSON.parse(message);
 }
 
-async function viaOpenModel(req: HookRequest): Promise<HookResult> {
+async function viaOpenModel(req: UpstreamRequest): Promise<HookResult> {
   const { message } = await complete({
     model: "deepseek-v4.1-flash",
     session: "hooks",
@@ -115,10 +123,33 @@ async function viaOpenModel(req: HookRequest): Promise<HookResult> {
   return result.args;
 }
 
-export async function runHook(req: HookRequest): Promise<HookResponse> {
+function withIds(result: HookRankResult, openings: VariationOpening[]): OpeningRankResult {
+  const idOf = (index: number): string => {
+    const opening = openings[index - 1];
+    if (!opening) throw new HttpError(502, `The ranker numbered opening ${index}, which was not sent.`);
+    return opening.id;
+  };
+  return {
+    leaderboard: result.leaderboard.map(({ index, ...rest }) => ({ id: idOf(index), ...rest })),
+    comparisons: result.comparisons.map(({ a, b, ...rest }) => ({ a: idOf(a), b: idOf(b), ...rest })),
+  };
+}
+
+async function ranked(req: UpstreamRequest): Promise<HookResponse> {
   const remote = await viaAttentionGrab(req)
     .then((result) => (conclusive(result) ? result : null))
     .catch(() => null);
   if (remote) return { ranker: "attentiongrab", result: remote };
   return { ranker: "open-model", result: await viaOpenModel(req) };
+}
+
+export async function runHook(req: HookRequest): Promise<HookResponse> {
+  if (req.tool !== "rank_openings") return ranked(req);
+  const inner: UpstreamRequest = {
+    tool: "rank_hooks",
+    hooks: req.openings.map((opening) => opening.hook),
+    context: req.context,
+  };
+  const reply = await ranked(inner);
+  return { ranker: reply.ranker, result: withIds(reply.result as HookRankResult, req.openings) };
 }

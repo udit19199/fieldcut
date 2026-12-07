@@ -15,7 +15,7 @@
     "start": "next start -p 3210",
     "typecheck": "tsc --noEmit",
     "lint": "biome check src tests scripts",
-    "test": "node --test tests/api.test.mjs tests/api-byok.test.mjs tests/agent.test.mjs tests/filmcraft.test.mjs",
+    "test": "node --test tests/api.test.mjs tests/api-byok.test.mjs tests/loop.test.mjs tests/versions.test.mjs tests/agent.test.mjs tests/filmcraft.test.mjs",
     "test:ui": "node --test tests/ui.test.mjs",
     "test:mcp": "node --test tests/mcp.test.mjs",
     "test:e2e": "E2E=1 node --test tests/e2e/*.e2e.mjs",
