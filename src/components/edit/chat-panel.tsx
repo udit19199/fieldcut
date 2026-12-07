@@ -1,7 +1,7 @@
 "use client";
 
 import { type FormEvent, memo, type RefObject, useCallback, useRef, useState } from "react";
-import { CHAT_MODELS } from "@/lib/chat-models";
+import { CHAT_MODELS, DEFAULT_CHAT_MODEL } from "@/lib/chat-models";
 import type { EditSession } from "@/lib/session";
 import { ChipPopover } from "../create/chip-group";
 import { Hint } from "../hint";
@@ -28,6 +28,28 @@ const MODEL_OPTIONS = CHAT_MODELS.map((model) => ({
   title: model.label,
 }));
 
+function ModelName({ model, session }: { model: EditSession["model"]; session: RefObject<EditSession> }) {
+  const [text, setText] = useState(model);
+  const change = useCallback(
+    (value: string) => {
+      setText(value);
+      session.current.setModel(value.trim() || DEFAULT_CHAT_MODEL);
+    },
+    [session],
+  );
+  return (
+    <input
+      aria-label="Model"
+      value={text}
+      onChange={(event) => change(event.target.value)}
+      placeholder={DEFAULT_CHAT_MODEL}
+      spellCheck={false}
+      autoComplete="off"
+      className="h-8 w-36 shrink-0 rounded-md border border-line bg-surface px-2.5 text-meta text-text outline-none placeholder:text-faint hover:border-line-strong focus-visible:outline-2 focus-visible:outline-accent"
+    />
+  );
+}
+
 const ModelTools = memo(function ModelTools({
   model,
   userKey,
@@ -44,10 +66,22 @@ const ModelTools = memo(function ModelTools({
     },
     [session],
   );
-  const setUserKey = useCallback((next: string) => session.current.setUserKey(next), [session]);
+  const setUserKey = useCallback(
+    (next: string) => {
+      session.current.setUserKey(next);
+      if (!next && !CHAT_MODELS.some((entry) => entry.id === session.current.model)) {
+        session.current.setModel(DEFAULT_CHAT_MODEL);
+      }
+    },
+    [session],
+  );
   return (
     <>
-      <Segmented label="Model" value={model} options={MODEL_OPTIONS} onChange={setModel} />
+      {userKey ? (
+        <ModelName model={model} session={session} />
+      ) : (
+        <Segmented label="Model" value={model} options={MODEL_OPTIONS} onChange={setModel} />
+      )}
       <ChipPopover
         align="end"
         label={userKey ? "Own model key saved" : "Use your own model key"}

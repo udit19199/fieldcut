@@ -9,7 +9,12 @@ const SITE_DAILY = 3000;
 
 export const POST = handle(async (req) => {
   const body = await readJson<LlmRequest>(req, 4_000_000);
-  if (!CHAT_MODELS.some((model) => model.id === body.model)) throw new HttpError(400, "Unknown model.");
+  if (body.userKey) {
+    if (typeof body.model !== "string" || body.model.trim() === "")
+      throw new HttpError(400, "Unknown model.");
+  } else if (!CHAT_MODELS.some((model) => model.id === body.model)) {
+    throw new HttpError(400, "Unknown model.");
+  }
   if (!editorRequest(body)) throw new HttpError(400, "This endpoint only runs the Fieldcut editor agent.");
   if (body.userKey) return complete(body);
   if (!takeDaily("llm", visitorIp(req), VISITOR_DAILY)) {

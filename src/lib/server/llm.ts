@@ -53,10 +53,8 @@ export function editorRequest({ messages, tools }: LlmRequest): boolean {
   return TOOL_SETS.includes(set) && (set !== NO_TOOLS || messages.length === 1);
 }
 
-const FALLBACK: Record<ModelId, ModelId> = {
-  "deepseek-v4.1-flash": "glm-5.3-flash",
-  "glm-5.3-flash": "deepseek-v4.1-flash",
-};
+const fallbackOf = (model: ModelId): ModelId =>
+  model === "glm-5.3-flash" ? "deepseek-v4.1-flash" : "glm-5.3-flash";
 
 async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<LlmResponse> {
   const base = process.env.OPENCODE_BASE_URL ?? "https://opencode.ai/inference/go/openai/v1";
@@ -100,10 +98,15 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
 
 export async function complete(req: LlmRequest): Promise<LlmResponse> {
   const key = req.userKey ?? String(process.env.OPENCODE_API_KEY);
+  if (req.userKey) {
+    return callModel(req, req.model, key).catch((error: Error) => {
+      throw new HttpError(error instanceof HttpError ? error.status : 502, FAILED);
+    });
+  }
   return callModel(req, req.model, key)
     .catch((error: Error) => {
       if (!(error instanceof HttpError && (error.status === 429 || error.status >= 500))) throw error;
-      return callModel(req, FALLBACK[req.model], key);
+      return callModel(req, fallbackOf(req.model), key);
     })
     .catch((error: Error) => {
       throw new HttpError(error instanceof HttpError ? error.status : 502, FAILED);

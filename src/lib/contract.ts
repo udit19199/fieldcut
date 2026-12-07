@@ -104,7 +104,7 @@ export interface Editor {
   undo(): Promise<TimelineState>;
 }
 
-export type ModelId = "deepseek-v4.1-flash" | "glm-5.3-flash";
+export type ModelId = "deepseek-v4.1-flash" | "glm-5.3-flash" | (string & {});
 
 export type ChatMessage =
   | { role: "system"; content: string }
