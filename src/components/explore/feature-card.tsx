@@ -9,14 +9,14 @@ import { button } from "../ui";
 function autoplay(element: HTMLVideoElement) {
   const id = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ? 0
-    : requestIdleCallback(() => element.setAttribute("src", "/samples/car-fragrance.mp4"), { timeout: 1500 });
+    : window.setTimeout(() => element.setAttribute("src", "/samples/car-fragrance.mp4"), 1500);
   const observer = new IntersectionObserver(([entry]) => {
     if (entry?.isIntersecting) element.play().catch(() => undefined);
     else element.pause();
   });
   observer.observe(element);
   return () => {
-    cancelIdleCallback(id);
+    window.clearTimeout(id);
     observer.disconnect();
   };
 }
