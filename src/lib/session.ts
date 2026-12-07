@@ -3,7 +3,7 @@
 import { createLocalStorage } from "@ui-sdk/core";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import { type RestoredRun, readRun, saveRun } from "@/components/edit/saved-run";
-import { type AgentEvent, runAgent } from "./agent";
+import { type AgentEvent, frameDataUrl, runAgent } from "./agent";
 import { type AgentLink, createAgentLink } from "./agent-link";
 import type {
   AgentStep,
@@ -17,6 +17,7 @@ import type {
 } from "./contract";
 import { createEditor } from "./filmcraft";
 import { type LabResult, runLab } from "./hooklab";
+import { createVersions, type EditEntry, type VersionNode } from "./versions";
 
 type Range = { startS: number; endS: number } | null;
 
@@ -62,6 +63,8 @@ export type EditSession = {
   exportUrl: string | null;
   exportProgress: number | null;
   exportMp4(): void;
+  versions(): VersionNode[];
+  referenceFrame(): Promise<string>;
   link: SessionLink;
   agent: AgentLink;
 };
@@ -71,6 +74,8 @@ type SampleFacts = { brief: string; shots: { start: number; end: number; descrip
 const keyStore = createLocalStorage("fieldcut.opencode-key");
 
 const readKey = () => keyStore.get() ?? "";
+
+const REFERENCE_EDGE = 1280;
 
 const IDS = ["id", "clip", "fromClip", "toClip"];
 
@@ -116,6 +121,13 @@ export function useEditSession(): EditSession {
     return gate;
   });
   const [agent] = useState(() => createAgentLink(() => selfRef.current as EditSession));
+  const [lineage] = useState(() => createVersions());
+
+  const referenceFrame = useCallback(async () => {
+    const editor = editorRef.current;
+    if (!editor) throw new Error("The editor has not started yet.");
+    return frameDataUrl(await editor.frame(0), REFERENCE_EDGE);
+  }, []);
 
   const frameRef = useCallback(
     (frame: HTMLIFrameElement) => {
@@ -265,12 +277,13 @@ export function useEditSession(): EditSession {
           .join("\n");
       }
       loadedRef.current = shape(await editor.load(next));
+      lineage.add("load", next.name);
       clipRef.current = next;
       setClip(next);
       setOriginalUrl(URL.createObjectURL(next.blob));
       setSavedRun(await readRun(next.id, projectsRef.current));
     },
-    [setBrief],
+    [setBrief, lineage],
   );
 
   const loadClip = useCallback(
@@ -289,6 +302,19 @@ export function useEditSession(): EditSession {
         setExportUrl(null);
         const was = shape(await editor.inspect());
         historyRef.current.push({ project: await editor.snapshot(), text });
+        const edits: EditEntry[] = [];
+        const editing = new Set(editor.tools.map((tool) => tool.name));
+        const emit = (event: AgentEvent) => {
+          if (event.type === "step" && event.step.status === "ok" && editing.has(event.step.tool)) {
+            edits.push({
+              tool: event.step.tool,
+              args: event.step.args,
+              instruction: text,
+              at: Date.now(),
+            });
+          }
+          onEvent(event);
+        };
         await runAgent({
           editor,
           instruction: text,
@@ -298,13 +324,14 @@ export function useEditSession(): EditSession {
           context: shotsRef.current ? `Shots in the source video:\n${shotsRef.current}` : "",
           maxTurns: 14,
           signal,
-          emit: onEvent,
+          emit,
         }).finally(async () => {
           if (shape(await editor.inspect()) === was) historyRef.current.pop();
+          else lineage.add("edit", text, edits);
         });
       });
     },
-    [model, userKey, onEvent, push, work],
+    [model, userKey, onEvent, push, work, lineage],
   );
 
   const lab = useCallback(
@@ -358,8 +385,9 @@ export function useEditSession(): EditSession {
         setExportUrl(null);
         historyRef.current.push({ project: await editor.snapshot(), text: `Use ${label}` });
         await editor.restore(project);
+        lineage.add("variant", label);
       }),
-    [work],
+    [work, lineage],
   );
 
   const exportRange = useCallback(
@@ -429,6 +457,8 @@ export function useEditSession(): EditSession {
     exportUrl,
     exportProgress,
     exportMp4,
+    versions: () => lineage.nodes(),
+    referenceFrame,
     link: {
       editor: () => editorRef.current,
       busy: () => busyRef.current,
