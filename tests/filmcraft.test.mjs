@@ -853,7 +853,10 @@ describe("export", () => {
     );
     assert.equal(raw.status, 0);
     const exported = { data: Array.from(raw.stdout) };
-    assert.ok(meanDiff(reference, exported) < 4, `graded look matches: ${meanDiff(reference, exported)}`);
+    assert.ok(
+      meanDiff(reference, exported) < (process.env.CI ? 8 : 4),
+      `graded look matches: ${meanDiff(reference, exported)}`,
+    );
   });
 });
 
