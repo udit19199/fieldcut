@@ -16,8 +16,8 @@ const UNCHECKED = "border-transparent text-muted";
 
 export const Segmented = island<SegmentedProps>(
   async () => await import("./segmented-view"),
-  ({ label, value, options }) => (
-    <div role="radiogroup" aria-label={label} className={FACE}>
+  ({ value, options }) => (
+    <div aria-hidden="true" className={FACE}>
       {options.map((option) => (
         <span key={option.value} className={`${ITEM} ${option.value === value ? CHECKED : UNCHECKED}`}>
           {option.label}
