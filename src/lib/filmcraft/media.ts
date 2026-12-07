@@ -1,16 +1,4 @@
 import {
-  ALL_FORMATS,
-  BlobSource,
-  BufferTarget,
-  CanvasSource,
-  EncodedAudioPacketSource,
-  EncodedPacketSink,
-  Input,
-  Mp4OutputFormat,
-  Output,
-  QUALITY_HIGH,
-} from "mediabunny";
-import {
   type Engine,
   effectParam,
   floatValue,
@@ -217,6 +205,18 @@ export const exportMp4 = async (
   range: { startS: number; endS: number } | null,
   onProgress: (fraction: number) => void,
 ): Promise<Blob> => {
+  const {
+    ALL_FORMATS,
+    BlobSource,
+    BufferTarget,
+    CanvasSource,
+    EncodedAudioPacketSource,
+    EncodedPacketSink,
+    Input,
+    Mp4OutputFormat,
+    Output,
+    QUALITY_HIGH,
+  } = await import("mediabunny");
   const s = await e.sequence();
   const fps = frameRate(s);
   const duration = s.duration / TICKS_PER_SECOND;
