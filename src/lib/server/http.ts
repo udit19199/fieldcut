@@ -28,7 +28,10 @@ export const handle =
   (req: Request): Promise<Response> =>
     run(req).then(
       (body) => Response.json(body),
-      (error: Error) => fail(error instanceof HttpError ? error.status : 502, error.message),
+      (error: Error) => {
+        if (error instanceof HttpError) return fail(error.status, error.message);
+        return fail(502, "The request failed.");
+      },
     );
 
 export function parseJson<T>(text: string): T | undefined {
