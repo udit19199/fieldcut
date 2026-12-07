@@ -26,6 +26,15 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - React: load `vercel-react-best-practices` for data fetching or bundle size, `vercel-composition-patterns` when a component's props multiply.
 - Controls: use the components from ui-sdk.dev (`@ui-sdk/react`) instead of custom code. Load `ui-sdk` before building or changing any menu, popover, dialog, tabs, list or other interactive control.
 
+### Craft
+- Geometry: one radius system everywhere (inner = outer − padding); never mix sharp and rounded on one surface. Fewer elements, not smaller ones. Optical alignment over math.
+- Detail: images get a 1px inset outline at ~10% opacity, not a border; `-webkit-font-smoothing: antialiased` on dark; `tabular-nums` for changing numbers and right-aligned numeric columns.
+- Colour: monochrome plus exactly one accent (`#d1fe17`): primary action, active state, one data emphasis. Nothing else.
+- Motion: animate only `transform` and `opacity`, never `width`, `height`, `padding` or `margin`. UI motion under 300ms: press 100–160ms, tooltips 125–200ms, dropdowns 150–250ms, modals 200–500ms. Custom easings only, never `ease-in`; `--ease-out: cubic-bezier(0.23, 1, 0.32, 1)`.
+- Press: every pressable gets `:active { transform: scale(0.97) }` (disabled excluded). Entrances start at `scale(0.95)` + opacity 0, never `scale(0)`. Popovers scale from their trigger; modals stay centred.
+- Hover: styles only inside `@media (hover: hover) and (pointer: fine)`. Transitions, not keyframes, for anything toggleable; never block input mid-animation. Respect `prefers-reduced-motion`: drop movement, keep opacity.
+- Review: report UI findings as a markdown table `| Before | After | Why |`, never prose lists. Reuse existing easings, radii and shadows before inventing values.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
