@@ -1,6 +1,6 @@
 import type { JsonObject } from "./contract";
 
-type VersionKind = "load" | "variant" | "edit";
+export type VersionKind = "load" | "variant" | "edit";
 
 export type EditEntry = {
   tool: string;
