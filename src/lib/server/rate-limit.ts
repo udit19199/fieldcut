@@ -21,10 +21,8 @@ const bump = db.prepare(
 const clear = db.prepare("DELETE FROM daily WHERE day <> ?");
 const used = db.prepare("SELECT used FROM daily WHERE bucket = ? AND id = ? AND day = ?");
 const count = db.prepare("SELECT COUNT(*) AS n FROM daily");
-const trim = db.prepare("DELETE FROM daily WHERE rowid IN (SELECT rowid FROM daily ORDER BY rowid LIMIT ?)");
 const MAX_ROWS = 200_000;
 let countedDay = "";
-let writes = 0;
 
 function headerIp(req: Request): string | null {
   const direct = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip");
@@ -84,14 +82,15 @@ function today(): string {
 }
 
 function take(bucket: string, id: string, limit: number): boolean {
-  const row = bump.get(bucket, id, today()) as { used: number } | undefined;
-  writes += 1;
-  if (writes % 1000 === 0) {
+  const day = today();
+  const existing = used.get(bucket, id, day) as { used: number } | undefined;
+  if (!existing && id !== "site") {
     const { n } = count.get() as { n: number };
-    if (n > MAX_ROWS) {
-      trim.run(n - MAX_ROWS + 10_000);
+    if (n >= MAX_ROWS) {
+      return false;
     }
   }
+  const row = bump.get(bucket, id, day) as { used: number } | undefined;
   return (row?.used ?? 1) <= limit;
 }
 
