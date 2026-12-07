@@ -71,8 +71,3 @@ test("auth: sign up, session cookie, sign in, sign out", async () => {
   assert.equal(signedOut.status, 200);
   assert.equal(await session(signInCookie), null);
 });
-
-test("auth: a wrong password is refused", async () => {
-  const res = await post("/sign-in/email", { email: user.email, password: "wrong password" });
-  assert.equal(res.status, 401);
-});

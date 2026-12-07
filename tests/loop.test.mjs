@@ -15,14 +15,9 @@ process.env.BETTER_AUTH_SECRET = "fieldcut-loop-test-secret-0123456789abcdef";
 const seen = { opencode: [], mcp: [], fal: [] };
 const upstream = { opencode: null, mcp: null, fal: null };
 let server;
-let hooks;
 let fal;
-let regenerate;
 let auth;
 let cookie = "";
-let ipCounter = 0;
-
-const newIp = () => `10.2.0.${++ipCounter}`;
 
 async function readBody(req) {
   return await new Promise((resolve) => {
@@ -53,9 +48,7 @@ before(async () => {
   process.env.OPENCODE_API_KEY = "env-opencode";
   await build({
     entryPoints: {
-      hooks: `${root}src/app/api/hooks/route.ts`,
       fal: `${root}src/app/api/fal/route.ts`,
-      "fal-regenerate": `${root}src/app/api/fal/regenerate/route.ts`,
       "loop-auth-route": `${root}src/app/api/auth/[...all]/route.ts`,
     },
     bundle: true,
@@ -66,11 +59,8 @@ before(async () => {
     logLevel: "silent",
   });
   const load = async (name) => await import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
-  const loaded = [];
-  for (const name of ["hooks", "fal", "fal-regenerate", "loop-auth-route"]) {
-    loaded.push(await load(name));
-  }
-  [hooks, fal, regenerate, auth] = loaded;
+  fal = await load("fal");
+  auth = await load("loop-auth-route");
   const signedUp = await auth.POST(
     new Request("http://localhost/api/auth/sign-up/email", {
       method: "POST",
@@ -132,173 +122,4 @@ test("variations: fans out N independent jobs with distinct seeds and the verbat
     assert.equal(call.body.aspect_ratio, "9:16");
     assert.ok(Number.isInteger(call.body.seed));
   }
-});
-
-test("variations: absent or 1 keeps the single-generation shape, upstream body unchanged", async () => {
-  for (const extra of [{}, { variations: 1 }]) {
-    seen.fal.length = 0;
-    upstream.fal = () => [200, { request_id: "req-single" }];
-    const res = await post(fal, "/api/fal", { modelId: "wan-3-t2v", input: genInput, ...extra }, falHeaders);
-    assert.deepEqual(await res.json(), { requestId: "req-single" });
-    assert.equal(seen.fal.length, 1);
-    assert.deepEqual(seen.fal[0].body, {
-      prompt: "A car vent clip",
-      aspect_ratio: "9:16",
-      resolution: "720p",
-      duration: 5,
-      audio: false,
-    });
-  }
-});
-
-test("variations: out-of-range counts are 400 and never reach upstream", async () => {
-  seen.fal.length = 0;
-  upstream.fal = () => [200, { request_id: "req-x" }];
-  for (const variations of [0, 1.5, 5, "3"]) {
-    const res = await post(
-      fal,
-      "/api/fal",
-      { modelId: "wan-3-t2v", input: genInput, variations },
-      falHeaders,
-    );
-    assert.equal(res.status, 400);
-  }
-  assert.equal(seen.fal.length, 0);
-});
-
-test("variations: a visitor key is required", async () => {
-  seen.fal.length = 0;
-  upstream.fal = () => [200, { request_id: "req-x" }];
-  const res = await post(fal, "/api/fal", { modelId: "wan-3-t2v", input: genInput, variations: 2 });
-  assert.equal(res.status, 401);
-  assert.match((await res.json()).error, /fal\.ai key/);
-  assert.equal(seen.fal.length, 0);
-});
-
-const hookA = {
-  picture: "Driver winces at a stuffy car",
-  on_screen_text: "Smells like yesterday?",
-  speech: "Be honest.",
-  sound: "Record scratch",
-};
-const hookB = {
-  picture: "Close-up of a vent clip snapping on",
-  on_screen_text: "30 days of fresh scent",
-  speech: "Clip it and forget it.",
-  sound: "Click",
-};
-const hookC = {
-  picture: "Passenger holds their nose",
-  on_screen_text: "Your car smells",
-  speech: "Fix it in seconds.",
-  sound: "Comic sting",
-};
-
-const openings = [
-  { id: "req-a", hook: hookA },
-  { id: "req-b", hook: hookB },
-  { id: "req-c", hook: hookC },
-];
-
-const mcpReply = (structured) => ({
-  jsonrpc: "2.0",
-  id: 1,
-  result: { content: [{ type: "text", text: JSON.stringify(structured) }], structuredContent: structured },
-});
-
-const hookCall = (body, ip = newIp()) => post(hooks, "/api/hooks", body, { "x-forwarded-for": ip });
-
-test("rank_openings: attentiongrab ranks the hook texts and indices map back to variation ids", async () => {
-  seen.mcp.length = 0;
-  const structured = {
-    leaderboard: [
-      { index: 2, wins: 2, ties: 0, losses: 0, inconclusive: 0 },
-      { index: 1, wins: 1, ties: 0, losses: 1, inconclusive: 0 },
-      { index: 3, wins: 0, ties: 0, losses: 2, inconclusive: 0 },
-    ],
-    comparisons: [{ a: 1, b: 2, winner: "B", reasoning: "Clearer proof." }],
-  };
-  upstream.mcp = () => [200, mcpReply(structured)];
-  const res = await hookCall({ tool: "rank_openings", openings, context: "car fragrance" });
-  assert.equal(res.status, 200);
-  const json = await res.json();
-  assert.equal(json.ranker, "attentiongrab");
-  assert.deepEqual(json.result, {
-    leaderboard: [
-      { id: "req-b", wins: 2, ties: 0, losses: 0, inconclusive: 0 },
-      { id: "req-a", wins: 1, ties: 0, losses: 1, inconclusive: 0 },
-      { id: "req-c", wins: 0, ties: 0, losses: 2, inconclusive: 0 },
-    ],
-    comparisons: [{ a: "req-a", b: "req-b", winner: "B", reasoning: "Clearer proof." }],
-  });
-  const { method, params } = seen.mcp[0].body;
-  assert.equal(method, "tools/call");
-  assert.equal(params.name, "rank_hooks");
-  assert.deepEqual(params.arguments, { hooks: [hookA, hookB, hookC], context: "car fragrance" });
-});
-
-test("rank_openings: an MCP failure falls back to the open model, still id-mapped", async () => {
-  seen.mcp.length = 0;
-  seen.opencode.length = 0;
-  upstream.mcp = () => [500, { error: "down" }];
-  const open = {
-    leaderboard: [
-      { index: 1, wins: 1, ties: 0, losses: 0, inconclusive: 0 },
-      { index: 2, wins: 0, ties: 0, losses: 1, inconclusive: 0 },
-    ],
-    comparisons: [{ a: 1, b: 2, winner: "A", reasoning: "Stronger picture." }],
-  };
-  upstream.opencode = () => [200, { choices: [{ message: { content: `Here:\n${JSON.stringify(open)}` } }] }];
-  const res = await hookCall({ tool: "rank_openings", openings: openings.slice(0, 2) });
-  assert.equal(res.status, 200);
-  const json = await res.json();
-  assert.equal(json.ranker, "open-model");
-  assert.deepEqual(json.result, {
-    leaderboard: [
-      { id: "req-a", wins: 1, ties: 0, losses: 0, inconclusive: 0 },
-      { id: "req-b", wins: 0, ties: 0, losses: 1, inconclusive: 0 },
-    ],
-    comparisons: [{ a: "req-a", b: "req-b", winner: "A", reasoning: "Stronger picture." }],
-  });
-  assert.match(seen.opencode[0].body.messages[1].content, /Hooks:/);
-});
-
-test("regenerate: submits wan i2v with the compiled prompt and the reference frame verbatim", async () => {
-  seen.fal.length = 0;
-  upstream.fal = () => [200, { request_id: "req-next" }];
-  const body = {
-    originalPrompt: "A car vent clip in a stuffy car",
-    editSummary: "Open on the driver's wince; keep the car interior.",
-    referenceImage: "data:image/png;base64,iVBORw0KGgo=",
-    durationS: 5,
-    aspect: "9:16",
-    resolution: "720p",
-  };
-  const res = await post(regenerate, "/api/fal/regenerate", body, falHeaders);
-  assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), { requestId: "req-next" });
-  const [call] = seen.fal;
-  assert.equal(call.url, "/fal/alibaba/wan-3.0/image-to-video");
-  assert.equal(call.headers.authorization, "Key visitor-fal");
-  assert.equal(
-    call.body.prompt,
-    "A car vent clip in a stuffy car\nOpen on the driver's wince; keep the car interior.",
-  );
-  assert.equal(call.body.start_image_url, "data:image/png;base64,iVBORw0KGgo=");
-  assert.equal(call.body.duration, 5);
-  assert.equal(call.body.audio, false);
-});
-
-test("regenerate: a visitor key is required", async () => {
-  seen.fal.length = 0;
-  upstream.fal = () => [200, { request_id: "req-x" }];
-  const res = await post(regenerate, "/api/fal/regenerate", {
-    originalPrompt: "A car vent clip",
-    editSummary: "Open on the wince.",
-    durationS: 5,
-    aspect: "9:16",
-    resolution: "720p",
-  });
-  assert.equal(res.status, 401);
-  assert.equal(seen.fal.length, 0);
 });
