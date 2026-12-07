@@ -213,35 +213,6 @@
   font-weight: 600;
 }
 
-.pages {
-  display: flex;
-  gap: 16px;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  color: #6f6a62;
-}
-
-.pages > span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  transition: color var(--duration) ease;
-}
-
-.pages > [data-current] {
-  color: #f5f3ef;
-}
-
-.pages > [data-current]::before {
-  content: "";
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--color-accent);
-}
-
 .body {
   position: relative;
   min-height: 0;

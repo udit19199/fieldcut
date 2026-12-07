@@ -15,7 +15,6 @@ const EDIT = "Bigger moon, and add some birds";
 const CHIPS = ["PixVerse V6", "5s", "16:9", "720p"];
 const TAKES = [0, 1, 2] as const;
 const PICKED = 1;
-const PAGES = ["explore", "create", "edit", "library"];
 const INTRO_SCREENS = 1.8;
 const SMOOTHING_MS = 90;
 
@@ -214,7 +213,6 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
   const sent = p >= 0.78;
   const edit = Number(ease(seg(p, 0.8, 0.88)).toFixed(2));
   const done = p >= 0.92;
-  const page = toEdit > 0.5 ? "edit" : "create";
   const flight =
     boxes && !reduced && toEdit > 0 && toEdit < 1
       ? {
@@ -273,13 +271,6 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
             <div ref={picture} className={styles.window}>
               <div className={styles.bar} aria-hidden="true">
                 <span>Fieldcut</span>
-                <span className={styles.pages}>
-                  {PAGES.map((name) => (
-                    <span key={name} data-current={name === page ? "" : undefined}>
-                      {name}
-                    </span>
-                  ))}
-                </span>
               </div>
               <div ref={body} className={styles.body}>
                 <div
@@ -420,7 +411,7 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
                 className={styles.poster}
                 style={{ opacity: enabled ? seg(intro, 0.84, 0.93) * (1 - seg(p, 0.004, 0.04)) : 0 }}
               >
-                <Scene take={PICKED} edit={1} />
+                <Scene take={PICKED} />
               </div>
             </div>
           </div>
