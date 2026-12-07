@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 import { PHASE_PRODUCTION_BUILD, PHASE_PRODUCTION_SERVER } from "next/constants";
 
-import { filmcraftAssets, PACKED, packFilmcraft } from "./src/app/filmcraft-assets";
+import { filmcraftAssets, PACKED, packFilmcraft } from "./src/lib/server/filmcraft-assets";
 
 const dev = process.env.NODE_ENV === "development";
 const falUpstream = process.env.FAL_BASE_URL ? ` ${new URL(process.env.FAL_BASE_URL).origin}` : "";
