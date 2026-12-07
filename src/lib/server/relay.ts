@@ -105,6 +105,10 @@ function memoryStore() {
       }
     },
 
+    known(session: string): boolean {
+      return entries.has(session);
+    },
+
     connected(session: string): boolean {
       const found = entries.get(session);
       if (!found) {

@@ -2,7 +2,14 @@ import { CHAT_MODELS } from "@/lib/chat-models";
 import { requireSession } from "@/lib/server/auth";
 import { assertSameOrigin, HttpError, handle, readJson } from "@/lib/server/http";
 import { complete, editorRequest } from "@/lib/server/llm";
-import { retryAfterSeconds, takeDaily, takeSiteDaily, visitorIp } from "@/lib/server/rate-limit";
+import {
+  dailyAvailable,
+  retryAfterSeconds,
+  siteAvailable,
+  takeDaily,
+  takeSiteDaily,
+  visitorIp,
+} from "@/lib/server/rate-limit";
 import { checkLlmRequest } from "@/lib/server/validate";
 
 const VISITOR_DAILY = 150;
@@ -36,7 +43,22 @@ export const POST = handle(async (req) => {
   if (body.userKey) {
     return await complete(body);
   }
-  if (!takeDaily("llm", visitorIp(req), VISITOR_DAILY) || !takeDaily("llm:user", user.id, USER_DAILY)) {
+  const ip = visitorIp(req);
+  if (!dailyAvailable("llm", ip, VISITOR_DAILY) || !dailyAvailable("llm:user", user.id, USER_DAILY)) {
+    throw new HttpError(
+      429,
+      `Daily limit of ${VISITOR_DAILY} requests reached. Paste your own OpenCode Go key to keep going.`,
+      { "retry-after": String(retryAfterSeconds()) },
+    );
+  }
+  if (!siteAvailable("llm", SITE_DAILY)) {
+    throw new HttpError(
+      429,
+      "The free model budget for today is used up. Paste your own OpenCode Go key to keep going.",
+      { "retry-after": String(retryAfterSeconds()) },
+    );
+  }
+  if (!takeDaily("llm", ip, VISITOR_DAILY) || !takeDaily("llm:user", user.id, USER_DAILY)) {
     throw new HttpError(
       429,
       `Daily limit of ${VISITOR_DAILY} requests reached. Paste your own OpenCode Go key to keep going.`,

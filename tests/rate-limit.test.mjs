@@ -19,9 +19,8 @@ await build({
   logLevel: "silent",
 });
 
-const { visitorIp, takeDaily, takeSiteDaily, retryAfterSeconds } = await import(
-  pathToFileURL(`${root}tests/.out/rate.js`).href
-);
+const { visitorIp, dailyAvailable, takeDaily, takeSiteDaily, siteAvailable, retryAfterSeconds } =
+  await import(pathToFileURL(`${root}tests/.out/rate.js`).href);
 
 const request = (headers) => new Request("http://localhost/api/llm", { headers });
 
@@ -39,9 +38,12 @@ test("rate limit: trusts Cloudflare and the proxy edge, not the leftmost XFF", (
 test("rate limit: counters are durable and independent", () => {
   assert.equal(takeDaily("test", "203.0.113.7", 1), true);
   assert.equal(takeDaily("test", "203.0.113.7", 1), false);
+  assert.equal(dailyAvailable("test", "203.0.113.7", 1), false);
   assert.equal(takeDaily("test", "198.51.100.8", 1), true);
+  assert.equal(siteAvailable("test", 2), true);
   assert.equal(takeSiteDaily("test", 2), true);
   assert.equal(takeSiteDaily("test", 2), true);
+  assert.equal(siteAvailable("test", 2), false);
   assert.equal(takeSiteDaily("test", 2), false);
   const retry = retryAfterSeconds();
   assert.ok(retry >= 1 && retry <= 86_400);

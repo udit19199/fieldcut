@@ -19,6 +19,7 @@ const bump = db.prepare(
   "INSERT INTO daily (bucket, id, day, used) VALUES (?, ?, ?, 1) ON CONFLICT(bucket, id, day) DO UPDATE SET used = used + 1 RETURNING used",
 );
 const clear = db.prepare("DELETE FROM daily WHERE day <> ?");
+const used = db.prepare("SELECT used FROM daily WHERE bucket = ? AND id = ? AND day = ?");
 const count = db.prepare("SELECT COUNT(*) AS n FROM daily");
 const trim = db.prepare("DELETE FROM daily WHERE rowid IN (SELECT rowid FROM daily ORDER BY rowid LIMIT ?)");
 const MAX_ROWS = 200_000;
@@ -96,6 +97,19 @@ function take(bucket: string, id: string, limit: number): boolean {
 
 export function takeDaily(bucket: string, id: string, limit: number): boolean {
   return take(bucket, id, limit);
+}
+
+function available(bucket: string, id: string, limit: number): boolean {
+  const row = used.get(bucket, id, today()) as { used: number } | undefined;
+  return (row?.used ?? 0) < limit;
+}
+
+export function dailyAvailable(bucket: string, id: string, limit: number): boolean {
+  return available(bucket, id, limit);
+}
+
+export function siteAvailable(bucket: string, limit: number): boolean {
+  return available(bucket, "site", limit);
 }
 
 export function takeSiteDaily(bucket: string, limit: number): boolean {

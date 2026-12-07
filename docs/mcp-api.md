@@ -135,7 +135,7 @@ Invalid tool arguments are tool execution errors, so the model can correct them:
 ## Limits
 
 - 600 editor tool calls per link per UTC day. `open_editor`, `server/discover` and `tools/list` are not counted.
-- 8 open links per account; the oldest idle link is replaced.
+- 8 open links per account; the oldest idle link is replaced. An account can create 100 new links per UTC day.
 - 256,000-byte request body.
 - Tool timeouts: 15–18 s for reads and edits, 60 s for `jobs_wait`, 120 s for `command_batch`, `export_video` and `cut_hooks`.
 - The relay is per process: a restart drops connected tabs, which reconnect. The daily counters are SQLite-backed and survive a restart.
