@@ -25,15 +25,19 @@ Rules distilled from Udit's reviews. Each rule is strict; the why lets you exten
 - Why: index labels and numbered tabs read like a dense internal codebase, not a consumer product.
 
 ## Colour
-- Monochrome base with exactly ONE accent, used sparingly: primary action, active state, one data emphasis. Amber was the direction he liked; green came later.
+- Monochrome base with exactly ONE accent, used sparingly: primary action, active state, one data emphasis. The accent is Higgsfield's green (`#d1fe17`, sampled from higgsfield.ai) - never amber, never an invented lime.
 - Never introduce other colourful elements into the monochrome UI.
 - Why: stray colour in a black-and-white UI looks like a mistake; the single accent makes the important thing obvious.
+
+## Shell
+- One 48px top nav. No sidebar, no About page, no search or command palette.
 
 ## Scale
 - One consistent scale for nav items, tabs, headings, buttons, chips and media frames. Audit all of them, not only the one you changed.
 - It must feel like a consumer product, not a dense internal tool.
 
 ## Working with his feedback
+- An approved artifact - a mockup file or screenshot he signed off - is the spec: port it faithfully (layout, type, spacing, copy) and pin its path in the brief. Never re-derive, restructure or "improve" an approved design.
 - Once a screen is approved, keep its structure. Apply only the requested design-language change, and check `git diff` before reworking a page.
 - A pinned detail applies everywhere and to every subagent: paste his words into the brief and require the subagent to read this skill.
 - Edge cases (empty, error, no key, loading, ranking unavailable) are handled in place, inline and only when relevant. No new screens, tabs or permanent chrome for them.
