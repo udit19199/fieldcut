@@ -8,3 +8,4 @@ spike
 *.tsbuildinfo
 next-env.d.ts
 tests/.out
+.DS_Store

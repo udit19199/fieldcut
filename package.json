@@ -1,9 +1,9 @@
 {
   "name": "fieldcut",
   "version": "0.1.0",
-  "private": true,
   "description": "A video studio where an open-weight model edits your video in FilmCraft, in the browser, and an MCP server lets outside agents drive the same editor.",
   "license": "MIT",
+  "packageManager": "pnpm@11.5.0",
   "type": "module",
   "engines": {
     "node": ">=22",
