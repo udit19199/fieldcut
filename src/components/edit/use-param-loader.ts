@@ -1,5 +1,5 @@
 import { useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { Clip } from "@/lib/contract";
 import { getClip } from "@/lib/library";
 import type { EditSession } from "@/lib/session";
@@ -31,20 +31,31 @@ export function useParamLoader(session: EditSession, cut: () => void) {
   const [name, setName] = useState(
     sample ? "the sample advert" : gallery ? "the gallery source clip" : "your clip",
   );
+  const [incoming, setIncoming] = useState<string | null>(null);
   const latest = useRef(session);
   latest.current = session;
   const started = useRef<Opening | null>(null);
   const cutting = useRef(false);
+
+  const shown = useRef<string | null>(null);
+
+  function show(url: string | null) {
+    if (shown.current) URL.revokeObjectURL(shown.current);
+    shown.current = url;
+    setIncoming(url);
+  }
 
   async function load(next: Opening) {
     started.current = next;
     setOpening(next);
     try {
       const clip = await next.source();
+      if (started.current !== next) return;
       if (!clip) {
         setError("That clip is not in this browser's library.");
         return;
       }
+      show(clip.blob.type.startsWith("video/") ? URL.createObjectURL(clip.blob) : null);
       if (!(await latest.current.loadClip(clip))) return;
       if (lab && !cutting.current) {
         cutting.current = true;
@@ -53,7 +64,10 @@ export function useParamLoader(session: EditSession, cut: () => void) {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : String(failure));
     } finally {
-      setOpening(null);
+      if (started.current === next) {
+        setOpening(null);
+        show(null);
+      }
     }
   }
 
@@ -63,15 +77,24 @@ export function useParamLoader(session: EditSession, cut: () => void) {
     load({ source });
   }
 
+  const resume = useEffectEvent(() => {
+    if (opening && started.current !== opening) load(opening);
+  });
+  const leave = useEffectEvent(() => {
+    if (shown.current) URL.revokeObjectURL(shown.current);
+  });
+  useEffect(() => {
+    resume();
+    return () => leave();
+  }, []);
+
   return {
     tab: lab ? "hooks" : tab,
     error,
     draft,
     opening,
+    incoming,
     name,
-    start() {
-      if (opening && started.current !== opening) load(opening);
-    },
     open(clip: Clip) {
       open(async () => clip, clip.name);
     },

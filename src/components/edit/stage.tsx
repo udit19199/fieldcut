@@ -1,6 +1,6 @@
 "use client";
 
-import type { ComponentProps, SyntheticEvent } from "react";
+import type { ComponentProps } from "react";
 import { frameChrome } from "@/lib/filmcraft/workspace";
 import type { EditSession } from "@/lib/session";
 import { island } from "../island";
@@ -8,6 +8,7 @@ import type { Warmth } from "../shell/warm";
 import { useHydrated } from "../store";
 import { type Boot, BootCard, StageSkeleton } from "./editor-boot";
 import type { EmptyEditor as EmptyEditorView } from "./empty-editor";
+import { IncomingClip } from "./incoming-clip";
 import { PhonePreview } from "./phone-preview";
 import { holdFrameFocus } from "./use-frame-focus";
 import type { useParamLoader } from "./use-param-loader";
@@ -46,12 +47,8 @@ export function Stage({
 }) {
   const framed = useHydrated() && warm.state !== "loading";
 
-  function onFrameLoad(event: SyntheticEvent<HTMLIFrameElement>) {
-    holdFrameFocus(event);
-    loader.start();
-  }
-
   const booted = boot.phase === "ready";
+  const incoming = boot.phase === "failed" ? null : loader.incoming;
   const megabytes = Math.round(warm.total / 1e6);
   const bootLine = booted
     ? null
@@ -67,7 +64,7 @@ export function Stage({
         tabIndex={-1}
         data-editor
         src={framed ? FRAME_SRC : undefined}
-        onLoad={framed ? onFrameLoad : undefined}
+        onLoad={framed ? holdFrameFocus : undefined}
         allow="fullscreen; clipboard-read; clipboard-write"
         className="absolute top-0 -left-[9999px] h-[720px] w-[1280px] border-0 bg-[#1b1c1f] lg:-top-(--chrome-top) lg:left-0 lg:h-[calc(100%+var(--chrome-top)+var(--chrome-bottom))] lg:w-full"
       />
@@ -81,7 +78,8 @@ export function Stage({
           />
         </div>
       )}
-      {!showEmpty && (!booted || opening) && (
+      {!showEmpty && incoming && <IncomingClip url={incoming} boot={boot} />}
+      {!showEmpty && !incoming && (!booted || opening) && (
         <div className="relative flex aspect-video items-center justify-center overflow-hidden lg:absolute lg:inset-0 lg:z-10 lg:aspect-auto">
           <StageSkeleton />
           <BootCard
