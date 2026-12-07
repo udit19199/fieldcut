@@ -34,6 +34,10 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - Press: every pressable gets `:active { transform: scale(0.97) }` (disabled excluded). Entrances start at `scale(0.95)` + opacity 0, never `scale(0)`. Popovers scale from their trigger; modals stay centred.
 - Hover: styles only inside `@media (hover: hover) and (pointer: fine)`. Transitions, not keyframes, for anything toggleable; never block input mid-animation. Respect `prefers-reduced-motion`: drop movement, keep opacity.
 - Review: report UI findings as a markdown table `| Before | After | Why |`, never prose lists. Reuse existing easings, radii and shadows before inventing values.
+- System over asset: define the visual language as rules (geometry, density, spacing) and generate variations from it; tune until one converges. Reference existing components of the same kind before inventing a new one.
+- Sketch before code: settle the concept in plain words or on paper first. Never ask an agent to invent the concept from scratch; the designer owns taste and the final pick.
+- Iterate comparatively: each pass says what is wrong and in which direction ("too wide", "denser", "less angular"), never "make it better".
+- Static first, then motion: get the still composition right, then animate the shortest seamless loop with smooth timing and quick fades; optimize the final asset (fps, duration, size).
 
 <!-- BEGIN:nextjs-agent-rules -->
 
