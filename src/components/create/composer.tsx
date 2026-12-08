@@ -150,7 +150,10 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           <ChipMenu
             label="Duration"
             display={`${input.durationS}s`}
-            options={model.durations.map((seconds) => ({ value: seconds, label: `${seconds} seconds` }))}
+            options={model.durations.map((seconds) => ({
+              value: seconds,
+              label: seconds === 1 ? "1 second" : `${seconds} seconds`,
+            }))}
             value={input.durationS}
             onChange={(durationS) => {
               update({ durationS });

@@ -23,8 +23,20 @@ export const settings = createStore<Settings>({
 });
 
 settings.subscribe(() => {
+  const value = settings.get();
+  if (window.location.pathname === "/create") {
+    const params = new URLSearchParams(window.location.search);
+    params.set("model", value.modelId);
+    params.set("duration", String(value.durationS));
+    params.set("aspect", value.aspect);
+    params.set("resolution", value.resolution);
+    const search = `?${params}`;
+    if (search !== window.location.search) {
+      window.history.replaceState(null, "", search);
+    }
+  }
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(settings.get()));
+    localStorage.setItem(STORE_KEY, JSON.stringify(value));
   } catch {
     return;
   }
@@ -52,7 +64,7 @@ function restoreSettings(params: URLSearchParams) {
   if (params.get("resolution")) {
     fromUrl.resolution = params.get("resolution") ?? undefined;
   }
-  settings.set((value) => ({ ...value, ...saved, ...fromUrl }));
+  settings.set((value) => normalize({ ...value, ...saved, ...fromUrl }));
 }
 
 export function recreate(item: GalleryItem) {
@@ -67,12 +79,26 @@ export function recreate(item: GalleryItem) {
   }));
 }
 
-if (typeof window !== "undefined") {
-  restoreSettings(new URLSearchParams(window.location.search));
-}
-
 function choose<T>(options: T[], preferred: T, fallback: T): T {
   return options.includes(preferred) ? preferred : (options[0] ?? fallback);
+}
+
+function normalize(value: Settings): Settings {
+  const model = MODELS.find((entry) => entry.id === value.modelId) ?? MODELS[0];
+  const pick = <T>(options: T[], preferred: T, initial: T): T =>
+    options.includes(preferred) ? preferred : choose(options, initial, preferred);
+  const { durationS, aspect, resolution } = settings.initial;
+  return {
+    ...value,
+    modelId: model.id,
+    durationS: pick(model.durations, value.durationS, durationS),
+    aspect: pick(model.aspects, value.aspect, aspect),
+    resolution: pick(model.resolutions, value.resolution, resolution),
+  };
+}
+
+if (typeof window !== "undefined") {
+  restoreSettings(new URLSearchParams(window.location.search));
 }
 
 export function resolve(value: Settings): { model: GenModel; input: GenInput } {
