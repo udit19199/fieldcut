@@ -22,21 +22,25 @@ export const settings = createStore<Settings>({
   presetId: null,
 });
 
-settings.subscribe(() => {
+export function syncUrl() {
   const value = settings.get();
+  const params = new URLSearchParams(window.location.search);
+  params.set("model", value.modelId);
+  params.set("duration", String(value.durationS));
+  params.set("aspect", value.aspect);
+  params.set("resolution", value.resolution);
+  const search = `?${params}`;
+  if (search !== window.location.search) {
+    window.history.replaceState(null, "", search);
+  }
+}
+
+settings.subscribe(() => {
   if (window.location.pathname === "/create") {
-    const params = new URLSearchParams(window.location.search);
-    params.set("model", value.modelId);
-    params.set("duration", String(value.durationS));
-    params.set("aspect", value.aspect);
-    params.set("resolution", value.resolution);
-    const search = `?${params}`;
-    if (search !== window.location.search) {
-      window.history.replaceState(null, "", search);
-    }
+    syncUrl();
   }
   try {
-    localStorage.setItem(STORE_KEY, JSON.stringify(value));
+    localStorage.setItem(STORE_KEY, JSON.stringify(settings.get()));
   } catch {
     return;
   }
@@ -69,14 +73,16 @@ function restoreSettings(params: URLSearchParams) {
 
 export function recreate(item: GalleryItem) {
   const match = MODELS.find((candidate) => candidate.id === item.model || candidate.label === item.model);
-  settings.set((value) => ({
-    ...value,
-    prompt: item.prompt,
-    aspect: item.aspect,
-    durationS: item.durationS,
-    presetId: null,
-    modelId: match?.id ?? value.modelId,
-  }));
+  settings.set((value) =>
+    normalize({
+      ...value,
+      prompt: item.prompt,
+      aspect: item.aspect,
+      durationS: item.durationS,
+      presetId: null,
+      modelId: match?.id ?? value.modelId,
+    }),
+  );
 }
 
 function choose<T>(options: T[], preferred: T, fallback: T): T {

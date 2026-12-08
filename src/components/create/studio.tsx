@@ -1,12 +1,14 @@
 "use client";
 
+import { useEffect } from "react";
+
 import { IntentLink } from "@/components/shell/intent-link";
 import { useHydrated, useStore } from "@/lib/store";
 
 import { Feed } from "../media/feed";
 import { useFalKey } from "./composer";
 import { Dock } from "./dock";
-import { settings } from "./settings";
+import { settings, syncUrl } from "./settings";
 import { isActive, jobs } from "./use-generation";
 
 const STARTERS = [
@@ -51,6 +53,7 @@ function Empty() {
 }
 
 export function Studio() {
+  useEffect(syncUrl, []);
   const all = useStore(jobs);
   const active = all.filter(isActive).length;
   const failed = all.length - active;
