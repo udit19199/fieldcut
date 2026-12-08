@@ -54,6 +54,20 @@ From the 6 Dec design brief; tokens live in `src/app/globals.css`.
 - Keyboard: ⌘K command menu; shortcuts shown next to actions; a visible `:focus-visible` ring.
 - Never: `transition: all`, `scale(0)` entrances, `ease-in`, centred spinners as a loading state, placeholder copy, taglines that explain a confusing layout.
 
+## Positioning
+
+From Reddit and X research on Higgsfield and AI video, 8 Dec 2026. User claims are anecdotes, not verified.
+
+- Niche: "never start over". Generate cheap drafts, pick one, fix it by asking in words; regenerate only a broken span. Compete on ease of use, not on model count, camera presets, AI actors or a CapCut-style timeline.
+- Who: anyone making short videos (social posts, ads, product and launch clips), including non-creative solo builders who want an idea done for them.
+- Pain we answer: rerolling 3–5+ times per usable clip, credits burned on failed or near-miss takes, expiring credits and fake "unlimited" queues, and Higgsfield's 39–267% markup over source model prices.
+- Edit-by-prompt tools (Runway Aleph, Higgsfield Editing Room, Luma Modify) are seen as unreliable on camera and motion changes, faces, hands and small text. Reliability is the gap.
+- Cost-effective without saying so: low-res drafts, full quality only for the keeper; the agent writes the shot prompt; hook ranking helps pick; plain edits (trim, speed, zoom, text, grade, fade, aspect) never call a video model.
+- Editable generation: short 3–6s shots on the timeline; store each shot's prompt, model, seed and first and last frames; no text baked into pixels (titles and captions are editor layers); audio on its own track; reference images for consistent subjects; generate wide, reframe to 9:16 and 1:1.
+- Models: video models only make footage that cannot be filmed (hooks, mood shots). Product UI comes from real screenshots or recordings, never generated. Edits are planned by cheap LLMs (`deepseek-v4.1-flash`, `glm-5.3-flash`) calling editor tools.
+- Build order: cheap drafts, then free edits, then partial regenerate of a short span with matched boundary frames, shipped only once it is seamless.
+- Competitors for "point at a URL or repo, get a video": Creatify, Topview, Higgsfield Click to Ad, HeyGen, Pippit (shop ads); cizle, iArt, ngram, Poko, saasclips, ClickCast (SaaS launches). A local mode that captures `localhost` or a screen recording is an open gap.
+
 ## MCP notes
 
 `docs/mcp-api.md` is the contract. When changing it:
