@@ -101,20 +101,31 @@
   color: #8c8c8c;
 }
 
-.links a {
+.links a,
+.links button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
   gap: 2px;
   padding: 0 2px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   transition:
     color var(--duration) ease,
+    opacity var(--duration) var(--ease-out),
     transform var(--duration-press) var(--ease-out);
 }
 
-.links a:active {
+.links a:active,
+.links button:not([data-pending], [data-disabled]):active {
   transform: scale(0.97);
+}
+
+.links button[data-pending],
+.links button[data-disabled] {
+  opacity: 0.6;
 }
 
 .links svg {
@@ -123,7 +134,8 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .links a:hover {
+  .links a:hover,
+  .links button:hover {
     color: #fff;
   }
 }

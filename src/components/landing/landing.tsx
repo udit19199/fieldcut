@@ -1,10 +1,11 @@
 import { IntentLink } from "@/components/shell/intent-link";
+import { SignOut } from "@/components/shell/sign-out";
 
 import { Demo } from "./demo";
 
 import styles from "./landing.module.css";
 
-export function Landing() {
+export function Landing({ signedIn }: { signedIn: boolean }) {
   return (
     <div className={`${styles.page} landing`}>
       <Demo
@@ -31,10 +32,16 @@ export function Landing() {
                   />
                 </svg>
               </a>
-              <a href="/signin">Sign in</a>
-              <a href="/signup" className={styles.up}>
-                Sign up
-              </a>
+              {signedIn ? (
+                <SignOut>Sign out</SignOut>
+              ) : (
+                <>
+                  <a href="/signin">Sign in</a>
+                  <a href="/signup" className={styles.up}>
+                    Sign up
+                  </a>
+                </>
+              )}
             </div>
           </nav>
         }

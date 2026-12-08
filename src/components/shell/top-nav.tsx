@@ -6,6 +6,7 @@ import { useStore } from "@/lib/store";
 
 import { isActive, jobs } from "../create/use-generation";
 import { IntentLink } from "./intent-link";
+import { SignOut } from "./sign-out";
 
 interface Entry {
   key: string;
@@ -34,11 +35,14 @@ function Pending() {
   return <span className="text-tag text-accent tnum font-mono">{count}</span>;
 }
 
-export function TopNav() {
+const IDLE = "text-muted hover:bg-hover hover:text-text";
+
+export function TopNav({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
   if (pathname === "/") {
     return null;
   }
+  const onAuthPage = pathname === "/signin" || pathname === "/signup";
   return (
     <nav
       aria-label="Main"
@@ -58,13 +62,25 @@ export function TopNav() {
               key={entry.key}
               href={entry.href}
               aria-current={entry.current ? "page" : undefined}
-              className={`${LINK} ${entry.current ? "text-text" : "text-muted hover:bg-hover hover:text-text"}`}
+              className={`${LINK} ${entry.current ? "text-text" : IDLE}`}
             >
               {entry.current && <span aria-hidden="true" className="bg-accent size-1 rounded-full" />}
               {entry.label}
               {entry.key === "create" && <Pending />}
             </IntentLink>
           ))}
+          {signedIn ? (
+            <SignOut
+              className={`${LINK} ${IDLE} cursor-pointer data-disabled:opacity-60 data-pending:opacity-60`}
+            >
+              sign out
+            </SignOut>
+          ) : null}
+          {!(signedIn || onAuthPage) && (
+            <IntentLink href="/signin" className={`${LINK} ${IDLE}`}>
+              sign in
+            </IntentLink>
+          )}
         </div>
       </div>
     </nav>

@@ -7,6 +7,7 @@ import { PromptShortcut } from "@/components/shell/prompt-shortcut";
 import { SkipLink } from "@/components/shell/skip-link";
 import { Toaster } from "@/components/shell/toasts";
 import { TopNav } from "@/components/shell/top-nav";
+import { getPageSession } from "@/lib/server/page-auth";
 
 import "./globals.css";
 
@@ -28,12 +29,13 @@ export const viewport: Viewport = {
   colorScheme: "dark",
 };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const session = await getPageSession();
   return (
     <html lang="en" className={mono.variable}>
       <body className="bg-bg text-text min-h-dvh">
         <SkipLink />
-        <TopNav />
+        <TopNav signedIn={session !== null} />
         <main id="content" tabIndex={-1} className="min-h-[calc(100dvh-var(--nav))]">
           {children}
         </main>

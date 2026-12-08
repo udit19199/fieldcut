@@ -72,6 +72,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
       setPending(false);
     } else {
       router.push(mode === "signin" ? nextPath() : "/");
+      router.refresh();
     }
   }
 
