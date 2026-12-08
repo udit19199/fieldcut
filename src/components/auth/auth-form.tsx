@@ -6,20 +6,13 @@ import type { FormEvent } from "react";
 import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
+import { safeNext } from "@/lib/safe-next";
 
 import { button, field } from "../ui";
 
 const value = (data: FormData, name: string) => String(data.get(name) ?? "");
 
-const nextPath = () => {
-  const next = new URLSearchParams(window.location.search).get("next");
-  const safe =
-    next?.startsWith("/") === true &&
-    !next.startsWith("//") &&
-    !next.includes("\\") &&
-    ![...next].some((char) => char.charCodeAt(0) < 32);
-  return safe ? (next as string) : "/";
-};
+const nextPath = () => safeNext(new URLSearchParams(window.location.search).get("next"));
 
 const COPY = {
   signup: {
