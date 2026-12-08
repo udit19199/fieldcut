@@ -38,6 +38,15 @@ Rules distilled from Udit's reviews. Each rule is strict; the why lets you exten
 - One consistent scale for nav items, tabs, headings, buttons, chips and media frames. Audit all of them, not only the one you changed.
 - It must feel like a consumer product, not a dense internal tool.
 
+## Landing page
+- Never a hero that is a headline plus a text box: it reads like a newsletter sign-up. The first screen shows the product working.
+- Dark mode only. Flat illustration, no gradients, no real photos, no laptop or phone mock-ups, no framed column lines.
+- Angular: radii 4px or less, tight padding.
+- Story: generate several options, pick one, then iterate by asking in words with the editor window there too. Edits shown must be real editor tools (trim, speed, zoom, grade, text, fade, aspect).
+- Examples are what people really make with AI (social posts, explainers), positioned for exploring ideas; never promise features that do not exist yet.
+- Motion follows the scroll, not autoplay; nothing pre-filled that sits idle waiting.
+- Why: he rejected each of these in the Dec 2026 landing reviews.
+
 ## Working with his feedback
 - An approved artifact - a mockup file or screenshot he signed off - is the spec: port it faithfully (layout, type, spacing, copy) and pin its path in the brief. Never re-derive, restructure or "improve" an approved design.
 - Once a screen is approved, keep its structure. Apply only the requested design-language change, and check `git diff` before reworking a page.
