@@ -1,7 +1,7 @@
 import { requireSession } from "@/lib/server/auth";
 import { fail, foreignOrigin, HttpError } from "@/lib/server/http";
 import { retryAfterSeconds, takeDaily } from "@/lib/server/rate-limit";
-import { RelayLimitError, relay, SESSION_PATTERN } from "@/lib/server/relay";
+import { RelayForeignError, RelayLimitError, relay, SESSION_PATTERN } from "@/lib/server/relay";
 
 export const maxDuration = 60;
 
@@ -34,6 +34,9 @@ export async function GET(req: Request, ctx: RouteContext<"/api/relay/[session]/
     const poll = await relay.next(session, user.id, waitMs, req.signal);
     return Response.json(poll, { headers: { "cache-control": "no-store" } });
   } catch (error) {
+    if (error instanceof RelayForeignError) {
+      return fail(404, "Unknown link.");
+    }
     if (error instanceof RelayLimitError) {
       return fail(429, error.message, { "retry-after": "60" });
     }

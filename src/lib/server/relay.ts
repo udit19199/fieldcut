@@ -10,6 +10,8 @@ export const SESSION_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
 
 export class RelayLimitError extends Error {}
 
+export class RelayForeignError extends Error {}
+
 interface Entry {
   seenAt: number;
   touchedAt: number;
@@ -68,6 +70,9 @@ function memoryStore() {
     const now = Date.now();
     const known = entries.get(session);
     if (known) {
+      if (known.owner !== null && known.owner !== owner) {
+        throw new RelayForeignError();
+      }
       known.owner ??= owner;
       known.touchedAt = now;
       entries.delete(session);
@@ -210,9 +215,9 @@ function memoryStore() {
       });
     },
 
-    resolve(session: string, id: string, outcome: RelayOutcome) {
+    resolve(session: string, id: string, outcome: RelayOutcome, owner: string) {
       const found = entries.get(session);
-      if (!found) {
+      if (!found || (found.owner !== null && found.owner !== owner)) {
         return;
       }
       found.seenAt = Date.now();

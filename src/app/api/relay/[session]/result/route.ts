@@ -12,8 +12,9 @@ export async function POST(
   if (foreignOrigin(req)) {
     return fail(403, "Origin not allowed.");
   }
+  let user: { id: string };
   try {
-    await requireSession(req);
+    ({ user } = await requireSession(req));
   } catch (error) {
     if (error instanceof HttpError) {
       return fail(error.status, error.message);
@@ -51,6 +52,6 @@ export async function POST(
     }
     throw error;
   }
-  relay.resolve(session, parsed.id, parsed.outcome);
+  relay.resolve(session, parsed.id, parsed.outcome, user.id);
   return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
 }

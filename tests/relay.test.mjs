@@ -16,7 +16,9 @@ await build({
   logLevel: "silent",
 });
 
-const { relay, RelayLimitError } = await import(pathToFileURL(`${root}tests/.out/relay.js`).href);
+const { relay, RelayForeignError, RelayLimitError } = await import(
+  pathToFileURL(`${root}tests/.out/relay.js`).href
+);
 
 const token = (n) => `${n}`.padEnd(32, "a");
 
@@ -24,7 +26,7 @@ test("relay: hello and resolve never create a session", () => {
   const unknown = token("hello");
   relay.hello(unknown, "agent");
   assert.equal(relay.connected(unknown), false);
-  relay.resolve(unknown, "command", { ok: false, error: "nope" });
+  relay.resolve(unknown, "command", { ok: false, error: "nope" }, "agent");
   assert.equal(relay.connected(unknown), false);
 });
 
@@ -58,4 +60,14 @@ test("relay: an account is capped at eight open links", async () => {
     controller.abort();
   }
   await Promise.allSettled(polls);
+});
+
+test("relay: a link belongs to the account that first polled it", async () => {
+  const session = token("owned");
+  await relay.next(session, "owner", 1, new AbortController().signal);
+  await assert.rejects(relay.next(session, "other", 1, new AbortController().signal), RelayForeignError);
+  assert.deepEqual(await relay.next(session, "owner", 1, new AbortController().signal), {
+    command: null,
+    client: null,
+  });
 });
