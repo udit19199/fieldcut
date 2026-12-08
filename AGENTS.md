@@ -67,6 +67,21 @@ From Reddit and X research on Higgsfield and AI video, 8 Dec 2026. User claims a
 - Models: video models only make footage that cannot be filmed (hooks, mood shots). Product UI comes from real screenshots or recordings, never generated. Edits are planned by cheap LLMs (`deepseek-v4.1-flash`, `glm-5.3-flash`) calling editor tools.
 - Build order: cheap drafts, then free edits, then partial regenerate of a short span with matched boundary frames, shipped only once it is seamless.
 - Competitors for "point at a URL or repo, get a video": Creatify, Topview, Higgsfield Click to Ad, HeyGen, Pippit (shop ads); cizle, iArt, ngram, Poko, saasclips, ClickCast (SaaS launches). A local mode that captures `localhost` or a screen recording is an open gap.
+- What people make with AI video (Arcade survey of 243 US marketers, July 2026): social posts 87%, brand story 67%, product demo 58%, paid ads 49%; 52% say editing and fixing details is hard. Edits that recur across types: captions, a shorter cut, punch-in, aspect change.
+- Higgsfield's draw: camera and lens presets instead of prompt craft, realistic people (Soul), many models in one app, an MCP. Its pain: billing, retries, queues, UI clutter, paid hype. Do not fight it on its strengths.
+- What a user may ask for and still get honestly: only edits the editor really performs, and only content a video model can make from text or a reference image. Never promise product research or reading a site until it exists.
+- Candidate v1 (undecided): local capture or a URL, then three short concepts to pick from, then a draft built from real screenshots plus one or two generated shots, then change by asking, then export 9:16 and 16:9.
+
+### Landing page
+
+- Rules live in the `fieldcut-design` skill ("Landing page"): dark only, flat illustration, no gradients, photos or device mock-ups, angular, scroll-driven, never a headline plus a text box.
+- Story to tell: a prompt gives several options with hook scores, the user picks one, it opens in the editor, the user asks for changes, the agent applies real edits visibly in the player and on the timeline, the user can also drag a handle by hand, then export.
+- Tagline candidates: "Generate it. Then just say what to change." and "Get it right without starting over."
+
+### Open questions
+
+- Prices: "Product surface" puts the credit cost on Generate, a 7 Dec decision removed prices from the UI, and research favours showing cost and wait before a run. Undecided; settle it before changing either.
+- A side-by-side test of Higgsfield's Editing Room against Fieldcut on the same request is proposed; it spends Higgsfield credits, so it needs the owner's yes.
 
 ## MCP notes
 
