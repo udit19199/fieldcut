@@ -47,7 +47,7 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 
 From the 6 Dec design brief; tokens live in `src/app/globals.css`.
 
-- Shell: a persistent 56px rail plus a full-bleed canvas, never a centred container with a top bar.
+- Shell: one 48px top nav (`top-nav.tsx`) over a full-bleed canvas; no sidebar or rail.
 - Composer: docked bottom centre, max 760px, inline chips for model, duration, aspect, resolution, count and audio; the credit cost sits on the Generate button; settings persist in the URL; ⌘/Ctrl+Enter submits.
 - Cards: poster at rest; hover plays and scrubs the clip muted (fine pointers only); title and model meta below the card; actions on hover; pending tiles keep a finished card's footprint and morph in place (queued, generating, done, failed with retry).
 - States: skeletons mirror the card and appear after 200ms; empty states teach one next action; errors say how to fix; every action answers within a frame (pending, toast).
@@ -81,6 +81,7 @@ From Reddit and X research on Higgsfield and AI video, 8 Dec 2026. User claims a
 ### Open questions
 
 - Prices: "Product surface" puts the credit cost on Generate, a 7 Dec decision removed prices from the UI, and research favours showing cost and wait before a run. Undecided; settle it before changing either.
+- ⌘K: "Product surface" and the code keep a command menu, but the design skill says no command palette, and nothing on screen opens it since the rail was dropped. Keep it hidden, add a trigger, or remove it.
 - A side-by-side test of Higgsfield's Editing Room against Fieldcut on the same request is proposed; it spends Higgsfield credits, so it needs the owner's yes.
 
 ## MCP notes
