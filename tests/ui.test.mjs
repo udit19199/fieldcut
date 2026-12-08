@@ -49,3 +49,32 @@ test("edit?sample loads the sample ad into the editor and the export is availabl
   assert.deepEqual(errors, []);
   assert.equal(disabled, false);
 });
+
+test("export MP4 adds no frame downloads, and FilmCraft's own saves still download", async () => {
+  const { context, page, errors } = await open("desktop", "/edit?sample=car-fragrance", {
+    acceptDownloads: true,
+  });
+  const downloads = [];
+  page.on("download", (download) => downloads.push(download.suggestedFilename()));
+  await page.getByText("car-fragrance.mp4").first().waitFor({ timeout: 120_000 });
+  await page.waitForTimeout(2500);
+  await page.getByRole("tab", { name: "Export" }).click();
+  await page.getByRole("button", { name: "Export MP4" }).click();
+  await page.getByText(/Export ready/).waitFor({ timeout: 180_000 });
+  const link = await page.getByRole("link", { name: /Download/ }).count();
+  const exported = [...downloads];
+  const editor = page.frames().find((frame) => frame.url().includes("/filmcraft/"));
+  const saved = page.waitForEvent("download");
+  await editor.evaluate(() => {
+    for (const name of ["s999.jpg", "my-cut.mp4"]) {
+      parent.postMessage({ type: "filmcraft:save", name, saveAs: false, bytes: new ArrayBuffer(4) }, "*");
+    }
+  });
+  await saved;
+  await page.waitForTimeout(500);
+  await context.close();
+  assert.deepEqual(errors, []);
+  assert.deepEqual(exported, []);
+  assert.equal(link, 1);
+  assert.deepEqual(downloads, ["my-cut.mp4"]);
+});
