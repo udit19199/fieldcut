@@ -16,7 +16,7 @@ import { IconSearch } from "@/components/ui/icons";
 
 import { kbd } from "../ui";
 import type { Command as Entry } from "./commands";
-import { focusPrompt, PAGE_COMMANDS } from "./commands";
+import { focusPrompt, PAGE_COMMANDS, promptField } from "./commands";
 
 const BASE: Entry[] = [
   { id: "go-explore", label: "Explore", group: "Go to", href: "/explore" },
@@ -56,7 +56,10 @@ export default function CommandPalette({
   onOpenChange(open: boolean): void;
 }) {
   const router = useRouter();
-  const all = [...(PAGE_COMMANDS[usePathname()] ?? []), ...BASE];
+  const all = [
+    ...(PAGE_COMMANDS[usePathname()] ?? []),
+    ...BASE.filter((entry) => entry.id !== "prompt" || promptField() !== null),
+  ];
 
   function run(id: string) {
     const entry = all.find((candidate) => candidate.id === id);
