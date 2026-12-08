@@ -15,7 +15,7 @@ export class RelayForeignError extends Error {}
 interface Entry {
   seenAt: number;
   touchedAt: number;
-  owner: string | null;
+  owner: string;
   client: string | null;
   queue: RelayCommand[];
   waiter: ((command: RelayCommand | null) => void) | null;
@@ -70,10 +70,9 @@ function memoryStore() {
     const now = Date.now();
     const known = entries.get(session);
     if (known) {
-      if (known.owner !== null && known.owner !== owner) {
+      if (known.owner !== owner) {
         throw new RelayForeignError();
       }
-      known.owner ??= owner;
       known.touchedAt = now;
       entries.delete(session);
       entries.set(session, known);
@@ -217,7 +216,7 @@ function memoryStore() {
 
     resolve(session: string, id: string, outcome: RelayOutcome, owner: string) {
       const found = entries.get(session);
-      if (!found || (found.owner !== null && found.owner !== owner)) {
+      if (found?.owner !== owner) {
         return;
       }
       found.seenAt = Date.now();
