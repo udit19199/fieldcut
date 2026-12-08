@@ -16,7 +16,7 @@ import type {
   ModelId,
   TimelineState,
 } from "./contract";
-import { createEditor } from "./filmcraft";
+import { createEditor, forwardSaves } from "./filmcraft";
 import type { LabResult } from "./hooklab";
 import { runLab } from "./hooklab";
 import type { RestoredRun } from "./saved-run";
@@ -145,6 +145,7 @@ export function useEditSession(): EditSession {
   const frameRef = useCallback(
     (frame: HTMLIFrameElement) => {
       let live = true;
+      const stopSaves = forwardSaves(frame);
       createEditor(frame).then(
         (editor) => {
           if (!live) {
@@ -164,6 +165,7 @@ export function useEditSession(): EditSession {
       );
       return () => {
         live = false;
+        stopSaves();
         abortRef.current?.abort();
         agent.stop();
       };

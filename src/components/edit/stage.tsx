@@ -21,7 +21,7 @@ const EmptyEditor = island<ComponentProps<typeof EmptyEditorView>>(
   () => <div className="bg-bg min-h-full" />,
 );
 
-const FRAME_SRC = "/filmcraft/index.html?empty&fresh&norecover&nowebcodecs";
+const FRAME_SRC = "/filmcraft/index.html?empty&fresh&norecover&nowebcodecs&host=parent";
 
 function trackChrome(element: HTMLDivElement) {
   const observer = new ResizeObserver(() => {

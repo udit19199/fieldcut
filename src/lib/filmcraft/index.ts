@@ -44,6 +44,40 @@ const shown = async (host: HTMLIFrameElement): Promise<void> =>
     check();
   });
 
+const INTERNAL_FILES = /^(s\d+\.jpg|frame\.png|a\.m4a|grade\.cube|snapshot\.fcproj)$/;
+
+interface SaveMessage {
+  type: "filmcraft:save";
+  name: string;
+  bytes: ArrayBuffer;
+}
+
+export const forwardSaves = (host: HTMLIFrameElement): (() => void) => {
+  const onMessage = (event: MessageEvent<Partial<SaveMessage> | null>) => {
+    const { type, name, bytes } = event.data ?? {};
+    if (
+      event.source !== host.contentWindow ||
+      type !== "filmcraft:save" ||
+      !name ||
+      !bytes ||
+      INTERNAL_FILES.test(name)
+    ) {
+      return;
+    }
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([bytes]));
+    link.download = name;
+    link.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(link.href);
+    });
+  };
+  window.addEventListener("message", onMessage);
+  return () => {
+    window.removeEventListener("message", onMessage);
+  };
+};
+
 export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => {
   const { win, api } = await waitForWindow(host);
   const engine = new Engine(api);
