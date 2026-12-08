@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en" class="pre">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldcut · Hero</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0908;--surface:#131211;--raised:#1b1a18;--line:#2d2b28;--strong:#4a4642;--text:#f5f3ef;--muted:#9b968e;--faint:#6f6a62;--accent:#d1fe17;--out:cubic-bezier(.23,1,.32,1);--mono:"Geist Mono",ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg)}
+body{color:var(--text);font-family:Geist,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.pre body{visibility:hidden}
+nav{position:absolute;inset:0 0 auto;z-index:30;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px}
+.word{font-weight:600;font-size:17px;letter-spacing:-.02em}
+.links{display:flex;gap:28px}.links a{color:var(--muted);transition:color 160ms}.links a.up{color:var(--text)}
+@media (hover:hover) and (pointer:fine){.links a:hover{color:var(--text)}}
+.btn{display:inline-flex;align-items:center;height:40px;padding:0 18px;border-radius:4px;background:var(--text);color:var(--bg);font-size:14px;font-weight:500;white-space:nowrap;transition:transform 140ms var(--out)}
+.btn:active{transform:scale(.97)}
+.ghost{color:var(--muted);font-size:14px}
+.hero{position:relative;height:100vh;min-height:640px;display:flex;flex-direction:column;padding-top:56px;overflow:hidden}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:32px;padding:40px 48px 32px;flex-wrap:wrap}
+h1{font-size:clamp(38px,5vw,68px);font-weight:500;letter-spacing:-.045em;line-height:1}
+h1 span{display:block}h1 span+span{color:var(--faint)}
+.row{display:flex;align-items:center;gap:24px}
+.stage{position:relative;flex:1;min-height:360px}
+.ask{position:absolute;left:0;top:0;display:flex;align-items:center;gap:12px;height:56px;padding:0 8px 0 20px;border-radius:6px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 24px 48px -24px rgba(0,0,0,.8);font-size:16px;will-change:transform,opacity}
+.ask p{flex:1;white-space:nowrap;overflow:hidden}
+.ask p:empty::before{content:"Describe a video";color:var(--faint)}
+.caret{display:inline-block;width:1.5px;height:18px;background:var(--text);vertical-align:-3px;margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.send{width:40px;height:40px;border-radius:4px;background:var(--accent);display:grid;place-items:center;color:var(--bg);flex:none;will-change:transform}
+.send svg{width:16px;height:16px}
+.tile{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;background:var(--surface);will-change:transform,opacity}
+.tile .es{position:absolute;inset:0}
+.tile::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 var(--ring,1px) var(--ringc,rgba(255,255,255,.1));pointer-events:none}
+.lab{position:absolute;left:0;top:0;font-size:13px;color:var(--muted);white-space:nowrap;will-change:transform,opacity}
+.cursor{position:absolute;left:0;top:0;z-index:8;width:22px;height:22px;pointer-events:none;will-change:transform,opacity;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+.chip,.req,.say{position:absolute;left:0;top:0;z-index:6;display:flex;align-items:center;gap:10px;height:40px;padding:0 14px 0 12px;border-radius:5px;background:var(--bg);box-shadow:0 0 0 1px var(--line);font-size:14px;white-space:nowrap;opacity:0;will-change:transform,opacity}
+.req{padding:0 14px;color:var(--muted);font-size:13.5px}
+.req b{font-weight:400;color:var(--text)}
+.say{height:52px;padding:0 6px 0 16px;gap:12px;width:520px;max-width:calc(100% - 32px)}
+.say p{flex:1;overflow:hidden}
+.say p:empty::before{content:"Ask for a change";color:var(--faint)}
+.say .send{width:38px;height:38px}
+.ic{position:relative;width:14px;height:14px;flex:none}
+.ic::before{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(209,254,23,.25);border-top:1.5px solid var(--accent);animation:spin .8s linear infinite}
+.chip.done .ic::before{animation:none;border:0;box-shadow:none;background:var(--accent)}
+.chip.done .ic::after{content:"";position:absolute;left:4.5px;top:2.5px;width:4px;height:7px;border:solid var(--bg);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.tall{position:absolute;left:0;top:0;overflow:hidden;border-radius:6px;box-shadow:0 0 0 1px var(--line),0 40px 80px -30px rgba(0,0,0,.9);opacity:0;will-change:transform,opacity}
+.tall .es{position:absolute;inset:0}
+.end{padding:160px 48px;text-align:center}
+h2{font-size:clamp(34px,4.4vw,60px);font-weight:500;letter-spacing:-.045em;line-height:1}
+h2 span{display:block;color:var(--faint)}
+.end .btn{margin-top:32px}
+footer{display:flex;justify-content:space-between;padding:24px 28px;font-size:13px;color:var(--faint);box-shadow:0 -1px 0 var(--line)}
+footer div{display:flex;gap:24px}
+@media (max-width:900px){.top{padding:24px 20px 20px}.end{padding:120px 20px}}
+</style>
+</head>
+<body>
+<nav>
+  <a class="word" href="#">Fieldcut</a>
+  <div class="links"><a href="#">Docs ↗</a><a href="#">Sign in</a><a class="up" href="#">Sign up</a></div>
+</nav>
+<section class="hero" id="hero">
+  <div class="top">
+    <h1><span>Ask for a video.</span><span>Pick one. Make it yours.</span></h1>
+    <div class="row"><a class="btn" href="#">Start creating</a><a class="ghost" href="#">Docs</a></div>
+  </div>
+  <div class="stage" id="stage">
+    <div class="ask" id="ask"><p id="askText"></p><span class="send" id="askSend"><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+    <div class="req" id="req"><b>Make a launch video for Fieldcut</b></div>
+    <div class="say" id="say"><p id="sayText"></p><span class="send" id="saySend"><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+    <div class="chip" id="chip"><span class="ic"></span><span id="chipText"></span></div>
+    <svg class="cursor" id="cursor" viewBox="0 0 22 22"><path d="M3 2l0 16 4.5-4.5 3.6 7.6 2.6-1.3-3.6-7.5 6.4 0z" fill="#f5f3ef" stroke="#0a0908" stroke-width="1.3" stroke-linejoin="round"/></svg>
+  </div>
+</section>
+<section class="end">
+  <h2>Your next launch video<span>is one sentence away.</span></h2>
+  <a class="btn" href="#">Start creating</a>
+</section>
+<footer><span>Fieldcut</span><div><a href="#">Docs</a><a href="#">GitHub</a></div></footer>
+<script src="e-scenes.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const seg = (p, a, b) => clamp((p - a) / (b - a));
+const io = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const out = (t) => 1 - (1 - t) ** 4;
+const lerp = (a, b, t) => a + (b - a) * t;
+const stage = $("stage"), ask = $("ask"), req = $("req"), say = $("say"), chip = $("chip"), cursor = $("cursor");
+const ASK = "Make a launch video for Fieldcut";
+const SAY = "Add a click on Generate, a caption, and end on our logo";
+const VARS = [["type", "Kinetic type"], ["shapes", "Abstract motion"], ["walk", "Product walkthrough"], ["montage", "Feature grid"], ["logo", "Logo reveal"]];
+const PICK = 2, D = 30000;
+
+const tiles = VARS.map(([k]) => { const t = document.createElement("div"); t.className = "tile"; t.innerHTML = shot(k); stage.insertBefore(t, req); return t; });
+const labs = VARS.map(([, l]) => { const e = document.createElement("div"); e.className = "lab"; e.textContent = l; stage.insertBefore(e, req); return e; });
+const hero = tiles[PICK], q = (s) => hero.querySelector(s);
+const push = q(".push"), pointer = q(".cur"), ring = q(".ring"), gen = q(".gen"), cap = q(".cap"), endcard = q(".endcard"), ew = q(".ew");
+const tall = document.createElement("div"); tall.className = "tall"; tall.innerHTML = shot("walk"); tall.querySelector(".endcard").style.opacity = 1; stage.insertBefore(tall, req);
+
+const STEPS = [
+  ["Made 5 launch videos", .13, .22],
+  ["Zooming in on the prompt", .5, .58],
+  ["Adding a click on Generate", .58, .66],
+  ["Adding a caption", .66, .72],
+  ["Ending on the logo", .72, .82],
+  ["Exported 16:9 and 9:16", .84, .9],
+];
+
+let G;
+function measure() {
+  const W = stage.clientWidth, H = stage.clientHeight, narrow = W < 900;
+  const fw = Math.min(W - (narrow ? 16 : 48), (H - 24) * 16 / 9), fh = fw * 9 / 16;
+  const frame = { x: (W - fw) / 2, y: 0, w: fw, h: fh };
+  const total = Math.min(1360, W - (narrow ? 16 : 48)), gap = narrow ? 6 : 16;
+  const tw = (total - gap * 4) / 5, th = tw * 9 / 16;
+  const rowY = Math.max(56, H * .42 - th / 2);
+  const row = VARS.map((_, i) => ({ x: (W - total) / 2 + i * (tw + gap), y: rowY, s: tw / fw, w: tw, h: th }));
+  tiles.forEach((t) => { t.style.width = fw + "px"; t.style.height = fh + "px"; });
+  const aw = Math.min(620, W - 32);
+  ask.style.width = aw + "px";
+  const fs = narrow ? 1 : .78, fin = { x: frame.x + (narrow ? 0 : fw * .02), y: frame.y + (fh - fh * fs) / 2, s: fs };
+  const tallH = fh * fs * .96, tallW = tallH * 9 / 16;
+  tall.style.width = tallW + "px"; tall.style.height = tallH + "px";
+  G = { W, H, narrow, frame, row, aw, fin, tallW, tallH };
+}
+const T = (el, x, y, s = 1, r = 0) => { el.style.transform = `translate3d(${x}px,${y}px,0) scale(${s}) rotate(${r}deg)`; };
+let stepAt = -1, typedA = -1, typedS = -1;
+function step(k, done) {
+  chip.classList.toggle("done", done);
+  if (k === stepAt) return;
+  stepAt = k;
+  $("chipText").textContent = STEPS[k][0];
+  $("chipText").animate([{ opacity: 0, filter: "blur(4px)", transform: "translateY(6px)" }, { opacity: 1, filter: "blur(0)", transform: "none" }], { duration: 320, easing: "cubic-bezier(.23,1,.32,1)" });
+}
+function typeInto(el, text, n, mark) {
+  if (n === mark) return mark;
+  el.textContent = text.slice(0, n);
+  if (n < text.length && n > 0) el.insertAdjacentHTML("beforeend", '<span class="caret"></span>');
+  return n;
+}
+
+function render(p) {
+  const { W, H, narrow, frame, row, aw, fin, tallW, tallH } = G;
+  stage.style.opacity = Math.min(seg(p, 0, .015), 1 - seg(p, .97, .995));
+  typedA = typeInto($("askText"), ASK, Math.round(seg(p, .03, .1) * ASK.length), typedA);
+  const sent = io(seg(p, .115, .16));
+  $("askSend").style.transform = p > .108 && p < .118 ? "scale(.9)" : "none";
+  T(ask, (W - aw) / 2, H * .42 - 28 - 30 * sent, 1 - .04 * sent);
+  ask.style.opacity = 1 - sent;
+  ask.style.filter = `blur(${sent * 6}px)`;
+
+  const expand = io(seg(p, .34, .46)), shrink = io(seg(p, .84, .92));
+  tiles.forEach((t, i) => {
+    const r = row[i], d = Math.abs(i - PICK);
+    const enter = out(seg(p, .13 + d * .018, .2 + d * .018));
+    const hover = i === PICK ? seg(p, .27, .29) : 0, picked = i === PICK && p > .305;
+    if (i === PICK) {
+      let x = lerp(r.x, frame.x, expand), y = lerp(r.y + 24 * (1 - enter), frame.y, expand), s = lerp(r.s * lerp(.94, 1, enter) * (1 + .03 * hover * (1 - expand)), 1, expand);
+      if (shrink > 0) { x = lerp(frame.x, fin.x, shrink); y = lerp(frame.y, fin.y, shrink); s = lerp(1, fin.s, shrink); }
+      T(t, x, y, s);
+      t.style.opacity = enter;
+      t.style.borderRadius = `${lerp(6, 8, expand) / s}px`;
+      t.style.setProperty("--ring", `${(picked && p < .4 ? 3 : 1) / s}px`);
+      t.style.setProperty("--ringc", picked && p < .4 ? "#d1fe17" : hover > 0 && p < .4 ? "rgba(255,255,255,.6)" : "rgba(255,255,255,.1)");
+      t.style.zIndex = 3;
+    } else {
+      const leave = io(seg(p, .32 + (2 - d) * .01, .4)), dir = Math.sign(i - PICK);
+      T(t, r.x + dir * 70 * leave, r.y + 24 * (1 - enter) + 40 * leave, r.s * lerp(.94, 1, enter) * (1 - .06 * leave));
+      t.style.opacity = enter * (1 - leave);
+      t.style.borderRadius = `${6 / r.s}px`;
+      t.style.zIndex = 2;
+    }
+    const lab = labs[i];
+    T(lab, r.x, r.y + r.h + 12 + 10 * (1 - enter));
+    lab.style.opacity = narrow ? 0 : enter * (1 - io(seg(p, .32, .37)));
+    lab.style.color = i === PICK && p > .305 ? "#f5f3ef" : "";
+  });
+
+  const target = row[PICK];
+  const cIn = io(seg(p, .22, .28)), cOut = seg(p, .33, .36);
+  T(cursor, lerp(W * .82, target.x + target.w * .62, cIn), lerp(H * .95, target.y + target.h * .6, cIn), p > .3 && p < .312 ? .85 : 1);
+  cursor.style.opacity = cIn * (1 - cOut);
+
+  const inFrame = p > .46 && p < .84;
+  req.style.opacity = io(seg(p, .14, .18)) * (1 - io(seg(p, narrow ? .34 : .82, narrow ? .38 : .85)));
+  T(req, lerp((W - req.offsetWidth) / 2, frame.x + 16, expand), lerp(row[0].y - 60, frame.y + 16, expand));
+
+  typedS = typeInto($("sayText"), SAY, Math.round(seg(p, .425, .485) * SAY.length), typedS);
+  const sayV = io(seg(p, .41, .43)) * (1 - io(seg(p, .495, .515)));
+  say.style.opacity = sayV;
+  $("saySend").style.transform = p > .486 && p < .494 ? "scale(.9)" : "none";
+  T(say, frame.x + (frame.w - say.offsetWidth) / 2, (narrow ? frame.y + frame.h + 14 : frame.y + frame.h - 76) + 8 * (1 - io(seg(p, .41, .43))));
+
+  const zoom = io(seg(p, .5, .58));
+  push.style.transform = `scale(${1 + .45 * zoom})`;
+  const mv = io(seg(p, .58, .635));
+  pointer.style.opacity = seg(p, .575, .59);
+  pointer.style.transform = `translate(${150 * (1 - mv)}px,${-70 * (1 - mv)}px)`;
+  const click = seg(p, .635, .66);
+  ring.style.opacity = click > 0 && click < 1 ? 1 - click : 0;
+  ring.style.transform = `scale(${.4 + click})`;
+  gen.style.transform = click > 0 && click < .45 ? "scale(.94)" : "none";
+  cap.style.opacity = io(seg(p, .66, .7));
+  cap.style.transform = `translateY(${(1 - out(seg(p, .66, .7))) * 10}px)`;
+  const ec = io(seg(p, .72, .8));
+  endcard.style.opacity = ec;
+  ew.setAttribute("letter-spacing", (10 - 12 * ec).toFixed(1));
+
+  const k = STEPS.findLastIndex(([, a]) => p >= a);
+  const showChip = (p >= .13 && p < .33) || (p >= .5 && p < .965);
+  chip.style.opacity = showChip ? Math.min(1, seg(p, .13, .15) + (p >= .5 ? seg(p, .5, .52) : 0)) : 0;
+  if (k >= 0) step(k, p >= STEPS[k][2]);
+  const cx = p < .4 || narrow ? (W - chip.offsetWidth) / 2 : shrink > 0 ? fin.x + (frame.w * fin.s - chip.offsetWidth) / 2 : frame.x + 16;
+  const cy = p < .4 ? row[0].y + row[0].h + (narrow ? 20 : 52) : shrink > 0 || narrow ? fin.y + frame.h * fin.s + 18 : frame.y + frame.h - 56;
+  T(chip, cx, cy);
+
+  const tl = io(seg(p, .86, .93));
+  const fx = fin.x + frame.w * fin.s;
+  T(tall, lerp(fx - tallW - 30, fx + 24, tl), lerp(fin.y + 20, fin.y + (frame.h * fin.s - tallH) / 2, tl), 1, 0);
+  tall.style.opacity = narrow ? 0 : tl;
+  tall.style.zIndex = 4;
+}
+
+let t0 = 0, acc = 0, running = false, visible = true;
+function tick(now) {
+  if (!running) return;
+  acc += Math.min(64, now - t0); t0 = now;
+  render((acc % D) / D);
+  requestAnimationFrame(tick);
+}
+function setRun(on) { if (on === running) return; running = on; if (on) { t0 = performance.now(); requestAnimationFrame(tick); } }
+const sync = () => setRun(Boolean(G) && visible && !document.hidden);
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync(); }, { threshold: .15 }).observe($("hero"));
+document.addEventListener("visibilitychange", sync);
+addEventListener("resize", () => { measure(); render((acc % D) / D); });
+
+document.fonts.ready.then(() => {
+  measure();
+  document.documentElement.classList.remove("pre");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { acc = D * .9; render(.9); return; }
+  const e = "cubic-bezier(.23,1,.32,1)";
+  document.querySelectorAll("h1 span,.top .row").forEach((el, i) => el.animate([{ opacity: 0, transform: "translateY(16px)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 900, delay: i * 90, easing: e, fill: "backwards" }));
+  render(0);
+  setTimeout(sync, 500);
+});
+</script>
+</body>
+</html>

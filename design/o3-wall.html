@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldcut · Wall</title>
+<style>
+:root{--bg:#0a0908;--surface:#111010;--line:#2d2b28;--soft-line:#211f1d;--text:#f5f3ef;--muted:#9b968e;--faint:#6f6a62;--accent:#d1fe17;--ease-out:cubic-bezier(.23,1,.32,1)}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--text);font-family:"Inter","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+nav{position:absolute;inset:0 0 auto;z-index:5;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:14px}
+.logo{display:flex;gap:10px;align-items:center;font-weight:500;font-size:16px}.logo svg{width:22px;height:22px}
+.links{display:flex;gap:32px}.links a{color:var(--muted)}.links a.up{color:var(--text)}
+.hero{position:relative;height:100vh;min-height:640px;overflow:hidden;display:grid;place-items:center}
+.wall{position:absolute;inset:-10% -5%;display:grid;grid-template-columns:repeat(4,1fr);gap:12px;transform:rotate(-4deg);opacity:.32}
+.col{display:flex;flex-direction:column;gap:12px;animation:drift 120s linear infinite}
+.col:nth-child(even){animation-direction:reverse;animation-duration:150s}
+.tile{position:relative;width:100%;border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.1)}.tile .sc{position:absolute;inset:0}
+.col .w{aspect-ratio:16/9}.col .t{aspect-ratio:4/5}
+@keyframes drift{to{transform:translateY(-50%)}}
+.hero::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 55% at 50% 50%,rgba(10,9,8,.92) 0%,rgba(10,9,8,.6) 55%,rgba(10,9,8,.2) 100%),linear-gradient(transparent 70%,var(--bg))}
+.mid{position:relative;z-index:2;text-align:center;padding:0 16px;width:min(680px,100%)}
+h1{font-size:clamp(40px,6vw,80px);font-weight:500;letter-spacing:-.045em;line-height:1}
+.ask{margin:36px auto 0;display:flex;align-items:center;gap:12px;height:60px;padding:0 8px 0 22px;border-radius:999px;background:rgba(17,16,16,.8);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 0 0 1px rgba(255,255,255,.1);text-align:left}
+.ask input{flex:1;background:none;border:0;outline:0;color:var(--text);font:inherit;font-size:16px}
+.ask input::placeholder{color:var(--faint)}
+.ask button{appearance:none;border:0;height:44px;padding:0 18px;border-radius:999px;background:var(--accent);color:#000;font:inherit;font-size:14px;font-weight:500;transition:transform 140ms var(--ease-out)}
+.ask button:active{transform:scale(.97)}
+.edit{padding:120px max(16px,5vw) 160px;display:grid;justify-items:center;gap:28px}
+.edit h2{font-size:clamp(32px,4vw,52px);font-weight:500;letter-spacing:-.04em;text-align:center}
+.picks{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.picks button{appearance:none;border:0;height:34px;padding:0 14px;border-radius:999px;background:transparent;color:var(--muted);font:inherit;font-size:14px;box-shadow:0 0 0 1px var(--soft-line);transition:color 160ms,background 160ms,transform 140ms var(--ease-out)}
+.picks button:active{transform:scale(.97)}
+.picks button.on{background:var(--text);color:#000;box-shadow:none}
+.cmp{position:relative;width:min(1080px,100%);aspect-ratio:16/9;border-radius:14px;overflow:hidden;cursor:ew-resize;touch-action:pan-y;user-select:none}
+.cmp .layer{position:absolute;inset:0}
+.cmp .after{clip-path:inset(0 0 0 var(--x,50%))}
+.cmp::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);pointer-events:none}
+.bar{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;margin-left:-1px;background:var(--text)}
+.bar i{position:absolute;top:50%;left:50%;width:36px;height:36px;margin:-18px;border-radius:999px;background:var(--text);display:grid;place-items:center}
+.bar i::before{content:"‹ ›";color:#000;font-size:14px;font-style:normal;letter-spacing:2px}
+.said{position:absolute;right:20px;bottom:20px;max-width:min(420px,calc(100% - 40px));padding:10px 16px;border-radius:16px 16px 4px 16px;background:rgba(10,9,8,.7);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);font-size:15px;line-height:1.4;box-shadow:0 0 0 1px rgba(255,255,255,.08);transition:opacity 200ms var(--ease-out)}
+.cmp.swap .said{opacity:0}
+footer{padding:0 0 120px;text-align:center}
+footer a{display:inline-flex;height:40px;align-items:center;padding:0 18px;border-radius:999px;background:var(--text);color:#000;font-size:14px;font-weight:500}
+@media (prefers-reduced-motion:reduce){.col{animation:none}}
+</style>
+</head>
+<body>
+<nav>
+  <a class="logo" href="#"><svg viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#fff"/><path fill="#000" d="M19 14h9v36h-9zM28 14h19v9H28zM28 28h13v9H28z"/></svg>Fieldcut</a>
+  <div class="links"><a href="#">Docs ↗</a><a href="#">Sign in</a><a class="up" href="#">Sign up</a></div>
+</nav>
+<section class="hero">
+  <div class="wall" id="wall"></div>
+  <div class="mid">
+    <h1>Describe the shot.<br>Edit by talking.</h1>
+    <form class="ask" onsubmit="return false"><input placeholder="A small boat crossing a calm sea at night"><button>Create</button></form>
+  </div>
+</section>
+<section class="edit">
+  <h2>Just say what to change.</h2>
+  <div class="picks" id="picks"></div>
+  <div class="cmp" id="cmp">
+    <div class="layer" id="b"></div>
+    <div class="layer after ed" id="a"></div>
+    <div class="bar"><i></i></div>
+    <div class="said" id="said"></div>
+  </div>
+</section>
+<footer><a href="#">Start creating →</a></footer>
+<script src="o-scenes.js"></script>
+<script>
+const KINDS = ["sea", "city", "road"];
+const wall = document.getElementById("wall");
+for (let c = 0; c < 4; c++) {
+  const col = document.createElement("div"); col.className = "col";
+  const list = [0, 1, 2, 3].map((k) => ({ kind: KINDS[(c + k) % 3], take: (c * 2 + k) % 3, shape: (c + k) % 2 ? "t" : "w", ed: (c + k) % 3 === 1 }));
+  for (const t of [...list, ...list]) col.insertAdjacentHTML("beforeend", `<div class="tile ${t.shape}${t.ed ? " ed" : ""}">${scene(t.kind, { take: t.take })}</div>`);
+  wall.append(col);
+}
+const EDITS = [
+  ["Bigger moon", "sea", "Bigger moon, and add some birds"],
+  ["Rain", "city", "Make it rain"],
+  ["Title", "road", "Let the sun set and title it OPEN ROAD"],
+];
+const cmp = document.getElementById("cmp"), picks = document.getElementById("picks");
+function show(i) {
+  const [, kind, said] = EDITS[i];
+  [...picks.children].forEach((b, k) => b.classList.toggle("on", k === i));
+  cmp.classList.add("swap");
+  setTimeout(() => {
+    document.getElementById("b").innerHTML = scene(kind);
+    document.getElementById("a").innerHTML = scene(kind);
+    document.getElementById("said").textContent = said;
+    cmp.classList.remove("swap");
+  }, 200);
+}
+EDITS.forEach(([t], i) => { const b = document.createElement("button"); b.textContent = t; b.onclick = () => show(i); picks.append(b); });
+show(0);
+const move = (e) => { const r = cmp.getBoundingClientRect(); cmp.style.setProperty("--x", Math.min(100, Math.max(0, (e.clientX - r.left) / r.width * 100)) + "%"); };
+cmp.addEventListener("pointerdown", (e) => { cmp.setPointerCapture(e.pointerId); move(e); cmp.onpointermove = move; });
+cmp.addEventListener("pointerup", () => { cmp.onpointermove = null; });
+</script>
+</body>
+</html>

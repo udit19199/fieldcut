@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en" class="pre">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldcut · Shorts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0908;--surface:#121110;--raised:#1a1917;--hover:#22211e;--line:#2d2b28;--strong:#4a4642;--text:#f5f3ef;--muted:#9b968e;--faint:#6f6a62;--accent:#d1fe17;--out:cubic-bezier(.23,1,.32,1);--mono:"Geist Mono",ui-monospace,monospace;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg)}
+body{color:var(--text);font-family:Geist,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.pre body{visibility:hidden}
+nav{position:fixed;inset:0 0 auto;z-index:30;height:56px;display:flex;align-items:center;justify-content:space-between;padding:0 28px;font-size:14px;transition:opacity 300ms var(--out),transform 400ms var(--out)}
+nav.away{opacity:0;transform:translateY(-8px);pointer-events:none}
+.word{font-weight:600;font-size:17px;letter-spacing:-.02em}
+.links{display:flex;gap:28px}.links a{color:var(--muted);transition:color 160ms}.links a.up{color:var(--text)}
+@media (hover:hover) and (pointer:fine){.links a:hover{color:var(--text)}}
+.btn{display:inline-flex;align-items:center;height:38px;padding:0 16px;border-radius:4px;background:var(--text);color:var(--bg);font-size:14px;font-weight:500;white-space:nowrap;transition:transform 140ms var(--out)}
+.btn:active{transform:scale(.97)}
+.ghost{color:var(--muted);font-size:14px}
+.story{position:relative;height:680vh}
+.pin{position:sticky;top:0;height:100vh;overflow:hidden}
+.abs{position:absolute;left:0;top:0;will-change:transform,opacity}
+.head{padding:0 48px;display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;width:100%}
+h1{font-size:clamp(36px,4.6vw,64px);font-weight:500;letter-spacing:-.045em;line-height:1}
+h1 span{display:block}h1 span+span{color:var(--faint)}
+.row{display:flex;align-items:center;gap:22px}
+.prompt{display:flex;align-items:center;gap:12px;height:40px;max-width:calc(100vw - 32px);overflow:hidden;padding:0 6px 0 14px;border-radius:4px;background:var(--surface);box-shadow:0 0 0 1px var(--line);font-size:14px;white-space:nowrap}
+.prompt i{font-style:normal;font-family:var(--mono);font-size:11.5px;color:var(--faint)}
+.prompt b{width:28px;height:28px;border-radius:3px;background:var(--accent);display:grid;place-items:center;color:var(--bg)}
+.prompt b svg{width:12px;height:12px}
+.tile{transform-origin:0 0;overflow:hidden;background:#000;will-change:transform,opacity}
+.tile .gs{position:absolute;inset:0}
+.tile::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 var(--ring,1px) var(--ringc,rgba(255,255,255,.1));pointer-events:none}
+.cap{position:absolute;left:8%;right:8%;bottom:20%;text-align:center;font-weight:800;font-size:var(--cs,30px);line-height:1.05;letter-spacing:-.01em;text-transform:uppercase;opacity:0;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.8)}
+.cap span{display:inline-block;margin:0 .12em;animation:hl 3.2s steps(1) infinite}
+@keyframes hl{0%{color:var(--accent)}14%,100%{color:var(--text)}}
+.score{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--faint);white-space:nowrap}
+.score b{font-weight:500;color:var(--muted)}
+.score.top b{color:var(--accent)}
+.editor{border-radius:6px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 60px 120px -40px rgba(0,0,0,.9);opacity:0}
+.ebar{height:44px;display:flex;align-items:center;gap:18px;padding:0 10px 0 16px;box-shadow:0 1px 0 var(--line);font-size:13px}
+.ebar .word{font-size:14px}
+.tabs{display:flex;gap:4px;color:var(--faint)}
+.tabs b{font-weight:400;height:26px;display:grid;place-items:center;padding:0 10px;border-radius:3px}
+.tabs b.on{background:var(--raised);color:var(--text)}
+.exp{margin-left:auto;height:28px;padding:0 12px;border-radius:3px;display:grid;place-items:center;background:var(--raised);color:var(--muted);font-size:12.5px;font-weight:500;transition:background 200ms,color 200ms}
+.exp.on{background:var(--accent);color:var(--bg)}
+.panel{display:flex;flex-direction:column;opacity:0}
+.msg{align-self:flex-end;max-width:94%;padding:10px 12px;border-radius:4px;background:var(--raised);box-shadow:0 0 0 1px var(--line);font-size:13.5px;line-height:1.45;opacity:0}
+.steps{margin-top:16px}
+.step{display:flex;align-items:center;gap:10px;height:30px;font-size:13.5px;color:var(--faint);opacity:0;transform:translateY(6px);transition:opacity 400ms var(--out),transform 500ms var(--out),color 300ms}
+.step.on{opacity:1;transform:none}.step.now{color:var(--text)}.step.done{color:var(--muted)}
+.ic{position:relative;width:14px;height:14px;flex:none}
+.ic::before{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--line)}
+.now .ic::before{box-shadow:inset 0 0 0 1.5px rgba(209,254,23,.25);border-top:1.5px solid var(--accent);animation:spin .8s linear infinite}
+.done .ic::before{box-shadow:none;background:var(--hover)}
+.done .ic::after{content:"";position:absolute;left:4.5px;top:2.5px;width:4px;height:7px;border:solid var(--text);border-width:0 1.5px 1.5px 0;transform:rotate(45deg)}
+.you .ic::before{border-radius:3px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.input{margin-top:auto;display:flex;align-items:flex-end;gap:8px;min-height:44px;padding:8px 6px 8px 12px;border-radius:4px;background:var(--raised);box-shadow:0 0 0 1px var(--line);font-size:13.5px;line-height:1.4}
+.input p{flex:1;padding-bottom:5px}
+.input p:empty::before{content:"Ask for a change";color:var(--faint)}
+.send{width:30px;height:30px;border-radius:3px;background:var(--accent);display:grid;place-items:center;color:var(--bg);flex:none}
+.send svg{width:13px;height:13px}
+.caret{display:inline-block;width:1.5px;height:15px;background:var(--text);vertical-align:-3px;margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.tl{opacity:0}
+.track{position:relative;height:30px}
+.clip{position:absolute;left:0;top:0;height:30px;border-radius:3px;background:var(--raised);box-shadow:inset 0 0 0 1px var(--strong);transform-origin:0 50%;display:flex;gap:2px;padding:3px;overflow:hidden}
+.clip i{flex:1;background:var(--hover);border-radius:1px}
+.zoomseg{position:absolute;top:0;left:0;height:30px;border-radius:3px 0 0 3px;box-shadow:inset 0 0 0 1.5px var(--accent);opacity:0}
+.zoomseg span{position:absolute;top:7px;left:6px;font-family:var(--mono);font-size:10.5px;padding:1px 5px;border-radius:2px;background:var(--accent);color:var(--bg)}
+.handle{position:absolute;top:-3px;width:6px;height:36px;border-radius:2px;background:var(--text)}
+.ctrack{margin-top:8px;height:20px;position:relative;display:flex;gap:3px;opacity:0;transform-origin:0 50%}
+.ctrack i{height:20px;border-radius:2px;background:var(--hover);box-shadow:inset 0 0 0 1px var(--strong)}
+.dur{position:absolute;left:0;top:6px;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.ph{position:absolute;top:-6px;width:2px;height:62px;background:var(--accent);animation:ph 5s linear infinite}
+@keyframes ph{from{transform:translateX(0)}to{transform:translateX(var(--tw))}}
+.wide{overflow:hidden;background:#000;border-radius:4px;opacity:0;box-shadow:0 0 0 1px var(--line)}
+.wide .gs{position:absolute;inset:0}
+.flag{position:absolute;left:0;top:0;font-family:var(--mono);font-size:11px;color:var(--faint);opacity:0}
+.cursor{z-index:12;width:22px;height:22px;pointer-events:none;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
+.uses{padding:160px 48px 40px}
+h2{font-size:clamp(32px,4vw,56px);font-weight:500;letter-spacing:-.045em;line-height:1}
+h2 span{display:block;color:var(--faint)}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:56px}
+.use{border-radius:4px;background:var(--surface);box-shadow:0 0 0 1px var(--line);overflow:hidden}
+.use .art{position:relative;aspect-ratio:9/12;background:#000;overflow:hidden}
+.use .art .gs{position:absolute;inset:0}
+.use .k{padding:14px 14px 4px;font-size:14px;font-weight:500}
+.use .t{padding:0 14px 16px;font-size:13px;line-height:1.45;color:var(--faint)}
+.end{padding:160px 48px;text-align:center}
+.end .btn{margin-top:32px}
+footer{display:flex;justify-content:space-between;padding:24px 28px;font-size:13px;color:var(--faint);box-shadow:0 -1px 0 var(--line)}
+footer div{display:flex;gap:24px}
+@media (max-width:900px){.head{padding:0 20px}.uses,.end{padding-left:20px;padding-right:20px}.grid{grid-template-columns:1fr 1fr}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:1ms!important;transition-duration:1ms!important}}
+</style>
+</head>
+<body>
+<nav id="nav">
+  <a class="word" href="#">Fieldcut</a>
+  <div class="links"><a href="#">Docs ↗</a><a href="#">Sign in</a><a class="up" href="#">Sign up</a></div>
+</nav>
+<section class="story" id="story">
+  <div class="pin" id="pin">
+    <div class="editor abs" id="editor"><div class="ebar"><span class="word">Fieldcut</span><div class="tabs"><b>Create</b><b class="on">Edit</b><b>Library</b></div><span class="exp" id="exp">Export</span></div></div>
+    <div class="tl abs" id="tl">
+      <div class="track"><div class="clip" id="clip"></div><span class="zoomseg" id="zoomseg"><span>1.3×</span></span><span class="handle" id="hL"></span><span class="handle" id="hR"></span></div>
+      <div class="ctrack" id="ctrack"></div>
+      <span class="dur" id="dur">0:30</span>
+      <span class="ph"></span>
+    </div>
+    <div class="wide abs" id="wide"></div>
+    <div class="flag abs" id="flag9">9:16</div><div class="flag abs" id="flag16">16:9</div>
+    <div class="panel abs" id="panel">
+      <div class="msg" id="msg"></div>
+      <div class="steps" id="steps"></div>
+      <div class="input"><p id="say"></p><span class="send" id="saySend"><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+    </div>
+    <div class="head abs" id="head">
+      <h1><span>Generate it.</span><span>Then just say what to change.</span></h1>
+      <div class="row"><a class="btn" href="#">Start creating</a><a class="ghost" href="#">Docs</a></div>
+    </div>
+    <div class="prompt abs" id="prompt"><span style="overflow:hidden;text-overflow:ellipsis">Why the Roman Empire fell, a 30-second short, dark and cinematic</span><i>4 options</i><b><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></b></div>
+    <svg class="cursor abs" id="cursor" viewBox="0 0 22 22"><path d="M3 2l0 16 4.5-4.5 3.6 7.6 2.6-1.3-3.6-7.5 6.4 0z" fill="#f5f3ef" stroke="#0a0908" stroke-width="1.3" stroke-linejoin="round"/></svg>
+  </div>
+</section>
+<section class="uses">
+  <h2>Start from an idea.<span>Posts, ads, explainers, stories.</span></h2>
+  <div class="grid" id="uses"></div>
+</section>
+<section class="end">
+  <h2>Your next post<span>is one sentence away.</span></h2>
+  <a class="btn" href="#">Start creating</a>
+</section>
+<footer><span>Fieldcut</span><div><a href="#">Docs</a><a href="#">GitHub</a></div></footer>
+<script src="g-scenes.js"></script>
+<script>
+history.scrollRestoration = "manual";
+scrollTo(0, 0);
+const $ = (id) => document.getElementById(id);
+const clamp = (v) => Math.min(1, Math.max(0, v));
+const seg = (p, a, b) => clamp((p - a) / (b - a));
+const io = (t) => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const out = (t) => 1 - (1 - t) ** 4;
+const lerp = (a, b, t) => a + (b - a) * t;
+const pin = $("pin"), story = $("story"), nav = $("nav"), cursor = $("cursor");
+const KINDS = ["colosseum", "legion", "embers", "bust"], HOOK = [72, 93, 66, 81], PICK = 1;
+const SAY = "Big captions, cut it to 15 seconds, punch in on the hook, and give me a 16:9 version";
+const CAPTION = "Rome didn't fall in a day";
+const STEPS = [
+  ["Added big captions", .41, .5],
+  ["Cut it to 15 seconds", .5, .58],
+  ["Punched in on the hook", .58, .66],
+  ["Made a 16:9 version", .66, .76],
+  ["You trimmed the end", .8, .84],
+];
+$("steps").innerHTML = STEPS.map(([t], k) => `<div class="step${k === 4 ? " you" : ""}"><span class="ic"></span>${t}</div>`).join("");
+const steps = [...$("steps").children];
+$("clip").innerHTML = "<i></i>".repeat(12);
+$("ctrack").innerHTML = [38, 22, 30, 26, 34].map((w) => `<i style="width:${w}px"></i>`).join("");
+const capHTML = () => `<div class="cap">${CAPTION.split(" ").map((w, i, a) => `<span style="animation-delay:${(i * 3.2 / a.length).toFixed(2)}s">${w}</span>`).join(" ")}</div>`;
+
+const tiles = KINDS.map((k, i) => { const t = document.createElement("div"); t.className = "tile abs"; t.innerHTML = shot(k) + (i === PICK ? capHTML() : ""); pin.insertBefore(t, $("head")); return t; });
+const scores = HOOK.map((h, i) => { const s = document.createElement("div"); s.className = "score abs" + (i === PICK ? " top" : ""); s.innerHTML = `Hook <b>${h}</b>`; pin.insertBefore(s, $("head")); return s; });
+const hero = tiles[PICK], push = hero.querySelector(".push"), cap = hero.querySelector(".cap");
+$("wide").innerHTML = shot("legion", true) + capHTML();
+const wPush = $("wide").querySelector(".push"), wCap = $("wide").querySelector(".cap");
+
+let G;
+function measure() {
+  const W = innerWidth, H = innerHeight, narrow = W < 900;
+  const head = $("head"), headH = head.offsetHeight;
+  const headY = narrow ? 76 : 96;
+  const promptY = headY + headH + (narrow ? 28 : 40);
+  const gap = narrow ? 8 : 16;
+  const th = Math.min(H - promptY - 40 - 60 - 30, (Math.min(W - (narrow ? 16 : 96), 1100) - gap * 3) / 4 * 16 / 9);
+  const tw = th * 9 / 16, total = tw * 4 + gap * 3;
+  const rowY = promptY + 56;
+  const row = KINDS.map((_, i) => ({ x: (W - total) / 2 + i * (tw + gap), y: rowY, w: tw, h: th }));
+  const ew = Math.min(1240, W - (narrow ? 16 : 48)), panelW = narrow ? 0 : 300, gutter = 16, tlH = 60;
+  const eh = Math.min(H - (narrow ? 32 : 80), 780);
+  const ex = (W - ew) / 2, ey = (H - eh) / 2 + (narrow ? 0 : 16);
+  const ph = eh - 44 - gutter * 2 - tlH - 14 - (narrow ? 70 : 0), pw = ph * 9 / 16;
+  const player = { x: ex + gutter, y: ey + 44 + gutter, w: pw, h: ph };
+  const availW = ew - gutter * (narrow ? 2 : 3) - panelW;
+  const wideW = Math.min(availW - pw - gutter, ph * 16 / 9), wideH = wideW * 9 / 16;
+  const wideBox = { x: player.x + pw + gutter, y: player.y, w: wideW, h: wideH };
+  tiles.forEach((t) => { t.style.width = pw + "px"; t.style.height = ph + "px"; t.style.setProperty("--cs", `${pw * .1}px`); });
+  $("editor").style.width = ew + "px"; $("editor").style.height = eh + "px";
+  $("wide").style.width = wideW + "px"; $("wide").style.height = wideH + "px"; $("wide").style.setProperty("--cs", `${wideH * .09}px`);
+  $("tl").style.width = availW + "px";
+  const panel = $("panel");
+  panel.style.width = (narrow ? ew - 32 : panelW) + "px"; panel.style.height = (narrow ? 60 : eh - 44 - gutter * 2) + "px";
+  const panelPos = narrow ? { x: ex + 16, y: player.y + ph + tlH + 20 } : { x: ex + ew - gutter - panelW, y: ey + 44 + gutter };
+  const clipW = availW * .7;
+  $("clip").style.width = clipW + "px"; $("zoomseg").style.width = clipW * .18 + "px";
+  $("tl").style.setProperty("--tw", clipW + "px");
+  G = { W, H, narrow, headY, promptY, row, ex, ey, ew, player, wideBox, panelPos, clipW, tlY: player.y + ph + 14 };
+}
+const T = (el, x, y, s = 1, r = 0) => { el.style.transform = `translate3d(${x}px,${y}px,0) scale(${s}) rotate(${r}deg)`; };
+let tS = -1;
+const typeInto = (el, text, k, mark) => { if (k === mark) return mark; el.textContent = text.slice(0, k); if (k > 0 && k < text.length) el.insertAdjacentHTML("beforeend", '<span class="caret"></span>'); return k; };
+
+function render(p) {
+  const { W, H, narrow, headY, promptY, row, ex, ey, player, wideBox, panelPos, clipW, tlY } = G;
+  const lift = io(seg(p, .08, .16));
+  T($("head"), 0, headY - 40 * lift); $("head").style.opacity = 1 - lift; $("head").style.filter = `blur(${lift * 8}px)`;
+  const pr = $("prompt");
+  T(pr, (W - pr.offsetWidth) / 2, promptY - 30 * lift); pr.style.opacity = 1 - io(seg(p, .14, .2));
+  nav.classList.toggle("away", p > .2 && p < .97);
+
+  const expand = io(seg(p, .2, .32)), chrome = io(seg(p, .25, .33));
+  tiles.forEach((t, i) => {
+    const r = row[i], s0 = r.w / player.w, hover = i === PICK ? seg(p, .1, .12) : 0, picked = i === PICK && p > .135;
+    if (i === PICK) {
+      const s = lerp(s0 * (1 + .03 * hover * (1 - expand)), 1, expand);
+      T(t, lerp(r.x, player.x, expand), lerp(r.y, player.y, expand), s);
+      t.style.borderRadius = `${4 / s}px`;
+      t.style.setProperty("--ring", `${(picked && p < .26 ? 3 : 1) / s}px`);
+      t.style.setProperty("--ringc", picked && p < .26 ? "#d1fe17" : hover && p < .26 ? "rgba(255,255,255,.6)" : "rgba(255,255,255,.1)");
+      t.style.zIndex = 5;
+    } else {
+      const leave = io(seg(p, .18, .26)), dir = Math.sign(i - PICK);
+      T(t, r.x + dir * 80 * leave, r.y + 50 * leave, s0 * (1 - .06 * leave));
+      t.style.opacity = 1 - leave; t.style.borderRadius = `${4 / s0}px`; t.style.zIndex = 4;
+    }
+    T(scores[i], r.x, r.y + r.h + 12); scores[i].style.opacity = 1 - io(seg(p, .16, .2));
+  });
+  const tgt = row[PICK], cIn = io(seg(p, .04, .1)), cOut = seg(p, .18, .2);
+  let cx = lerp(W * .78, tgt.x + tgt.w * .6, cIn), cy = lerp(H * .98, tgt.y + tgt.h * .55, cIn), co = cIn * (1 - cOut), cs = p > .125 && p < .14 ? .85 : 1;
+
+  T($("editor"), ex, ey); $("editor").style.opacity = chrome;
+  T($("tl"), player.x, tlY + 10 * (1 - chrome)); $("tl").style.opacity = chrome;
+  T($("panel"), panelPos.x + 14 * (1 - chrome), panelPos.y); $("panel").style.opacity = chrome;
+  $("panel").classList.toggle("narrow", narrow);
+
+  tS = typeInto($("say"), SAY, Math.round(seg(p, .33, .395) * SAY.length), tS);
+  if (p >= .4) $("say").textContent = "";
+  $("saySend").style.transform = p > .396 && p < .403 ? "scale(.9)" : "none";
+  const m = $("msg"); m.textContent = SAY; m.style.opacity = narrow ? 0 : io(seg(p, .4, .42));
+  steps.forEach((el, k) => { const [, a, b] = STEPS[k]; el.classList.toggle("on", p >= a); el.classList.toggle("now", p >= a && p < b); el.classList.toggle("done", p >= b); if (narrow) el.style.display = k === STEPS.findLastIndex(([, s0]) => p >= s0) ? "" : "none"; });
+
+  const c = io(seg(p, .41, .48));
+  cap.style.opacity = c; cap.style.transform = `translateY(${12 * (1 - out(seg(p, .41, .48)))}px) scale(${lerp(.92, 1, out(seg(p, .41, .48)))})`;
+  $("ctrack").style.opacity = c; $("ctrack").style.transform = `scaleX(${lerp(.4, 1, out(seg(p, .41, .48)))})`;
+  const cut = io(seg(p, .5, .58)), trim = io(seg(p, .81, .84));
+  const clipScale = 1 - .5 * cut - .06 * trim;
+  $("clip").style.transform = `scaleX(${clipScale})`;
+  T($("hL"), -3, 0); T($("hR"), clipW * clipScale - 3, 0); T($("dur"), clipW * clipScale + 14, 0);
+  $("dur").textContent = p > .8 ? "0:14" : cut > .5 ? "0:15" : "0:30";
+  const z = io(seg(p, .58, .66));
+  push.style.transform = `scale(${1 + .3 * z})`; wPush.style.transform = `scale(${1 + .3 * z})`;
+  $("zoomseg").style.opacity = z;
+  const wv = io(seg(p, .66, .74));
+  T($("wide"), wideBox.x + 30 * (1 - wv), wideBox.y); $("wide").style.opacity = narrow ? 0 : wv;
+  wCap.style.opacity = 1;
+  T($("flag9"), player.x, player.y + player.h + 2); $("flag9").style.opacity = 0;
+  T($("flag16"), wideBox.x, wideBox.y + wideBox.h + 10); $("flag16").style.opacity = narrow ? 0 : wv;
+  if (p > .78) {
+    const hx = player.x + clipW * clipScale, hy = tlY + 15, cin = io(seg(p, .78, .8));
+    cx = lerp(player.x + clipW * .9, hx, cin); cy = lerp(tlY + 70, hy, cin); co = cin * (1 - seg(p, .86, .87)); cs = p > .8 && p < .84 ? .9 : 1;
+  }
+  T(cursor, cx, cy, cs); cursor.style.opacity = co;
+  $("exp").classList.toggle("on", p > .88);
+  $("exp").textContent = p > .92 ? "Exported 9:16 + 16:9" : "Export";
+}
+
+let target = 0, cur = 0, raf = 0;
+const read = () => { const r = story.getBoundingClientRect(); target = clamp(-r.top / (r.height - innerHeight)); };
+function frame() { cur += (target - cur) * .1; if (Math.abs(target - cur) < .0003) cur = target; render(cur); raf = cur === target ? 0 : requestAnimationFrame(frame); }
+addEventListener("scroll", () => { read(); if (!raf) raf = requestAnimationFrame(frame); }, { passive: true });
+addEventListener("resize", () => { measure(); render(cur); });
+
+const USES = [
+  ["Social clips", "colosseum", "A 10-second vertical hook: ruins at night, slow push-in"],
+  ["Faceless stories", "legion", "45 seconds on why Rome fell, big captions"],
+  ["Explainers", "bust", "Three reasons empires collapse, clean and calm"],
+  ["Ads", "embers", "A 15-second ad cut from the same footage"],
+];
+$("uses").innerHTML = USES.map(([k, kind, t]) => `<div class="use"><div class="art">${shot(kind)}</div><div class="k">${k}</div><div class="t">${t}</div></div>`).join("");
+
+document.fonts.ready.then(() => {
+  measure(); read(); cur = target; render(cur);
+  document.documentElement.classList.remove("pre");
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const e = "cubic-bezier(.23,1,.32,1)";
+  $("head").querySelectorAll("h1 span,.row").forEach((el, i) => el.animate([{ opacity: 0, transform: "translateY(16px)", filter: "blur(6px)" }, { opacity: 1, transform: "none", filter: "blur(0)" }], { duration: 900, delay: i * 90, easing: e, fill: "backwards" }));
+  $("prompt").animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, delay: 300, easing: e, fill: "backwards" });
+  tiles.forEach((t, i) => t.firstElementChild.animate([{ opacity: 0, transform: "translateY(24px)" }, { opacity: 1, transform: "none" }], { duration: 900, delay: 420 + i * 80, easing: e, fill: "backwards" }));
+  scores.forEach((s, i) => s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 600, delay: 800 + i * 80, easing: e, fill: "backwards" }));
+});
+</script>
+</body>
+</html>

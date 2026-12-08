@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldcut · Drafts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0908;--surface:#111010;--raised:#171615;--hover:#1f1e1c;--line:#2d2b28;--soft:#211f1d;--text:#f5f3ef;--muted:#9b968e;--faint:#6f6a62;--accent:#d1fe17;--ease-out:cubic-bezier(.23,1,.32,1);--ease-io:cubic-bezier(.77,0,.175,1);--col:1200px;--mono:"Geist Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:var(--bg)}
+body{color:var(--text);font-family:Geist,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.col{position:relative;z-index:1;width:min(var(--col),100%);margin:0 auto;background:var(--bg);box-shadow:1px 0 0 var(--line),-1px 0 0 var(--line)}
+nav{position:sticky;top:0;z-index:20;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;background:rgba(10,9,8,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 1px 0 var(--soft);font-size:14px}
+.word{font-weight:600;font-size:17px;letter-spacing:-.02em}
+.links{display:flex;gap:28px}.links a{color:var(--muted);transition:color 160ms}.links a.up{color:var(--text)}
+@media (hover:hover) and (pointer:fine){.links a:hover{color:var(--text)}}
+.rule{position:relative;height:1px;background:var(--soft)}
+.rule::before,.rule::after{content:"";position:absolute;top:-3px;width:7px;height:7px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+.rule::before{left:-4px}.rule::after{right:-4px}
+.hero{padding:80px 64px 0}
+h1{font-size:clamp(40px,5.4vw,68px);font-weight:500;letter-spacing:-.04em;line-height:1.02;max-width:900px}
+h1 span,h2 span{color:var(--faint)}
+.row{display:flex;align-items:center;gap:28px;margin-top:36px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:3px;background:var(--text);color:#000;font-size:14px;font-weight:500;transition:transform 140ms var(--ease-out)}
+.btn:active{transform:scale(.97)}
+.ghost{color:var(--muted);font-size:14px}
+section.block{padding:96px 48px}
+h2{font-size:clamp(32px,3.8vw,48px);font-weight:500;letter-spacing:-.035em;line-height:1.05}
+.fan{position:relative;height:420px;margin-top:64px;display:flex;justify-content:center}
+.card .art::after{content:none}
+.card .art .sc{position:absolute;inset:0}
+.bento{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:56px}
+.ring{padding:4px;border-radius:5px;background:rgba(255,255,255,.025);box-shadow:0 0 0 1px var(--soft)}
+.cell{border-radius:2px;background:var(--surface);box-shadow:0 0 0 1px var(--line);overflow:hidden;height:100%}
+.cell h3{font-size:18px;font-weight:500;letter-spacing:-.02em;padding:16px 16px 0}
+.vis{position:relative;margin:16px;aspect-ratio:16/10;border-radius:0;overflow:hidden;background:var(--bg)}
+.vis .sc{position:absolute;inset:0}
+.vis .say{position:absolute;right:12px;bottom:12px;padding:6px 10px;border-radius:2px;background:rgba(10,9,8,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:13px;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.term{position:absolute;left:12px;bottom:12px;width:52%;border-radius:2px;background:rgba(10,9,8,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 0 1px var(--line);padding:12px 14px;font-family:var(--mono);font-size:11.5px;line-height:1.75;color:var(--faint);z-index:2}
+.term div{opacity:0;transform:translateY(4px);transition:opacity 300ms var(--ease-out),transform 300ms var(--ease-out)}
+.term div.on{opacity:1;transform:none}
+.term b{font-weight:500;color:var(--text)}
+.term .ok{color:var(--accent)}
+.end{padding:120px 48px 140px;text-align:center}
+.end .row{justify-content:center}
+footer{display:flex;justify-content:space-between;padding:28px 32px;font-size:13px;color:var(--faint)}
+footer div{display:flex;gap:24px}
+.story{position:relative;height:620vh}
+.pin{position:sticky;top:48px;height:calc(100vh - 48px);overflow:hidden}
+.pin .hero{padding:48px 48px 0;position:relative;z-index:3;transition:opacity 500ms var(--ease-out),transform 600ms var(--ease-out)}
+.pin.deep .hero .row{opacity:0;transform:translateY(-8px);pointer-events:none}
+.pin .row{transition:opacity 400ms var(--ease-out),transform 500ms var(--ease-out)}
+.boot .card,.boot .thumb,.boot .bub,.boot .tall{transition:none!important}
+.card{position:absolute;left:0;top:0;width:520px;border-radius:4px;background:var(--surface);box-shadow:0 0 0 1.5px var(--line-strong,#4a4642),0 30px 60px -30px rgba(0,0,0,.95);padding:0;overflow:hidden;outline:1.5px dashed rgba(245,243,239,.14);outline-offset:-10px;transform-origin:0 0;transition:transform 900ms var(--ease-io),opacity 600ms var(--ease-out),box-shadow 400ms;will-change:transform}
+.card .art{position:relative;aspect-ratio:16/10;overflow:hidden;box-shadow:0 1.5px 0 #4a4642}
+.card .art::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.card .art .sc{position:absolute;inset:0}
+.card .t{padding:22px 26px 4px;font-size:25px;font-weight:500;line-height:1.3;letter-spacing:-.015em}
+.card .e{padding:2px 26px 24px;font-family:var(--mono);font-size:19px;color:var(--faint);line-height:1.35;display:flex;gap:10px;transition:opacity 300ms}
+.pin.deep .card.hero-card .e{display:none}.pin.deep .card.hero-card .t{padding-bottom:26px}
+.thumb{position:absolute;left:0;top:0;width:150px;aspect-ratio:16/10;border-radius:2px;overflow:hidden;background:var(--raised);box-shadow:0 0 0 1px #4a4642,0 16px 30px -16px rgba(0,0,0,.9);opacity:0;transition:transform 800ms var(--ease-io),opacity 500ms var(--ease-out)}
+.thumb .sc{position:absolute;inset:0}
+.bub{position:absolute;left:0;top:0;max-width:300px;padding:8px 12px;border-radius:2px;background:var(--raised);box-shadow:0 0 0 1px var(--line);font-size:14px;line-height:1.4;opacity:0;transform:translateY(10px);transition:opacity 450ms var(--ease-out),transform 600ms var(--ease-out),top 0ms}
+.tall{position:absolute;left:0;top:0;width:150px;aspect-ratio:9/16;border-radius:3px;overflow:hidden;box-shadow:0 0 0 1px var(--line),0 30px 60px -24px rgba(0,0,0,.95);opacity:0;transition:transform 900ms var(--ease-io),opacity 600ms var(--ease-out)}
+.tall .sc{position:absolute;inset:0}
+.ship{position:absolute;left:0;top:0;display:flex;align-items:center;gap:14px;opacity:0;transform:translateY(10px);transition:opacity 500ms var(--ease-out) 300ms,transform 600ms var(--ease-out) 300ms}
+.ship span{font-family:var(--mono);font-size:12px;color:var(--faint)}
+.ship b{height:34px;padding:0 14px;border-radius:3px;display:grid;place-items:center;background:var(--accent);color:#000;font-weight:500;font-size:14px}
+.pin[data-s="6"] .ship{opacity:1;transform:none}
+.btn{white-space:nowrap}
+@media (max-width:900px){.pin .hero{padding:32px 20px 0}.row{flex-wrap:wrap;gap:16px 24px}section.block,.end{padding-left:20px;padding-right:20px}.bento{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){.card,.thumb,.bub,.tall,.ship{transition-duration:1ms!important}}
+</style>
+</head>
+<body>
+<div class="col">
+  <nav>
+    <a class="word" href="#">Fieldcut</a>
+    <div class="links"><a href="#">Docs ↗</a><a href="#">Sign in</a><a class="up" href="#">Sign up</a></div>
+  </nav>
+  <section class="story" id="story">
+    <div class="pin" id="pin" data-s="0">
+      <header class="hero">
+        <h1>Make a video.<br><span>Then just say what to change.</span></h1>
+        <div class="row"><a class="btn" href="#">Start creating →</a><a class="ghost" href="#">See how agents use it</a></div>
+      </header>
+      <div id="desk"></div>
+    </div>
+  </section>
+  <div class="rule"></div>
+  <section class="block">
+    <h2>No timeline to learn.<br><span>Just the video and what you want.</span></h2>
+    <div class="bento">
+      <div class="ring"><div class="cell"><h3>Edit by talking</h3><div class="vis" id="talk"><div class="say">Make it rain</div></div></div></div>
+      <div class="ring"><div class="cell"><h3>Agents can drive it</h3><div class="vis right" id="agent"><div class="term" id="term">
+        <div><b>get_timeline</b>()</div>
+        <div>→ 1 clip · 5.0s · revision 3</div>
+        <div><b>add_text</b>({ text: "OPEN ROAD" })</div>
+        <div><b>grade</b>({ preset: "Golden Dusk" })</div>
+        <div><b>fade</b>({ type: "out", seconds: 0.6 })</div>
+        <div class="ok">✓ revision 6</div>
+      </div></div></div></div>
+    </div>
+  </section>
+  <div class="rule"></div>
+  <section class="end">
+    <h2>Your first video<br><span>is a sentence away.</span></h2>
+    <div class="row"><a class="btn" href="#">Start creating →</a></div>
+  </section>
+  <div class="rule"></div>
+  <footer><span>Fieldcut</span><div><a href="#">Docs</a><a href="#">GitHub</a></div></footer>
+</div>
+<script src="o-scenes.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const pin = $("pin"), desk = $("desk"), story = $("story");
+const HERO = 2;
+const CARDS = [
+  ["city", 1, "A quiet city skyline after dark", "Make it rain", "ed"],
+  ["road", 1, "An empty road into the hills at sunset", "Let the sun set and title it OPEN ROAD", "ed"],
+  ["sea", 1, "A small boat crossing a calm sea at night", "Bigger moon, add birds, make it cinematic", "e-moon e-birds e-bars"],
+  ["sea", 2, "Moonrise over still water", "Slower, and fade out at the end", ""],
+  ["city", 0, "Downtown at midnight, windows flickering", "Punch in slowly", ""],
+];
+const EDITS = [["e-moon", "Bigger moon"], ["e-birds", "Add some birds"], ["e-bars", "Make it cinematic"], ["e-title", "Title it MOONRISE"]];
+const cards = CARDS.map(([kind, take, t, e, ed], i) => {
+  const el = document.createElement("div");
+  el.className = "card" + (i === HERO ? " hero-card" : "");
+  el.innerHTML = `<div class="art ${i === HERO ? "" : ed}">${scene(kind, { take })}</div><div class="t">${t}</div><div class="e"><span>↳</span><span>${e}</span></div>`;
+  desk.append(el);
+  return el;
+});
+const heroArt = cards[HERO].querySelector(".art");
+const thumbs = EDITS.map((_, k) => {
+  const el = document.createElement("div");
+  el.className = "thumb";
+  el.innerHTML = `<div class="${EDITS.slice(0, k).map((x) => x[0]).join(" ")}">${scene("sea", { take: 1 })}</div>`;
+  desk.append(el);
+  return el;
+});
+const bubs = EDITS.map(([, text]) => { const el = document.createElement("div"); el.className = "bub"; el.textContent = text; desk.append(el); return el; });
+const tall = document.createElement("div");
+tall.className = "tall";
+tall.innerHTML = `<div class="${EDITS.map((x) => x[0]).join(" ")}">${scene("sea", { take: 1 })}</div>`;
+desk.append(tall);
+const ship = document.createElement("div");
+ship.className = "ship";
+ship.innerHTML = `<span>16:9 · 9:16 · 1080p</span><b>Export</b>`;
+desk.append(ship);
+
+const SPREAD = [[-2, -2.5, 18], [-1, 1.5, 6], [0, -1, 0], [1, 2, 8], [2, -1.5, 20]];
+let state = -1;
+function render(s) {
+  pin.dataset.s = s;
+  pin.classList.toggle("deep", s > 0);
+  const W = pin.clientWidth, H = pin.clientHeight, narrow = W < 900;
+  const cardH = cards[HERO].offsetHeight;
+  const fanS = narrow ? .3 : .5, step = narrow ? 82 : 236;
+  const fanTop = narrow ? H * .5 : Math.max(300, H * .44);
+  cards.forEach((c, i) => {
+    const [d, r, y] = SPREAD[i];
+    const x = W / 2 + d * step - 260 * fanS;
+    if (s === 0) { c.style.transform = `translate(${x}px,${fanTop + y * fanS * 2}px) rotate(${r}deg) scale(${fanS})`; c.style.opacity = 1; c.style.zIndex = 3 - Math.abs(i - 2); return; }
+    if (i !== HERO) { c.style.transform = `translate(${x + d * 60}px,${H + 80}px) rotate(${r * 2}deg) scale(${fanS})`; c.style.opacity = 0; return; }
+  });
+  const stageW = narrow ? W - 32 : Math.min(560, W - 560);
+  const sS = stageW / 520;
+  const final = s === 6;
+  const off = narrow || final ? 0 : -40;
+  const sx = W / 2 - stageW / 2 + off - (final && !narrow ? 90 : 0);
+  const sy = narrow ? H * .3 : Math.max(250, (H - cardH * sS) / 2 + 60);
+  if (s > 0) { const c = cards[HERO]; c.style.zIndex = 4; c.style.opacity = 1; c.style.transform = `translate(${sx}px,${sy}px) scale(${sS})`; }
+  heroArt.className = "art " + EDITS.slice(0, Math.max(0, s - 1)).map((x) => x[0]).join(" ");
+  const artH = stageW * 10 / 16;
+  thumbs.forEach((t, k) => {
+    const shown = s >= k + 2 && s < 6 && !narrow;
+    const tx = sx - 150 - 40 + (k % 2 ? 8 : -6), ty = sy + k * 46;
+    t.style.transform = shown ? `translate(${tx}px,${ty}px) rotate(${k % 2 ? 3 : -4}deg)` : `translate(${sx + 40}px,${sy + 40}px) scale(.6)`;
+    t.style.opacity = shown ? 1 : 0;
+    t.style.zIndex = 2 + k;
+  });
+  bubs.forEach((b, k) => {
+    const shown = s >= k + 2 && s < 6;
+    const bx = narrow ? 16 : sx + stageW + 40;
+    const newest = s - 2;
+    const by = narrow ? sy + artH + 120 : sy + artH - 44 - (newest - k) * 54;
+    b.style.left = bx + "px"; b.style.top = by + "px";
+    b.style.opacity = shown ? (k === newest ? 1 : .45) : 0;
+    b.style.transform = shown ? "none" : "translateY(10px)";
+    if (narrow && k !== newest) b.style.opacity = 0;
+  });
+  tall.style.width = (narrow ? 110 : 170) + "px";
+  const tallX = sx + stageW - (narrow ? 70 : 40), tallY = sy + artH * .15;
+  tall.style.transform = final ? `translate(${tallX}px,${tallY}px) rotate(4deg)` : `translate(${sx + stageW - 200}px,${sy + 40}px) rotate(0deg) scale(.9)`;
+  tall.style.opacity = final ? 1 : 0;
+  tall.style.zIndex = 5;
+  ship.style.left = sx + 14 * sS + "px"; ship.style.top = sy + cardH * sS + 24 + "px";
+}
+function tick() {
+  const r = story.getBoundingClientRect();
+  const p = Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+  const s = p < .1 ? 0 : p < .24 ? 1 : p < .8 ? 2 + Math.floor((p - .24) / .14) : 6;
+  if (s !== state) { state = s; render(s); }
+}
+addEventListener("scroll", tick, { passive: true });
+addEventListener("resize", () => render(state));
+pin.classList.add("boot");
+tick();
+requestAnimationFrame(() => requestAnimationFrame(() => pin.classList.remove("boot")));
+$("talk").insertAdjacentHTML("afterbegin", scene("city", { take: 2 }));
+$("agent").insertAdjacentHTML("afterbegin", scene("road", { take: 1 }));
+const talk = $("talk"), agent = $("agent"), lines = [...$("term").children];
+async function talkLoop() { while (true) { await wait(2600); talk.classList.add("ed"); await wait(4200); talk.classList.remove("ed"); } }
+async function agentLoop() {
+  while (true) {
+    lines.forEach((l) => l.classList.remove("on")); agent.classList.remove("ed");
+    for (const [k, l] of lines.entries()) { await wait(k ? 650 : 1200); l.classList.add("on"); if (k === 2) agent.classList.add("ed"); }
+    await wait(4200);
+  }
+}
+const once = (el, fn) => new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); fn(); } }, { threshold: .4 }).observe(el);
+once(talk, talkLoop); once(agent, agentLoop);
+</script>
+</body>
+</html>
