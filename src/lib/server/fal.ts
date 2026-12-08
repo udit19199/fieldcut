@@ -125,26 +125,30 @@ function requestUrl(endpoint: string, requestId: string): string {
   return `${baseUrl()}/${app}/requests/${requestId}`;
 }
 
-export async function falRun<T>(endpoint: string, input: JsonObject, key: string): Promise<T> {
-  const init = { headers: { authorization: `Key ${key}` } };
+export async function falRun<T>(
+  endpoint: string,
+  input: JsonObject,
+  key: string,
+  signal: AbortSignal,
+): Promise<T> {
+  const call = (init: RequestInit = {}) => ({
+    ...init,
+    headers: { ...init.headers, authorization: `Key ${key}` },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+  });
   const { request_id } = await fetchJson<QueueSubmit>(
     `${baseUrl()}/${endpoint}`,
-    {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: `Key ${key}` },
-      body: JSON.stringify(input),
-    },
-    TIMEOUT_MS,
+    call({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) }),
   );
   const url = requestUrl(endpoint, request_id);
   const deadline = Date.now() + RUN_MS;
   while (Date.now() < deadline) {
-    const queue = await fetchJson<QueueStatus>(`${url}/status`, init, TIMEOUT_MS);
+    const queue = await fetchJson<QueueStatus>(`${url}/status`, call());
     if (queue.status === "COMPLETED") {
       if (queue.error) {
         throw new UpstreamError(502, `fal.ai ${endpoint} failed: ${queue.error}`);
       }
-      return await fetchJson<T>(url, init, TIMEOUT_MS);
+      return await fetchJson<T>(url, call());
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
   }

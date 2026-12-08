@@ -11,6 +11,7 @@ const HOOK = "pixverse/v6/image-to-video";
 const VOICE = "fal-ai/kokoro/american-english";
 const HOOK_S = 5;
 const WORDS_PER_S = 2.5;
+const DOWNLOAD_MS = 60_000;
 
 export const PRICES = { imageUsd: 0.003, hookUsdPerS: 0.035, voiceUsdPer1kChars: 0.02 };
 
@@ -24,7 +25,7 @@ const plannerPrompt = (seconds: number) =>
     'Reply with JSON only: {"title": string, "voiceover": string, "hook": {"picture": string, "caption": string, "seconds": number, "motion": string}, "shots": [{"picture": string, "caption": string, "seconds": number}]}.',
     `The video is about ${seconds} seconds. voiceover is what a narrator says, about ${Math.round(seconds * WORDS_PER_S)} words of plain spoken English with no stage directions.`,
     "hook is the opening shot, 2 to 4 seconds, the most arresting picture. motion is one sentence on how the camera and subject move in it.",
-    `shots are the 3 to 5 shots after the hook; all seconds together add up to about ${seconds}.`,
+    `shots are the 2 to 5 shots after the hook; all seconds together add up to about ${seconds}.`,
     "picture is a detailed prompt for a vertical photo with no text, logos or captions in it.",
     "caption is at most 5 words and 28 characters, shown on screen during that shot.",
   ].join("\n");
@@ -54,7 +55,7 @@ export function parsePlan(text: string): StoryPlan {
     !hook ||
     !isText(motion) ||
     shots.length < 2 ||
-    shots.length > 7 ||
+    shots.length > 5 ||
     shots.length !== raw.length
   ) {
     throw new UpstreamError(502, "The planner returned an unusable plan. Try again.");
@@ -75,8 +76,8 @@ async function planStory(idea: string, seconds: number, session: string): Promis
   return parsePlan(reply.message.content ?? "");
 }
 
-async function download(url: string): Promise<Media> {
-  const res = await fetch(url);
+async function download(url: string, signal: AbortSignal): Promise<Media> {
+  const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_MS)]) });
   if (!res.ok) {
     throw new UpstreamError(502, `Could not download generated media (${res.status}).`);
   }
@@ -86,11 +87,12 @@ async function download(url: string): Promise<Media> {
   };
 }
 
-async function image(prompt: string, key: string): Promise<string> {
+async function image(prompt: string, key: string, signal: AbortSignal): Promise<string> {
   const { images } = await falRun<ImageOutput>(
     IMAGE,
     { prompt, image_size: STORY_SIZE, num_inference_steps: 4, num_images: 1 },
     key,
+    signal,
   );
   const [first] = images;
   if (!first) {
@@ -99,18 +101,23 @@ async function image(prompt: string, key: string): Promise<string> {
   return first.url;
 }
 
-async function hookClip({ picture, motion }: StoryPlan["hook"], key: string): Promise<Media> {
+async function hookClip(
+  { picture, motion }: StoryPlan["hook"],
+  key: string,
+  signal: AbortSignal,
+): Promise<Media> {
   const { video } = await falRun<VideoOutput>(
     HOOK,
-    { prompt: motion, image_url: await image(picture, key), resolution: "540p", duration: HOOK_S },
+    { prompt: motion, image_url: await image(picture, key, signal), resolution: "540p", duration: HOOK_S },
     key,
+    signal,
   );
-  return await download(video.url);
+  return await download(video.url, signal);
 }
 
-async function voiceover(text: string, key: string): Promise<Media> {
-  const { audio } = await falRun<AudioOutput>(VOICE, { prompt: text, voice: "af_heart" }, key);
-  return await download(audio.url);
+async function voiceover(text: string, key: string, signal: AbortSignal): Promise<Media> {
+  const { audio } = await falRun<AudioOutput>(VOICE, { prompt: text, voice: "af_heart" }, key, signal);
+  return await download(audio.url, signal);
 }
 
 export const falCostUsd = (plan: StoryPlan): number =>
@@ -128,17 +135,21 @@ export async function makeStory(
   session: string,
 ): Promise<StoryMedia> {
   const plan = await planStory(idea, seconds, session);
+  const stop = new AbortController();
   const [hook, shots, voice] = await Promise.all([
-    hookClip(plan.hook, key),
+    hookClip(plan.hook, key, stop.signal),
     Promise.all(
       plan.shots.map(async ({ picture, caption, seconds }) => ({
         caption,
         seconds,
-        media: await download(await image(picture, key)),
+        media: await download(await image(picture, key, stop.signal), stop.signal),
       })),
     ),
-    voiceover(plan.voiceover, key),
-  ]);
+    voiceover(plan.voiceover, key, stop.signal),
+  ]).catch((error: Error) => {
+    stop.abort();
+    throw error;
+  });
   return {
     title: plan.title,
     voiceover: plan.voiceover,

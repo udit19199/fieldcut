@@ -93,6 +93,7 @@ export async function startStudio(frame: HTMLIFrameElement): Promise<void> {
           }),
       );
     },
+    idle: () => !host.link.busy(),
     run: async (command) => (await runCommand(host, book, command)).outcome,
   };
 }

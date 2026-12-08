@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -8,7 +9,8 @@ import type { StoryMedia } from "@/lib/studio";
 
 const MAX_OPEN = 2;
 const IDLE_MS = 3_600_000;
-const START_MS = 180_000;
+const START_MS = 100_000;
+const GONE = "This project is no longer open. Make a new one with create_video.";
 
 interface Bridge {
   prepare(): Promise<StoryMedia>;
@@ -16,77 +18,112 @@ interface Bridge {
 }
 
 interface Studio {
-  has(token: string | null): token is string;
+  has(token: string): boolean;
   create(token: string, bridge: Bridge): Promise<string>;
   call(token: string, command: RelayCommand, timeoutMs: number): Promise<RelayOutcome>;
 }
 
 const studioUrl = () => process.env.STUDIO_URL ?? `http://127.0.0.1:${process.env.PORT ?? "3210"}/headless`;
 
-const exportPath = (token: string) =>
-  join(process.env.DATA_DIR?.trim() || join(process.cwd(), "data"), "studio", `${token}.mp4`);
+const exportPath = (id: string) =>
+  join(process.env.DATA_DIR?.trim() || join(process.cwd(), "data"), "studio", `${id}.mp4`);
 
-export async function saveExport(token: string, video: Buffer): Promise<void> {
-  const path = exportPath(token);
+export async function saveExport(video: Buffer): Promise<string> {
+  const id = randomBytes(32).toString("base64url");
+  const path = exportPath(id);
   await mkdir(join(path, ".."), { recursive: true });
   await writeFile(path, video);
+  return id;
 }
 
-export const readExport = async (token: string): Promise<Buffer> => await readFile(exportPath(token));
+export const readExport = async (id: string): Promise<Buffer> => await readFile(exportPath(id));
+
+type Entry = { page: Page | null; touchedAt: number };
 
 function studioPages(): Studio {
-  const pages = new Map<string, { page: Page; touchedAt: number }>();
+  const pages = new Map<string, Entry>();
   let browser: Promise<Browser> | null = null;
 
   const launch = () => {
-    browser ??= import("playwright-core").then(
-      async ({ chromium }) =>
-        await chromium.launch({
-          executablePath: process.env.BROWSER_PATH ?? "/usr/bin/google-chrome",
-          headless: true,
-          args: ["--enable-unsafe-webgpu"],
-        }),
-    );
+    browser ??= import("playwright-core")
+      .then(
+        async ({ chromium }) =>
+          await chromium.launch({
+            executablePath: process.env.BROWSER_PATH ?? "/usr/bin/google-chrome",
+            headless: true,
+            args: ["--enable-unsafe-webgpu"],
+          }),
+      )
+      .then(
+        (launched) => {
+          launched.on("disconnected", () => {
+            browser = null;
+            pages.clear();
+          });
+          return launched;
+        },
+        (error: Error) => {
+          browser = null;
+          throw error;
+        },
+      );
     return browser;
   };
 
   const close = async (token: string) => {
     const found = pages.get(token);
     pages.delete(token);
-    await found?.page.close();
+    await found?.page?.close();
+  };
+
+  const idle = async (page: Page) =>
+    await page.evaluate(() => window.fieldcutStudio.idle()).catch(() => true);
+
+  const open = async (entry: Entry, bridge: Bridge): Promise<string> => {
+    const page = await (await launch()).newPage({ viewport: { width: 1280, height: 720 } });
+    entry.page = page;
+    await page.exposeFunction("fieldcutPrepare", bridge.prepare);
+    await page.exposeFunction(
+      "fieldcutSave",
+      async (base64: string) => await bridge.save(Buffer.from(base64, "base64")),
+    );
+    await page.goto(studioUrl());
+    await page.waitForFunction(() => "fieldcutStudio" in window, null, { timeout: START_MS });
+    return await page.evaluate(() => window.fieldcutStudio.create());
   };
 
   const evict = async () => {
     const now = Date.now();
     const byAge = [...pages].sort(([, a], [, b]) => a.touchedAt - b.touchedAt);
-    for (const [token, { touchedAt }] of byAge) {
-      if (now - touchedAt > IDLE_MS || pages.size >= MAX_OPEN) {
+    for (const [token, { page, touchedAt }] of byAge) {
+      if (page && (now - touchedAt > IDLE_MS || (pages.size >= MAX_OPEN && (await idle(page))))) {
         await close(token);
       }
     }
   };
 
   return {
-    has: (token: string | null): token is string => token !== null && pages.has(token),
+    has: (token) => pages.has(token),
 
-    async create(token: string, bridge: Bridge): Promise<string> {
+    async create(token, bridge) {
       await evict();
-      const page = await (await launch()).newPage({ viewport: { width: 1280, height: 720 } });
-      pages.set(token, { page, touchedAt: Date.now() });
-      await page.exposeFunction("fieldcutPrepare", bridge.prepare);
-      await page.exposeFunction(
-        "fieldcutSave",
-        async (base64: string) => await bridge.save(Buffer.from(base64, "base64")),
-      );
-      await page.goto(studioUrl());
-      await page.waitForFunction(() => "fieldcutStudio" in window, null, { timeout: START_MS });
-      return await page.evaluate(() => window.fieldcutStudio.create());
+      if (pages.size >= MAX_OPEN) {
+        throw new Error(
+          `Fieldcut is already making or exporting ${MAX_OPEN} videos. Try again in a few minutes.`,
+        );
+      }
+      const entry: Entry = { page: null, touchedAt: Date.now() };
+      pages.set(token, entry);
+      return await open(entry, bridge).catch(async (error: Error) => {
+        await close(token);
+        throw new Error(`the headless editor did not start (${error.message})`);
+      });
     },
 
-    async call(token: string, command: RelayCommand, timeoutMs: number): Promise<RelayOutcome> {
+    async call(token, command, timeoutMs) {
       const found = pages.get(token);
-      if (!found) {
-        return { ok: false, error: "This project is no longer open." };
+      if (!found?.page) {
+        return { ok: false, error: GONE };
       }
       found.touchedAt = Date.now();
       const timeout = new Promise<RelayOutcome>((resolve) => {
@@ -97,13 +134,10 @@ function studioPages(): Studio {
           });
         }, timeoutMs);
       });
-      return await Promise.race([
-        found.page.evaluate(
-          async (json) => await window.fieldcutStudio.run(JSON.parse(json)),
-          JSON.stringify(command),
-        ),
-        timeout,
-      ]);
+      const answer = found.page
+        .evaluate(async (json) => await window.fieldcutStudio.run(JSON.parse(json)), JSON.stringify(command))
+        .catch((): RelayOutcome => ({ ok: false, error: GONE }));
+      return await Promise.race([answer, timeout]);
     },
   };
 }

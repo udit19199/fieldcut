@@ -20,6 +20,7 @@ export interface CallToolResult {
 
 const DAILY_CALLS = 600;
 const DAILY_CREATES = 50;
+const DAILY_CREATES_SERVER = 100;
 const DEFAULT_SECONDS = 20;
 
 const done = (result: JsonObject): CallToolResult => ({
@@ -63,20 +64,18 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
       }
       throw error;
     }
-    if (!takeDaily("create", hash(key), DAILY_CREATES)) {
-      return failed(
-        `This fal.ai key reached its limit of ${DAILY_CREATES} videos today. Try again tomorrow.`,
-      );
+    if (
+      !takeDaily("create", hash(key), DAILY_CREATES) ||
+      !takeDaily("create:server", "all", DAILY_CREATES_SERVER)
+    ) {
+      return failed("Fieldcut reached its daily limit of new videos. Try again tomorrow.");
     }
     const token = randomBytes(32).toString("base64url");
     const project_url = `${origin}/mcp/${token}`;
     return await studio
       .create(token, {
         prepare: async () => await makeStory(args.idea, args.seconds ?? DEFAULT_SECONDS, key, token),
-        save: async (video) => {
-          await saveExport(token, video);
-          return `${origin}/api/studio/${token}`;
-        },
+        save: async (video) => `${origin}/api/studio/${await saveExport(video)}`,
       })
       .then(
         (job_id) =>
@@ -85,7 +84,7 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
             job_id,
             next: "Call jobs_wait on project_url with this job_id until all_terminal; the result has video_url. Then edit on project_url (sequence_inspect, edit_*, render_frame) and call export_video for a new video_url.",
           }),
-        (error: Error) => failed(`Fieldcut could not open a project for the video: ${error.message}`),
+        (error: Error) => failed(`Fieldcut could not start the video: ${error.message}`),
       );
   },
 };

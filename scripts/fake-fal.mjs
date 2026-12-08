@@ -22,6 +22,7 @@ export async function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } =
   }
   const polls = new Map();
   const endpoints = [];
+  const failing = new Set();
   const output = (endpoint, n) => {
     const media = `http://127.0.0.1:${port}/media`;
     if (endpoint.includes("flux")) {
@@ -47,18 +48,25 @@ export async function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } =
       return fs.createReadStream(file).pipe(res);
     }
     if (req.method === "POST") {
+      const id = `00000000-0000-4000-8000-${String(endpoints.length).padStart(12, "0")}`;
       endpoints.push(url.slice(1));
-      return json({
-        request_id: `00000000-0000-4000-8000-${String(endpoints.length - 1).padStart(12, "0")}`,
+      const chunks = [];
+      req.on("data", (chunk) => chunks.push(chunk));
+      req.on("end", () => {
+        if (Buffer.concat(chunks).includes("fake-fail")) {
+          failing.add(id);
+        }
+        json({ request_id: id });
       });
+      return;
     }
     const id = url.split("/requests/")[1]?.split("/")[0] ?? "";
     if (url.endsWith("/status")) {
       const count = (polls.get(id) ?? 0) + 1;
       polls.set(id, count);
-      return json({
-        status: count <= POLLS_QUEUED ? "IN_QUEUE" : count <= POLLS_RUNNING ? "IN_PROGRESS" : "COMPLETED",
-      });
+      const status =
+        count <= POLLS_QUEUED ? "IN_QUEUE" : count <= POLLS_RUNNING ? "IN_PROGRESS" : "COMPLETED";
+      return json(failing.has(id) && status === "COMPLETED" ? { status, error: "fake failure" } : { status });
     }
     const n = Number(id.split("-")[4]);
     json(output(endpoints[n] ?? "", n));

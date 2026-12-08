@@ -16,6 +16,7 @@ export type StoryMedia = {
 
 export interface StudioHost {
   create(): string;
+  idle(): boolean;
   run(command: RelayCommand): Promise<RelayOutcome>;
 }
 

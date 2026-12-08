@@ -7,8 +7,10 @@ const FRAME_SRC = "/filmcraft/index.html?empty&fresh&norecover&nowebcodecs&host=
 export default function HeadlessPage() {
   return (
     <iframe
-      ref={(frame: HTMLIFrameElement) => {
-        startStudio(frame);
+      ref={(frame) => {
+        if (frame) {
+          startStudio(frame);
+        }
       }}
       src={FRAME_SRC}
       title="FilmCraft"

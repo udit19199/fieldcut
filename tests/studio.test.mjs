@@ -90,15 +90,19 @@ const ok = async (url, name, args, headers) => {
   return result;
 };
 
-const waitJob = async (url, job) => {
+const settle = async (url, job) => {
   for (;;) {
     const { structuredContent } = await ok(url, "jobs_wait", { jobs: [job] });
     if (structuredContent.all_terminal) {
-      const [view] = structuredContent.jobs;
-      assert.equal(view.status, "completed", JSON.stringify(view));
-      return view.result;
+      return structuredContent.jobs[0];
     }
   }
+};
+
+const waitJob = async (url, job) => {
+  const view = await settle(url, job);
+  assert.equal(view.status, "completed", JSON.stringify(view));
+  return view.result;
 };
 
 const download = async (url, name) => {
@@ -130,7 +134,7 @@ before(async () => {
   await build({
     entryPoints: {
       "studio-server": path.join(root, "src/lib/server/mcp-endpoint.ts"),
-      "studio-route": path.join(root, "src/app/api/studio/[session]/route.ts"),
+      "studio-route": path.join(root, "src/app/api/studio/[video]/route.ts"),
     },
     bundle: true,
     platform: "node",
@@ -167,7 +171,9 @@ before(async () => {
   ({ GET: getVideo } = await import(pathToFileURL(path.join(outDir, "studio-route.js")).href));
   fal = await startFakeFal({ port: PORTS.fal });
   servers.push(fal);
-  await listen(PORTS.llm, (_req, res) => {
+  await listen(PORTS.llm, async (req, res) => {
+    const asked = (await body(req)).includes("fake-fail");
+    const plan = asked ? { ...PLAN, voiceover: "fake-fail" } : PLAN;
     res.writeHead(200, { "content-type": "application/json" }).end(
       JSON.stringify({
         id: "fake",
@@ -177,7 +183,7 @@ before(async () => {
         choices: [
           {
             index: 0,
-            message: { role: "assistant", content: `\`\`\`json\n${JSON.stringify(PLAN)}\n\`\`\`` },
+            message: { role: "assistant", content: `\`\`\`json\n${JSON.stringify(plan)}\n\`\`\`` },
             finish_reason: "stop",
           },
         ],
@@ -206,9 +212,9 @@ before(async () => {
       headers: req.headers,
       body: req.method === "POST" ? await body(req) : undefined,
     });
-    const [area, , session] = url.pathname.split("/").filter(Boolean);
+    const [area, , video] = url.pathname.split("/").filter(Boolean);
     if (area === "api") {
-      await send(res, await getVideo(request, { params: Promise.resolve({ session }) }));
+      await send(res, await getVideo(request, { params: Promise.resolve({ video }) }));
       return;
     }
     await send(res, await handleMcp(request, url.pathname.split("/")[2] ?? null));
@@ -217,7 +223,6 @@ before(async () => {
 
 after(async () => {
   await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
-  process.exit(0);
 });
 
 describe("plan and timing", () => {
@@ -260,6 +265,10 @@ describe("headless studio, as Robin drives it", () => {
     );
     const { project_url, job_id } = created.structuredContent;
     assert.match(project_url, /^http:\/\/127\.0\.0\.1:8795\/mcp\/[A-Za-z0-9_-]{43}$/);
+
+    const early = await call(project_url, "edit_grade", { saturation: 0 });
+    assert.equal(early.isError, true);
+    assert.match(early.content[0].text, /busy/);
 
     const made = await waitJob(project_url, job_id);
     console.log(`create_video result: ${JSON.stringify(made)}`);
@@ -318,12 +327,26 @@ describe("headless studio, as Robin drives it", () => {
 
     const exported = await ok(project_url, "export_video");
     const again = await waitJob(project_url, exported.structuredContent.job_id);
-    assert.equal(again.video_url, made.video_url);
+    assert.notEqual(again.video_url, made.video_url);
+    assert.notEqual(new URL(again.video_url).pathname.split("/")[3], project_url.split("/").at(-1));
     const second = await download(again.video_url, "studio-edited.mp4");
+    assert.equal(md5(await download(made.video_url, "studio-created-again.mp4")), md5(first));
     const edited = probe(second);
     assert.equal(edited.video.width, 720);
     assert.ok(Math.abs(edited.seconds - created1.seconds) < 0.1);
     assert.notEqual(md5(second), md5(first));
     console.log(`exported ${first} and ${second}`);
+  });
+
+  it("reports a fal.ai failure as a failed job in plain words, and unknown videos as 404", async () => {
+    const created = await ok(MCP, "create_video", { idea: "fake-fail" }, { "x-fal-key": FAL_KEY });
+    const { project_url, job_id } = created.structuredContent;
+    const view = await settle(project_url, job_id);
+    assert.equal(view.status, "failed");
+    assert.match(view.error, /fal\.ai fal-ai\/kokoro\/american-english failed: fake failure/);
+    const missing = await fetch(`http://127.0.0.1:${PORTS.mcp}/api/studio/${"x".repeat(43)}`);
+    assert.equal(missing.status, 404);
+    const traversal = await fetch(`http://127.0.0.1:${PORTS.mcp}/api/studio/..%2F..%2Frate.db`);
+    assert.equal(traversal.status, 404);
   });
 });
