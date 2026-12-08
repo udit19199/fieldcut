@@ -2,7 +2,7 @@ import type { Editor, JsonObject, TimelineState } from "../contract";
 import type { LabResult } from "../hooklab";
 import type { RelayCommand, RelayOutcome, TabArgs } from "../mcp-tools";
 import { asMcp, EDIT_PREFIX, isEdit } from "../mcp-tools";
-import type { EditSession } from "../session";
+import type { EditSession, SessionLink } from "../session";
 import { describeTimeline, frameDataUrl } from "./index";
 import { Jobs } from "./jobs";
 
@@ -13,6 +13,11 @@ export interface LinkBook {
   json: string;
   undo: Uint8Array[];
 }
+
+export type LinkHost = Pick<EditSession, "status" | "timeline" | "brief" | "setBrief"> & {
+  clip: { name: string } | null;
+  link: Pick<SessionLink, "editor" | "busy" | "act" | "cutHooks" | "variant" | "exportRange" | "deliver">;
+};
 
 export interface RunOutcome {
   outcome: RelayOutcome;
@@ -98,7 +103,7 @@ async function batch(editor: Editor, book: LinkBook, args: TabArgs["command_batc
 }
 
 export async function runCommand(
-  session: EditSession,
+  session: LinkHost,
   book: LinkBook,
   command: RelayCommand,
 ): Promise<RunOutcome> {
@@ -211,8 +216,7 @@ export async function runCommand(
           result: {
             size_bytes: video.size,
             duration_s: range ? range.endS - range.startS : duration,
-            where:
-              "The MP4 stays in the editor tab. The person downloads it from the Export panel; it is not uploaded anywhere.",
+            ...(await link.deliver(video)),
           },
         };
       });

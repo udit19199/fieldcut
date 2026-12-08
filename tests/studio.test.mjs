@@ -1,0 +1,329 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import { pathToFileURL } from "node:url";
+
+import { build } from "esbuild";
+
+import { startFakeFal } from "../scripts/fake-fal.mjs";
+import { browserOptions } from "./browser.mjs";
+
+const root = path.resolve(import.meta.dirname, "..");
+const outDir = path.join(root, "tests", ".out");
+const PORTS = { fal: 8792, llm: 8793, page: 8794, mcp: 8795 };
+const FAL_KEY = "fake-fal-key";
+const PLAN = {
+  title: "Morning light",
+  voiceover: "Every morning the light finds a new way in. Catch it before it is gone.",
+  hook: {
+    picture: "sunrise over a quiet city",
+    caption: "Catch the light",
+    seconds: 2,
+    motion: "slow push in",
+  },
+  shots: [
+    { picture: "light through a window onto a desk", caption: "It finds a way in", seconds: 1.5 },
+    { picture: "a cup of coffee in warm light", caption: "Before it is gone", seconds: 1.5 },
+  ],
+};
+const hostPage = `<!doctype html><html><body style="margin:0"><iframe id="fc" style="width:1280px;height:720px;border:0" src="/filmcraft/index.html?empty&fresh&norecover&nowebcodecs&host=parent"></iframe><script src="/bundle.js"></script><script>FS.startStudio(document.getElementById("fc"));</script></body></html>`;
+const types = { ".html": "text/html", ".js": "text/javascript", ".wasm": "application/wasm" };
+
+const dataDir = fs.mkdtempSync(path.join(tmpdir(), "fieldcut-studio-"));
+Object.assign(process.env, {
+  DATA_DIR: dataDir,
+  RATE_LIMIT_DB_PATH: path.join(dataDir, "rate.db"),
+  FAL_BASE_URL: `http://127.0.0.1:${PORTS.fal}`,
+  OPENCODE_BASE_URL: `http://127.0.0.1:${PORTS.llm}`,
+  OPENCODE_API_KEY: "fake-opencode-key",
+  STUDIO_URL: `http://127.0.0.1:${PORTS.page}/`,
+  BROWSER_PATH: browserOptions.executablePath,
+});
+
+const servers = [];
+let fal;
+let handleMcp;
+let getVideo;
+
+const listen = async (port, handler) =>
+  await new Promise((resolve) => {
+    const server = http.createServer(handler).listen(port, "127.0.0.1", () => {
+      servers.push(server);
+      resolve(server);
+    });
+  });
+
+const body = async (req) => {
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+};
+
+const send = async (res, response) => {
+  res.writeHead(response.status, Object.fromEntries(response.headers));
+  res.end(Buffer.from(await response.arrayBuffer()));
+};
+
+const MCP = `http://127.0.0.1:${PORTS.mcp}/mcp`;
+
+const call = async (url, name, args = {}, headers = {}) => {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...headers },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }),
+  });
+  assert.equal(res.status, 200);
+  const { result } = await res.json();
+  return result;
+};
+
+const ok = async (url, name, args, headers) => {
+  const result = await call(url, name, args, headers);
+  assert.ok(!result.isError, `${name} ${JSON.stringify(args)} -> ${JSON.stringify(result.content)}`);
+  return result;
+};
+
+const waitJob = async (url, job) => {
+  for (;;) {
+    const { structuredContent } = await ok(url, "jobs_wait", { jobs: [job] });
+    if (structuredContent.all_terminal) {
+      const [view] = structuredContent.jobs;
+      assert.equal(view.status, "completed", JSON.stringify(view));
+      return view.result;
+    }
+  }
+};
+
+const download = async (url, name) => {
+  const res = await fetch(url);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "video/mp4");
+  const file = path.join(outDir, name);
+  fs.writeFileSync(file, Buffer.from(await res.arrayBuffer()));
+  return file;
+};
+
+const probe = (file) => {
+  const r = spawnSync("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", file], {
+    encoding: "utf-8",
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const info = JSON.parse(r.stdout);
+  return {
+    video: info.streams.find((s) => s.codec_type === "video"),
+    audio: info.streams.find((s) => s.codec_type === "audio"),
+    seconds: Number(info.format.duration),
+  };
+};
+
+const md5 = (file) => createHash("md5").update(fs.readFileSync(file)).digest("hex");
+
+before(async () => {
+  fs.mkdirSync(outDir, { recursive: true });
+  await build({
+    entryPoints: {
+      "studio-server": path.join(root, "src/lib/server/mcp-endpoint.ts"),
+      "studio-route": path.join(root, "src/app/api/studio/[session]/route.ts"),
+    },
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    outdir: outDir,
+    alias: { "@": path.join(root, "src") },
+    external: ["playwright-core"],
+    logLevel: "silent",
+  });
+  await build({
+    stdin: {
+      contents:
+        'export { fitShots } from "./src/lib/filmcraft/story"; export { parsePlan } from "./src/lib/server/story";',
+      resolveDir: root,
+      loader: "ts",
+    },
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    outfile: path.join(outDir, "studio-pure.js"),
+    alias: { "@": path.join(root, "src") },
+    logLevel: "silent",
+  });
+  await build({
+    entryPoints: [path.join(root, "src/lib/studio-host.ts")],
+    bundle: true,
+    format: "iife",
+    globalName: "FS",
+    target: "es2022",
+    outfile: path.join(outDir, "studio-host.js"),
+    logLevel: "silent",
+  });
+  ({ handleMcp } = await import(pathToFileURL(path.join(outDir, "studio-server.js")).href));
+  ({ GET: getVideo } = await import(pathToFileURL(path.join(outDir, "studio-route.js")).href));
+  fal = await startFakeFal({ port: PORTS.fal });
+  servers.push(fal);
+  await listen(PORTS.llm, (_req, res) => {
+    res.writeHead(200, { "content-type": "application/json" }).end(
+      JSON.stringify({
+        id: "fake",
+        object: "chat.completion",
+        created: 0,
+        model: "deepseek-v4.1-flash",
+        choices: [
+          {
+            index: 0,
+            message: { role: "assistant", content: `\`\`\`json\n${JSON.stringify(PLAN)}\n\`\`\`` },
+            finish_reason: "stop",
+          },
+        ],
+        usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+      }),
+    );
+  });
+  await listen(PORTS.page, (req, res) => {
+    const url = decodeURIComponent(new URL(req.url, "http://x").pathname);
+    if (url === "/") {
+      res.writeHead(200, { "content-type": "text/html" }).end(hostPage);
+      return;
+    }
+    const file = url === "/bundle.js" ? path.join(outDir, "studio-host.js") : path.join(root, "public", url);
+    if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+      res.writeHead(404).end();
+      return;
+    }
+    res.writeHead(200, { "content-type": types[path.extname(file)] ?? "application/octet-stream" });
+    fs.createReadStream(file).pipe(res);
+  });
+  await listen(PORTS.mcp, async (req, res) => {
+    const url = new URL(req.url, `http://127.0.0.1:${PORTS.mcp}`);
+    const request = new Request(url, {
+      method: req.method,
+      headers: req.headers,
+      body: req.method === "POST" ? await body(req) : undefined,
+    });
+    const [area, , session] = url.pathname.split("/").filter(Boolean);
+    if (area === "api") {
+      await send(res, await getVideo(request, { params: Promise.resolve({ session }) }));
+      return;
+    }
+    await send(res, await handleMcp(request, url.pathname.split("/")[2] ?? null));
+  });
+});
+
+after(async () => {
+  await Promise.all(servers.map((server) => new Promise((resolve) => server.close(resolve))));
+  process.exit(0);
+});
+
+describe("plan and timing", () => {
+  it("parses a fenced plan and rejects a plan without a hook", async () => {
+    const { parsePlan, fitShots } = await import(pathToFileURL(path.join(outDir, "studio-pure.js")).href);
+    assert.deepEqual(parsePlan(`Here:\n\`\`\`json\n${JSON.stringify(PLAN)}\n\`\`\``), PLAN);
+    assert.throws(() => parsePlan(JSON.stringify({ ...PLAN, hook: undefined })), /unusable plan/);
+    assert.throws(() => parsePlan("no json here"), /unusable plan/);
+    const fit = fitShots(
+      [
+        { seconds: 3, limitS: 2 },
+        { seconds: 3, limitS: Number.POSITIVE_INFINITY },
+        { seconds: 4, limitS: Number.POSITIVE_INFINITY },
+      ],
+      10.5,
+    );
+    assert.deepEqual(
+      fit.map((shot) => shot.lengthS),
+      [2, 3.6333333333333333, 4.866666666666666],
+    );
+    assert.equal(Math.round(fit.reduce((sum, shot) => sum + shot.lengthS, 0) * 30), 315);
+  });
+});
+
+describe("headless studio, as Robin drives it", () => {
+  it("creates a video from an idea with no tab, then edits and re-exports it", {
+    timeout: 900_000,
+  }, async () => {
+    const missing = await call(MCP, "create_video", { idea: "morning light" });
+    assert.equal(missing.isError, true);
+    assert.match(missing.content[0].text, /fal\.ai key/);
+
+    const created = await ok(
+      MCP,
+      "create_video",
+      { idea: "A post about catching morning light" },
+      {
+        "x-fal-key": FAL_KEY,
+      },
+    );
+    const { project_url, job_id } = created.structuredContent;
+    assert.match(project_url, /^http:\/\/127\.0\.0\.1:8795\/mcp\/[A-Za-z0-9_-]{43}$/);
+
+    const made = await waitJob(project_url, job_id);
+    console.log(`create_video result: ${JSON.stringify(made)}`);
+    assert.deepEqual([...fal.endpoints].sort(), [
+      "fal-ai/flux/schnell",
+      "fal-ai/flux/schnell",
+      "fal-ai/flux/schnell",
+      "fal-ai/kokoro/american-english",
+      "pixverse/v6/image-to-video",
+    ]);
+    const expectedCost = 3 * 0.003 + 5 * 0.035 + (PLAN.voiceover.length / 1000) * 0.02;
+    assert.equal(made.fal_cost_usd, Math.round(expectedCost * 10_000) / 10_000);
+    assert.ok(made.fal_cost_usd < 0.5);
+    assert.equal(made.title, PLAN.title);
+    assert.deepEqual(
+      made.shots.map((shot) => shot.caption),
+      [PLAN.hook.caption, ...PLAN.shots.map((shot) => shot.caption)],
+    );
+
+    const first = await download(made.video_url, "studio-created.mp4");
+    const created1 = probe(first);
+    assert.equal(created1.video.codec_name, "h264");
+    assert.equal(created1.audio.codec_name, "aac");
+    assert.equal(created1.video.width, 720);
+    assert.equal(created1.video.height, 1280);
+    assert.ok(Math.abs(created1.seconds - 4.5) < 0.2, `duration ${created1.seconds}`);
+
+    const status = await ok(project_url, "editor_status");
+    assert.equal(status.structuredContent.connected, true);
+    assert.equal(status.structuredContent.clip, PLAN.title);
+
+    const inspected = await ok(project_url, "sequence_inspect");
+    const { timeline, revision } = inspected.structuredContent;
+    assert.equal(timeline.video.length, 3);
+    assert.equal(timeline.titles.length, 3);
+    assert.equal(timeline.audio.length, 1);
+    assert.equal(timeline.effects.filter((effect) => effect.zoomAnimated).length, 2);
+
+    const stale = await call(project_url, "edit_grade", { saturation: 0, expected_revision: revision + 5 });
+    assert.equal(stale.isError, true);
+    assert.match(stale.content[0].text, /conflict/);
+
+    const graded = await ok(project_url, "edit_grade", { saturation: 0, expected_revision: revision });
+    assert.equal(graded.structuredContent.revision, revision + 1);
+    const titled = await ok(project_url, "edit_add_text", {
+      text: "Made by Robin",
+      start_s: 0,
+      end_s: 1.5,
+      position: "top",
+    });
+    assert.equal(titled.structuredContent.timeline.titles.length, 4);
+
+    const frame = await ok(project_url, "render_frame", { seconds: 1 });
+    assert.equal(frame.content[0].type, "image");
+    assert.equal(frame.content[0].mimeType, "image/jpeg");
+
+    const exported = await ok(project_url, "export_video");
+    const again = await waitJob(project_url, exported.structuredContent.job_id);
+    assert.equal(again.video_url, made.video_url);
+    const second = await download(again.video_url, "studio-edited.mp4");
+    const edited = probe(second);
+    assert.equal(edited.video.width, 720);
+    assert.ok(Math.abs(edited.seconds - created1.seconds) < 0.1);
+    assert.notEqual(md5(second), md5(first));
+    console.log(`exported ${first} and ${second}`);
+  });
+});

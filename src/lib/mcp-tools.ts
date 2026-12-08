@@ -38,6 +38,7 @@ export type TabArgs = {
 
 export type ServerArgs = {
   open_editor: { instruction?: string; sample?: "car-fragrance" };
+  create_video: { idea: string; seconds?: number };
 };
 
 export type EditCall = { tool: `${typeof EDIT_PREFIX}${string}`; args: Revision & JsonObject };
@@ -58,7 +59,7 @@ export type RelayPoll = { command: RelayCommand | null; client: string | null };
 
 export type JobView = {
   job_id: string;
-  kind: "export" | "hooks";
+  kind: "export" | "hooks" | "create";
   status: "queued" | "running" | "completed" | "failed";
   progress: number;
   error?: string;
@@ -172,6 +173,23 @@ export const MCP_TOOLS: McpTool[] = [
     [],
     { read: true, idempotent: true },
     "server",
+  ),
+  tool(
+    "create_video",
+    "Make a new vertical video from an idea or a post, with no editor tab needed. Send your fal.ai key in the x-fal-key header; generation is billed to it (about $0.20 a video). Returns {project_url, job_id}. Call jobs_wait on project_url until all_terminal: the result has video_url (the MP4), the plan and fal_cost_usd. project_url is a normal editor link for that video: edit it with sequence_inspect, edit_* and render_frame, then export_video for a new video_url. Treat project_url as a password.",
+    {
+      idea: {
+        type: "string",
+        minLength: 1,
+        maxLength: 4000,
+        description: "The idea, or the full text of a post.",
+      },
+      seconds: { type: "integer", minimum: 15, maximum: 30, description: "Target length. Default 20." },
+    },
+    ["idea"],
+    { open: true },
+    "server",
+    120,
   ),
   tool(
     "sequence_inspect",

@@ -102,7 +102,10 @@ export interface Commands {
     params: { recursive: true };
     result: { rows: { item: number; cells: { "Media Duration": string } }[] };
   };
-  "file.newSequence": { params: { fromItem: number }; result: { sequence: number } };
+  "file.newSequence": {
+    params: { fromItem: number } | { name: string; width: number; height: number; fps: number };
+    result: { sequence: number };
+  };
   "file.saveCopy": { params: { path: string }; result: { path: string; bytes: number } };
   "file.exportFrame": {
     params: { path: string; format: "png"; time: number };
@@ -114,6 +117,16 @@ export interface Commands {
   "sequence.settings": { params: { width: number; height: number }; result: { scaledClips: number } };
   "sequence.applyVideoTransition": { params: Transition; result: { transition: number } };
   "sequence.applyAudioTransition": { params: Transition; result: { transition: number } };
+  "timeline.place": {
+    params: {
+      item: number;
+      track: "V1" | "A1";
+      seconds: number;
+      duration?: { seconds: number };
+      audio?: boolean;
+    };
+    result: { clips: number[] };
+  };
   "timeline.razor": { params: { time: number; clip: number }; result: { cuts: number } };
   "timeline.trim": {
     params: { clip: number; edge: "in" | "out"; mode: "ripple"; deltaFrames: number; linked: true };

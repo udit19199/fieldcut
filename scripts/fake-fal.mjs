@@ -5,6 +5,11 @@ import { pathToFileURL } from "node:url";
 
 const POLLS_QUEUED = 2;
 const POLLS_RUNNING = 4;
+const FIXTURES = path.resolve(import.meta.dirname, "..", "tests", "fixtures");
+const MEDIA = {
+  still: { file: path.join(FIXTURES, "still.png"), type: "image/png" },
+  voice: { file: path.join(FIXTURES, "voice.wav"), type: "audio/wav" },
+};
 
 export async function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } = {}) {
   const clips = fs
@@ -16,22 +21,36 @@ export async function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } =
     throw new Error(`No .mp4 files in ${clipDir}`);
   }
   const polls = new Map();
-  let submitted = 0;
+  const endpoints = [];
+  const output = (endpoint, n) => {
+    const media = `http://127.0.0.1:${port}/media`;
+    if (endpoint.includes("flux")) {
+      return { images: [{ url: `${media}/still`, width: 720, height: 1280, content_type: "image/png" }] };
+    }
+    if (endpoint.includes("kokoro")) {
+      return { audio: { url: `${media}/voice` } };
+    }
+    return { video: { url: `${media}/${n}` } };
+  };
   const server = http.createServer((req, res) => {
     const url = new URL(req.url ?? "/", "http://fake").pathname;
     const json = (body) =>
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
     if (url.startsWith("/media/")) {
-      const file = clips[Number(url.split("/")[2]) % clips.length];
+      const name = url.split("/")[2];
+      const { file, type } = MEDIA[name] ?? { file: clips[Number(name) % clips.length], type: "video/mp4" };
       res.writeHead(200, {
-        "content-type": "video/mp4",
+        "content-type": type,
         "access-control-allow-origin": "*",
         "content-length": fs.statSync(file).size,
       });
       return fs.createReadStream(file).pipe(res);
     }
     if (req.method === "POST") {
-      return json({ request_id: `00000000-0000-4000-8000-${String(submitted++).padStart(12, "0")}` });
+      endpoints.push(url.slice(1));
+      return json({
+        request_id: `00000000-0000-4000-8000-${String(endpoints.length - 1).padStart(12, "0")}`,
+      });
     }
     const id = url.split("/requests/")[1]?.split("/")[0] ?? "";
     if (url.endsWith("/status")) {
@@ -41,8 +60,10 @@ export async function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } =
         status: count <= POLLS_QUEUED ? "IN_QUEUE" : count <= POLLS_RUNNING ? "IN_PROGRESS" : "COMPLETED",
       });
     }
-    json({ video: { url: `http://127.0.0.1:${port}/media/${Number(id.split("-")[4])}` } });
+    const n = Number(id.split("-")[4]);
+    json(output(endpoints[n] ?? "", n));
   });
+  server.endpoints = endpoints;
   return await new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(port, "127.0.0.1", () => {
