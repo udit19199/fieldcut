@@ -18,6 +18,8 @@ import { PlayIcon } from "@phosphor-icons/react/dist/ssr/Play";
 import { PlugIcon } from "@phosphor-icons/react/dist/ssr/Plug";
 import { ScissorsIcon } from "@phosphor-icons/react/dist/ssr/Scissors";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/dist/ssr/SidebarSimple";
+import { SignInIcon } from "@phosphor-icons/react/dist/ssr/SignIn";
+import { SignOutIcon } from "@phosphor-icons/react/dist/ssr/SignOut";
 import { SparkleIcon } from "@phosphor-icons/react/dist/ssr/Sparkle";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/ssr/SquaresFour";
 import { StopIcon } from "@phosphor-icons/react/dist/ssr/Stop";
@@ -37,6 +39,8 @@ function make(Glyph: Icon) {
 }
 
 export const IconCompass = make(CompassIcon);
+export const IconSignIn = make(SignInIcon);
+export const IconSignOut = make(SignOutIcon);
 export const IconSpark = make(SparkleIcon);
 export const IconScissors = make(ScissorsIcon);
 export const IconStack = make(SquaresFourIcon);

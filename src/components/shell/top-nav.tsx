@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
+import { IconSignIn, IconSignOut } from "@/components/ui/icons";
 import { useStore } from "@/lib/store";
 
 import { isActive, jobs } from "../create/use-generation";
@@ -16,7 +17,7 @@ interface Entry {
 }
 
 const LINK =
-  "press flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2 font-mono text-meta lowercase select-none";
+  "press flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-1.5 font-mono sm:px-2 text-meta lowercase select-none";
 
 function entries(path: string): Entry[] {
   return [
@@ -56,7 +57,7 @@ export function TopNav({ signedIn }: { signedIn: boolean }) {
         >
           Fieldcut
         </IntentLink>
-        <div className="no-scrollbar ml-auto flex min-w-0 items-center gap-1 overflow-x-auto">
+        <div className="no-scrollbar ml-auto flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1">
           {entries(pathname).map((entry) => (
             <IntentLink
               key={entry.key}
@@ -73,12 +74,18 @@ export function TopNav({ signedIn }: { signedIn: boolean }) {
             <SignOut
               className={`${LINK} ${IDLE} cursor-pointer data-disabled:opacity-60 data-pending:opacity-60`}
             >
-              sign out
+              <span className="sm:hidden">
+                <IconSignOut />
+              </span>
+              <span className="max-sm:sr-only">sign out</span>
             </SignOut>
           ) : null}
           {!(signedIn || onAuthPage) && (
             <IntentLink href="/signin" className={`${LINK} ${IDLE}`}>
-              sign in
+              <span className="sm:hidden">
+                <IconSignIn />
+              </span>
+              <span className="max-sm:sr-only">sign in</span>
             </IntentLink>
           )}
         </div>
