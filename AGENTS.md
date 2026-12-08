@@ -43,6 +43,25 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - Iterate comparatively: each pass says what is wrong and in which direction ("too wide", "denser", "less angular"), never "make it better".
 - Static first, then motion: get the still composition right, then animate the shortest seamless loop with smooth timing and quick fades; optimize the final asset (fps, duration, size).
 
+## Product surface
+
+From the 6 Dec design brief; tokens live in `src/app/globals.css`.
+
+- Shell: a persistent 56px rail plus a full-bleed canvas, never a centred container with a top bar.
+- Composer: docked bottom centre, max 760px, inline chips for model, duration, aspect, resolution, count and audio; the credit cost sits on the Generate button; settings persist in the URL; ⌘/Ctrl+Enter submits.
+- Cards: poster at rest; hover plays and scrubs the clip muted (fine pointers only); title and model meta below the card; actions on hover; pending tiles keep a finished card's footprint and morph in place (queued, generating, done, failed with retry).
+- States: skeletons mirror the card and appear after 200ms; empty states teach one next action; errors say how to fix; every action answers within a frame (pending, toast).
+- Keyboard: ⌘K command menu; shortcuts shown next to actions; a visible `:focus-visible` ring.
+- Never: `transition: all`, `scale(0)` entrances, `ease-in`, centred spinners as a loading state, placeholder copy, taglines that explain a confusing layout.
+
+## MCP notes
+
+`docs/mcp-api.md` is the contract. When changing it:
+
+- Every edit takes `expected_revision`; `command_batch` is one undo; `jobs_wait` long-polls at most 15 s and returns `poll_after_seconds`.
+- The relay is per process: the tab runs FilmCraft, the server only queues calls.
+- Reference points: Higgsfield MCP (`https://mcp.higgsfield.ai/mcp`), FilmCraft MCP (`filmcraft-cli mcp`), BeatDesign (revisions plus idempotency keys), davinci-mcp (read-back verification, `dry_run`).
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
