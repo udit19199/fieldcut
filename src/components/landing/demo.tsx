@@ -5,14 +5,13 @@ import { useEffect, useRef, useState } from "react";
 
 import { IntentLink } from "@/components/shell/intent-link";
 
-import { button, chip } from "../ui";
+import { button } from "../ui";
 import styles from "./landing.module.css";
 import { startParticles } from "./particles";
 import { Scene } from "./scene";
 
 const PROMPT = "A small boat crossing a calm sea at night";
 const EDIT = "Bigger moon, and add some birds";
-const CHIPS = ["PixVerse V6", "5s", "16:9", "720p"];
 const TAKES = [0, 1, 2] as const;
 const PICKED = 1;
 const INTRO_SCREENS = 1.8;
@@ -204,15 +203,15 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
   const boxes = useFlight(body, pickedTake, editShot);
   const lowered = { "--lowered": enabled ? 1 - smooth(seg(intro, 0, 0.8)) : 0 } as CSSProperties;
   const gone = seg(intro, 0.15, 0.5);
-  const prompt = p < 0.19 ? typing(PROMPT, p, 0.04, 0.16) : "";
+  const prompt = p < 0.2 ? typing(PROMPT, p, 0.04, 0.16) : "";
   const pressed = p > 0.165 && p < 0.19;
   const reach = ease(seg(p, 0.44, 0.5));
   const picked = p > 0.5;
   const toEdit = smooth(seg(p, 0.56, 0.64));
-  const asked = p >= 0.66 && p < 0.78 ? typing(EDIT, p, 0.66, 0.76) : "";
-  const sent = p >= 0.78;
-  const edit = Number(ease(seg(p, 0.8, 0.88)).toFixed(2));
-  const done = p >= 0.92;
+  const asked = p >= 0.68 && p < 0.79 ? typing(EDIT, p, 0.68, 0.77) : "";
+  const sent = p >= 0.79;
+  const edit = Number(ease(seg(p, 0.81, 0.9)).toFixed(2));
+  const done = p >= 0.96;
   const flight =
     boxes && !reduced && toEdit > 0 && toEdit < 1
       ? {
@@ -225,7 +224,7 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
   const scaleX = boxes && flight ? flight.width / boxes.from.width : 1;
   const scaleY = boxes && flight ? flight.height / boxes.from.height : 1;
   const selected = 1 - seg(p, 0.56, 0.6);
-  const inputOpacity = seg(p, 0.62, 0.68);
+  const inputOpacity = seg(p, 0.62, 0.67);
   const flightStyle =
     boxes && flight
       ? {
@@ -320,7 +319,7 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
                     </div>
                   </div>
                   <div className={`glass ${styles.composer}`} style={{ opacity: 1 - seg(p, 0.56, 0.59) }}>
-                    <span className={styles.prompt}>
+                    <span className={styles.prompt} style={{ opacity: 1 - seg(p, 0.18, 0.2) }}>
                       {prompt ? (
                         <span>
                           {prompt}
@@ -331,11 +330,6 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
                       )}
                     </span>
                     <span className={styles.controls}>
-                      {CHIPS.map((label) => (
-                        <span key={label} className={chip(false)}>
-                          {label}
-                        </span>
-                      ))}
                       <span
                         className={`${button("primary", "sm")} ${styles.generate}`}
                         data-pressed={pressed ? "" : undefined}
@@ -359,12 +353,12 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
                       <div
                         ref={editShot}
                         className={styles.shot}
-                        style={{ opacity: reduced ? 1 : seg(p, 0.635, 0.64) }}
+                        style={{ opacity: reduced ? 1 : seg(p, 0.6, 0.62) }}
                       >
                         <Scene take={PICKED} edit={edit} />
                         <div
                           className={styles.region}
-                          style={{ opacity: seg(p, 0.78, 0.8) * (1 - seg(p, 0.9, 0.93)) }}
+                          style={{ opacity: seg(p, 0.79, 0.81) * (1 - seg(p, 0.92, 0.95)) }}
                         />
                       </div>
                     </div>
