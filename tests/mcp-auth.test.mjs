@@ -341,7 +341,10 @@ test("mcp auth T4/T6: account changes need this site's origin, tokens default to
     new Request(`${O}/api/account/tokens`, {
       method: "POST",
       headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", cookie },
-      body: JSON.stringify({ name: "default expiry", scopes: ["fieldcut:read"] }),
+      body: JSON.stringify({
+        name: "a sixty character token name, the longest the form allows.",
+        scopes: ["fieldcut:read"],
+      }),
     }),
   );
   assert.equal(fetched.status, 200);
