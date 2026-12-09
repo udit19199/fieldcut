@@ -4,11 +4,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, readBody, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-loop-edge-auth-")), "auth.db");
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-loop-edge-test-secret-0123456789abcdef";
@@ -21,17 +18,8 @@ const upstream = { opencode: null, mcp: null, fal: null };
 let server;
 let regenerate;
 let auth;
+let keys;
 let cookie = "";
-
-async function readBody(req) {
-  return await new Promise((resolve) => {
-    const chunks = [];
-    req.on("data", (c) => chunks.push(c));
-    req.on("end", () => {
-      resolve(Buffer.concat(chunks).toString("utf-8"));
-    });
-  });
-}
 
 before(async () => {
   server = createServer(async (req, res) => {
@@ -50,22 +38,9 @@ before(async () => {
   process.env.HOOKS_MCP_URL = `${base}/mcp`;
   process.env.FAL_BASE_URL = `${base}/fal`;
   process.env.OPENCODE_API_KEY = "env-opencode";
-  await build({
-    entryPoints: {
-      "fal-regenerate": `${root}src/app/api/fal/regenerate/route.ts`,
-      "auth-route": `${root}src/app/api/auth/[...all]/route.ts`,
-      keys: `${root}src/app/api/account/keys/route.ts`,
-    },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outdir: `${root}tests/.out/loop-edge`,
-    alias: { "@": `${root}src` },
-    logLevel: "silent",
-  });
-  const load = async (name) => await import(pathToFileURL(`${root}tests/.out/loop-edge/${name}.js`).href);
-  regenerate = await load("fal-regenerate");
-  auth = await load("auth-route");
+  regenerate = await bundle("loop-edge/fal-regenerate", `${root}src/app/api/fal/regenerate/route.ts`);
+  auth = await bundle("loop-edge/auth-route", `${root}src/app/api/auth/[...all]/route.ts`);
+  keys = await bundle("loop-edge/keys", `${root}src/app/api/account/keys/route.ts`);
   const signedUp = await auth.POST(
     new Request("http://localhost/api/auth/sign-up/email", {
       method: "POST",
@@ -81,7 +56,7 @@ before(async () => {
     .getSetCookie()
     .find((value) => value.startsWith("better-auth.session_token="))
     .split(";")[0];
-  const { PUT } = await load("keys");
+  const { PUT } = keys;
   const saved = await PUT(
     new Request("http://localhost/api/account/keys", {
       method: "PUT",

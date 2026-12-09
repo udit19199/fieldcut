@@ -1,24 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
-
-await build({
-  entryPoints: { relay: `${root}src/lib/server/relay.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: `${root}tests/.out`,
-  alias: { "@": `${root}src` },
-  logLevel: "silent",
-});
-
-const { relay, RelayForeignError, RelayLimitError } = await import(
-  pathToFileURL(`${root}tests/.out/relay.js`).href
-);
+const { relay, RelayForeignError, RelayLimitError } = await bundle("relay", `${root}src/lib/server/relay.ts`);
 
 const token = (n) => `${n}`.padEnd(32, "a");
 

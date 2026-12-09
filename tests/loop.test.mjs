@@ -4,11 +4,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, readBody, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-loop-auth-")), "auth.db");
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-loop-test-secret-0123456789abcdef";
@@ -21,17 +18,9 @@ const upstream = { opencode: null, mcp: null, fal: null };
 let server;
 let fal;
 let auth;
+let keys;
+let spending;
 let cookie = "";
-
-async function readBody(req) {
-  return await new Promise((resolve) => {
-    const chunks = [];
-    req.on("data", (c) => chunks.push(c));
-    req.on("end", () => {
-      resolve(Buffer.concat(chunks).toString("utf-8"));
-    });
-  });
-}
 
 before(async () => {
   server = createServer(async (req, res) => {
@@ -50,23 +39,10 @@ before(async () => {
   process.env.HOOKS_MCP_URL = `${base}/mcp`;
   process.env.FAL_BASE_URL = `${base}/fal`;
   process.env.OPENCODE_API_KEY = "env-opencode";
-  await build({
-    entryPoints: {
-      fal: `${root}src/app/api/fal/route.ts`,
-      "loop-auth-route": `${root}src/app/api/auth/[...all]/route.ts`,
-      keys: `${root}src/app/api/account/keys/route.ts`,
-      spending: `${root}src/app/api/account/spending/route.ts`,
-    },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outdir: `${root}tests/.out`,
-    alias: { "@": `${root}src` },
-    logLevel: "silent",
-  });
-  const load = async (name) => await import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
-  fal = await load("fal");
-  auth = await load("loop-auth-route");
+  fal = await bundle("fal", `${root}src/app/api/fal/route.ts`);
+  auth = await bundle("loop-auth-route", `${root}src/app/api/auth/[...all]/route.ts`);
+  keys = await bundle("keys", `${root}src/app/api/account/keys/route.ts`);
+  spending = await bundle("spending", `${root}src/app/api/account/spending/route.ts`);
   const signedUp = await auth.POST(
     new Request("http://localhost/api/auth/sign-up/email", {
       method: "POST",
@@ -82,7 +58,7 @@ before(async () => {
     .getSetCookie()
     .find((value) => value.startsWith("better-auth.session_token="))
     .split(";")[0];
-  const { PUT } = await load("keys");
+  const { PUT } = keys;
   const saved = await PUT(
     new Request("http://localhost/api/account/keys", {
       method: "PUT",
@@ -91,7 +67,7 @@ before(async () => {
     }),
   );
   assert.equal(saved.status, 200);
-  const { PUT: setCap } = await load("spending");
+  const { PUT: setCap } = spending;
   const capped = await setCap(
     new Request("http://localhost/api/account/spending", {
       method: "PUT",

@@ -3,25 +3,12 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-mcp-rate-")), "rate.db");
 process.env.APP_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-mcp-app-")), "app.db");
 
-await build({
-  entryPoints: { mcp: `${root}src/lib/server/mcp-endpoint.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: `${root}tests/.out`,
-  alias: { "@": `${root}src` },
-  logLevel: "silent",
-});
-
-const { handleMcp } = await import(pathToFileURL(`${root}tests/.out/mcp.js`).href);
+const { handleMcp } = await bundle("mcp", `${root}src/lib/server/mcp-endpoint.ts`);
 
 const AGENT = {
   agent: {
