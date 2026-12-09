@@ -11,7 +11,7 @@ import type { Agent } from "./agent-auth";
 import { cancelGeneration, isGenJob, startGeneration, waitGeneration } from "./gen-jobs";
 import { HttpError } from "./http";
 import type { MediaRow } from "./media";
-import { addMedia, deleteMedia, getMedia, listMedia, mediaBytes, mediaUrl } from "./media";
+import { addMedia, deleteMedia, getMedia, listMedia, MEDIA_TYPES, mediaBytes, mediaUrl } from "./media";
 import { safeFetch } from "./net";
 import {
   addProject,
@@ -25,6 +25,7 @@ import {
 } from "./projects";
 import { dailyAvailable, takeDaily, takeWindow } from "./rate-limit";
 import { relay } from "./relay";
+import { serial } from "./serial";
 import { capUsd, ledger, refund, reserve, settle, spentTodayUsd } from "./spend";
 import { MAX_STORY_USD, planStory, renderStory, storyCostUsd } from "./story";
 import { studio } from "./studio";
@@ -46,7 +47,7 @@ const DAILY_CALLS = 600;
 const DAILY_CREATES = 30;
 const PAID_PER_MINUTE = 10;
 const DEFAULT_SECONDS = 20;
-const IMPORT_LIMITS = { maxBytes: 200_000_000, types: /^(image|video|audio)\//, timeoutMs: 120_000 };
+const IMPORT_LIMITS = { maxBytes: 200_000_000, types: MEDIA_TYPES, timeoutMs: 120_000 };
 const QUIET = new Set(["jobs_wait", "editor_status"]);
 export const LIMITS = {
   calls_per_minute: 120,
@@ -138,7 +139,12 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
     };
     return await Promise.resolve()
       .then(() => {
-        takeDaily("create", userId, DAILY_CREATES);
+        if (!takeDaily("create", userId, DAILY_CREATES)) {
+          throw new HttpError(
+            429,
+            `This account made its ${DAILY_CREATES} videos for today. Try again tomorrow.`,
+          );
+        }
         project = addProject(userId, args.idea, { kind: "pending" });
         return studio.create(project, bridge(userId, origin, project, prepare));
       })
@@ -146,7 +152,11 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
         (job_id) => opened(origin, project, job_id),
         (error: Error) => {
           refund(spend);
-          return failed(`Fieldcut could not start the video: ${error.message}`);
+          return failed(
+            error instanceof HttpError
+              ? error.message
+              : "Fieldcut could not start the video. Try again in a few minutes.",
+          );
         },
       );
   },
@@ -219,9 +229,16 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
     }),
   get_media: async (args, origin, { userId }) => done(mediaView(origin, getMedia(userId, args.media))),
   import_media: async (args, origin, { userId }) => {
-    const { bytes, type } = await safeFetch(args.url, IMPORT_LIMITS);
+    const { bytes, type } = await serial(
+      `import:${userId}`,
+      async () => await safeFetch(args.url, IMPORT_LIMITS),
+    );
+    const url = new URL(args.url);
     return done(
-      mediaView(origin, await addMedia(userId, bytes, type, { origin: "imported", prompt: args.url })),
+      mediaView(
+        origin,
+        await addMedia(userId, bytes, type, { origin: "imported", prompt: `${url.origin}${url.pathname}` }),
+      ),
     );
   },
   delete_media: async (args, _origin, { userId }) => {

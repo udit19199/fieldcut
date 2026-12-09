@@ -436,11 +436,16 @@ describe("headless studio, as an agent drives it", () => {
     const downloaded = await fetch(clip.url);
     assert.equal(downloaded.status, 200);
     assert.equal(downloaded.headers.get("content-type"), "video/mp4");
+    assert.equal(downloaded.headers.get("x-content-type-options"), "nosniff");
+    assert.match(downloaded.headers.get("content-security-policy"), /sandbox/);
     const foreignMedia = await call(OTHER, "get_media", { media: clip.media });
     assert.equal(foreignMedia.isError, true);
 
     const imported = await ok(MCP, "import_media", { url: `http://127.0.0.1:${PORTS.fal}/media/still` });
     assert.equal(imported.structuredContent.kind, "image");
+    const svg = await call(MCP, "import_media", { url: `http://127.0.0.1:${PORTS.fal}/media/vector` });
+    assert.equal(svg.isError, true);
+    assert.match(svg.content[0].text, /not a supported media file/);
     const refused = await call(MCP, "import_media", { url: "https://169.254.169.254/latest/meta-data" });
     assert.equal(refused.isError, true);
     await ok(MCP, "delete_media", { media: imported.structuredContent.id });

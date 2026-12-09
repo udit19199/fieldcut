@@ -36,6 +36,10 @@ const ledgerRows = db.prepare(
   "SELECT id, day, kind, detail, reserved, actual, status, created_at FROM spend WHERE user_id = ? AND day >= ? ORDER BY created_at DESC LIMIT 500",
 );
 
+const ledgerTotal = db.prepare(
+  "SELECT COALESCE(SUM(COALESCE(actual, reserved)), 0) AS total FROM spend WHERE user_id = ? AND day >= ? AND status <> 'refunded'",
+);
+
 const units = (usd: number) => Math.round(usd * UNITS);
 const usd = (value: number) => value / UNITS;
 const today = () => new Date().toISOString().slice(0, 10);
@@ -91,9 +95,5 @@ export function ledger(userId: string, days: number): { entries: LedgerEntry[]; 
     reserved_usd: usd(reserved),
     actual_usd: actual === null ? null : usd(actual),
   }));
-  const total = entries.reduce(
-    (sum, entry) => sum + (entry.status === "refunded" ? 0 : units(entry.actual_usd ?? entry.reserved_usd)),
-    0,
-  );
-  return { entries, total_usd: usd(total) };
+  return { entries, total_usd: usd((ledgerTotal.get(userId, since) as { total: number }).total) };
 }

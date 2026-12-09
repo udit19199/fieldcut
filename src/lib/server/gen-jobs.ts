@@ -6,8 +6,9 @@ import { db } from "./db";
 import { accountFalKey, falCancel, falStatus } from "./fal";
 import { generate } from "./generate";
 import { HttpError } from "./http";
-import { addMedia } from "./media";
+import { addMedia, MEDIA_TYPES } from "./media";
 import { safeFetch } from "./net";
+import { serial } from "./serial";
 
 type Request = {
   id: string;
@@ -24,7 +25,7 @@ type Row = {
   created_at: string;
 };
 
-const RESULT_LIMITS = { maxBytes: 200_000_000, types: /^(image|video|audio)\//, timeoutMs: 120_000 };
+const RESULT_LIMITS = { maxBytes: 200_000_000, types: MEDIA_TYPES, timeoutMs: 120_000 };
 const TERMINAL = new Set(["done", "failed", "cancelled"]);
 
 const insert = db.prepare(
@@ -120,9 +121,15 @@ export async function waitGeneration(
 ): Promise<JsonObject> {
   const deadline = Date.now() + timeoutS * 1000;
   for (;;) {
-    const rows = ids.map((id) => jobOf(userId, id));
-    for (const row of rows) {
-      await advance(userId, row);
+    const rows: (Row & { list: Request[] })[] = [];
+    for (const id of ids) {
+      rows.push(
+        await serial(`job:${id}`, async () => {
+          const row = jobOf(userId, id);
+          await advance(userId, row);
+          return row;
+        }),
+      );
     }
     const jobs = rows.map((row) => view(row, mediaUrl));
     const allTerminal = jobs.every((job) => job.status !== "queued" && job.status !== "running");
@@ -138,6 +145,10 @@ export async function cancelGeneration(
   id: string,
   mediaUrl: (id: string) => string,
 ): Promise<JsonObject> {
+  return await serial(`job:${id}`, async () => await cancel(userId, id, mediaUrl));
+}
+
+async function cancel(userId: string, id: string, mediaUrl: (id: string) => string): Promise<JsonObject> {
   const row = jobOf(userId, id);
   const key = accountFalKey(userId);
   row.list = await Promise.all(
@@ -145,8 +156,10 @@ export async function cancelGeneration(
       if (TERMINAL.has(request.status)) {
         return request;
       }
-      await falCancel(row.model, request.id, key).catch(() => null);
-      return { id: request.id, status: "cancelled" };
+      return await falCancel(row.model, request.id, key).then(
+        (): Request => ({ id: request.id, status: "cancelled" }),
+        (): Request => request,
+      );
     }),
   );
   update.run(JSON.stringify(row.list), row.id);

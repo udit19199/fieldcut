@@ -7,7 +7,7 @@ export const PARITY: Record<string, string> = {
   "create.cancel": "cancel_job",
   "create.dismiss": "exempt: clears the page's local list of failed jobs",
   "edit.export": "export_video",
-  "edit.download": "get_project",
+  "edit.download": "export_video",
   "edit.undo": "undo",
   "edit.hooks.cut": "cut_hooks",
   "edit.hooks.apply": "apply_hook",

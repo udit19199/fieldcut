@@ -9,6 +9,7 @@ const FIXTURES = path.resolve(import.meta.dirname, "..", "tests", "fixtures");
 const MEDIA = {
   still: { file: path.join(FIXTURES, "still.png"), type: "image/png" },
   voice: { file: path.join(FIXTURES, "voice.wav"), type: "audio/wav" },
+  vector: { file: path.join(FIXTURES, "still.png"), type: "image/svg+xml" },
 };
 
 export async function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } = {}) {

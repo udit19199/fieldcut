@@ -29,7 +29,7 @@ export function WatchView({ project, name, initial }: { project: string; name: s
     source.onerror = () => setLive(false);
     source.onmessage = (message) => {
       const event = JSON.parse(message.data) as Event;
-      setEvents((list) => [...list, event]);
+      setEvents((list) => (list.some((seen) => seen.seq === event.seq) ? list : [...list, event]));
       if (event.tool === "render_frame") {
         setFrame(event.seq);
       }

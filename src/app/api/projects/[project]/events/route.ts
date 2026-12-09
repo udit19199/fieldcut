@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/server/auth";
 import { fail, HttpError } from "@/lib/server/http";
-import { getProject, projectEvents } from "@/lib/server/projects";
+import { getProject, ownsProject, projectEvents } from "@/lib/server/projects";
 
 const POLL_MS = 1000;
 
@@ -9,16 +9,19 @@ export async function GET(
   ctx: RouteContext<"/api/projects/[project]/events">,
 ): Promise<Response> {
   const { project } = await ctx.params;
+  let userId: string;
   try {
-    getProject((await requireSession(req)).user.id, project);
+    userId = (await requireSession(req)).user.id;
+    getProject(userId, project);
   } catch (error) {
     return error instanceof HttpError ? fail(error.status, error.message) : fail(500, "The request failed.");
   }
   const encoder = new TextEncoder();
-  let after = Number(new URL(req.url).searchParams.get("after") ?? 0);
+  const from = req.headers.get("last-event-id") ?? new URL(req.url).searchParams.get("after") ?? "0";
+  let after = /^\d{1,12}$/.test(from) ? Number(from) : 0;
   const stream = new ReadableStream({
     async start(controller) {
-      while (!req.signal.aborted) {
+      while (!req.signal.aborted && ownsProject(userId, project)) {
         const events = projectEvents(project, after);
         for (const event of events) {
           after = event.seq;

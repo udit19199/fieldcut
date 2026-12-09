@@ -25,8 +25,8 @@ export const readFrame = async (project: string): Promise<Buffer | null> =>
 async function gate(userId: string, path: string, body: string): Promise<{ status: number; body: string }> {
   const input = parseJson<unknown>(body);
   return await (path.endsWith("/hooks")
-    ? hooksGate(userId, "studio", input)
-    : llmGate(userId, "studio", input)
+    ? hooksGate(userId, `studio:${userId}`, input)
+    : llmGate(userId, `studio:${userId}`, input)
   ).then(
     (result) => ({ status: 200, body: JSON.stringify(result) }),
     (error: Error) => ({

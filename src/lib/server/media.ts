@@ -4,6 +4,7 @@ import { join } from "node:path";
 
 import { db } from "./db";
 import { HttpError } from "./http";
+import { serial } from "./serial";
 
 export type MediaKind = "image" | "video" | "audio";
 export type MediaRow = {
@@ -20,6 +21,8 @@ export type MediaRow = {
 
 const QUOTA_BYTES = 2_000_000_000;
 export const MEDIA_ID = /^[A-Za-z0-9_-]{43}$/;
+export const MEDIA_TYPES =
+  /^(image\/(png|jpeg|jpg|gif|webp|avif)|video\/(mp4|webm|quicktime)|audio\/(mpeg|mp4|aac|wav|x-wav|wave|ogg|webm))$/;
 
 const insert = db.prepare(
   "INSERT INTO media (id, user_id, kind, type, bytes, origin, model, prompt, job, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -38,15 +41,24 @@ const filePath = (id: string) =>
   join(process.env.DATA_DIR?.trim() || join(process.cwd(), "data"), "media", id);
 
 export const kindOf = (type: string): MediaKind | null =>
-  type.startsWith("image/")
-    ? "image"
-    : type.startsWith("video/")
-      ? "video"
-      : type.startsWith("audio/")
-        ? "audio"
-        : null;
+  !MEDIA_TYPES.test(type)
+    ? null
+    : type.startsWith("image/")
+      ? "image"
+      : type.startsWith("video/")
+        ? "video"
+        : type.startsWith("audio/")
+          ? "audio"
+          : null;
 
-export async function addMedia(
+export const addMedia = (
+  userId: string,
+  bytes: Buffer,
+  type: string,
+  meta: { origin: MediaRow["origin"]; model?: string; prompt?: string; job?: string },
+): Promise<MediaRow> => serial(`media:${userId}`, async () => await store(userId, bytes, type, meta));
+
+async function store(
   userId: string,
   bytes: Buffer,
   type: string,
@@ -99,7 +111,8 @@ export async function mediaBytes(userId: string, id: string): Promise<{ row: Med
 
 export async function publicMedia(id: string): Promise<{ type: string; bytes: Buffer } | null> {
   const row = MEDIA_ID.test(id) ? (typeOf.get(id) as { type: string } | undefined) : undefined;
-  return row ? { type: row.type, bytes: await readFile(filePath(id)) } : null;
+  const bytes = row ? await readFile(filePath(id)).catch(() => null) : null;
+  return row && bytes ? { type: row.type, bytes } : null;
 }
 
 export async function deleteMedia(userId: string, id: string): Promise<void> {

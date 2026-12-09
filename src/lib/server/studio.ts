@@ -7,6 +7,8 @@ import type { Browser, Page } from "playwright-core";
 import type { RelayCommand, RelayOutcome } from "@/lib/mcp-tools";
 import type { Opening } from "@/lib/studio";
 
+import { HttpError } from "./http";
+
 const MAX_OPEN = 2;
 const IDLE_MS = 3_600_000;
 const START_MS = 100_000;
@@ -117,8 +119,12 @@ function studioPages(): Studio {
 
     async create(token, bridge) {
       await evict();
+      if (pages.has(token)) {
+        throw new HttpError(409, "This project is already opening. Call jobs_wait on it, then retry.");
+      }
       if (pages.size >= MAX_OPEN) {
-        throw new Error(
+        throw new HttpError(
+          503,
           `Fieldcut is already making or exporting ${MAX_OPEN} videos. Try again in a few minutes.`,
         );
       }
@@ -126,7 +132,7 @@ function studioPages(): Studio {
       pages.set(token, entry);
       return await open(entry, bridge).catch(async () => {
         await close(token);
-        throw new Error("the editor did not start in time. Try again in a minute.");
+        throw new HttpError(503, "The editor did not start in time. Try again in a minute.");
       });
     },
 
