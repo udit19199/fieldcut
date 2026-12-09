@@ -41,6 +41,8 @@ test("net T3: private, loopback, metadata and non-https targets are refused befo
     "https://[fe80::1]/a.png",
     "https://[::ffff:127.0.0.1]/a.png",
     "http://example.com/a.png",
+    "https://example.com:8443/a.png",
+    "https://1.1.1.1:22/a.png",
     "file:///etc/passwd",
     "https://user:pass@example.com/a.png",
     "not a url",

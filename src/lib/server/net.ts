@@ -21,8 +21,13 @@ export async function safeFetch(
   const tooLarge = () => refuse(`That file is larger than ${Math.round(maxBytes / 1_000_000)} MB.`);
   const target = URL.parse(url);
   const trusted = target !== null && target.origin === trustedOrigin();
-  if (!target || (target.protocol !== "https:" && !trusted) || target.username || target.password) {
-    return refuse("Use a public https:// URL without a user name or password in it.");
+  if (
+    !target ||
+    (!trusted && (target.protocol !== "https:" || target.port !== "")) ||
+    target.username ||
+    target.password
+  ) {
+    return refuse("Use a public https:// URL on the standard port, without a user name or password in it.");
   }
   const limit = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]);
   const res = await Promise.resolve(
