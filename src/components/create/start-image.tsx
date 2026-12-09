@@ -91,7 +91,15 @@ export function StartImage({
           className="float flex w-[min(92vw,600px)] flex-col gap-4 rounded-lg p-4"
         >
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-h2">Start image</h2>
+            <button
+              type="button"
+              className={button("ghost", "sm")}
+              onClick={() => {
+                setOpen(false);
+              }}
+            >
+              Close
+            </button>
             <PickFiles className={button("primary", "sm")}>Upload an image</PickFiles>
           </div>
           {choices.length === 0 ? (
@@ -99,7 +107,7 @@ export function StartImage({
               label="Choose an image"
               className="border-line text-meta text-muted hover:border-line-strong data-dragging:border-line-strong data-dragging:bg-raised flex min-h-40 flex-col items-center justify-center gap-2 rounded-md border border-dashed text-center"
             >
-              Drop an image here, or make one with FLUX 2
+              Drop an image here
             </DropBox>
           ) : (
             <ul className="grid max-h-[50dvh] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">

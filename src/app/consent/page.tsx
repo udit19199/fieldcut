@@ -38,7 +38,7 @@ export default async function ConsentPage({ searchParams }: PageProps<"/consent"
   return (
     <ConsentView
       account={user.email}
-      client={client.client_name ?? "An MCP client"}
+      client={client.client_name ?? "an MCP client"}
       clientHost={clientId.startsWith("https://") ? hostOf(clientId) : null}
       redirectHost={hostOf(query.get("redirect_uri"))}
       scopes={(query.get("scope") ?? "").split(" ").flatMap((scope) => SCOPE_TEXT[scope] ?? [])}

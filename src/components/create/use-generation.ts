@@ -171,6 +171,9 @@ async function run(job: Job) {
     }
     const message = plainError(error instanceof Error ? error.message : String(error));
     patch(job.id, { phase: "failed", error: message });
+    if (window.location.pathname === "/create") {
+      return;
+    }
     toast({
       tone: "error",
       text: message,
