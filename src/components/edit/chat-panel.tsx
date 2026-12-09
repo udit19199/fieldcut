@@ -47,7 +47,7 @@ function ModelName({ model, session }: { model: EditSession["model"]; session: R
       onChange={(event) => {
         change(event.target.value);
       }}
-      placeholder={DEFAULT_CHAT_MODEL}
+      placeholder="Model id"
       spellCheck={false}
       autoComplete="off"
       className="border-line bg-surface text-meta text-text placeholder:text-faint hover:border-line-strong focus-visible:outline-accent h-8 w-36 shrink-0 rounded-md border px-2.5 outline-none focus-visible:outline-2"
@@ -95,7 +95,7 @@ const ModelTools = memo(
         >
           <ul className="w-[26rem]">
             {PROVIDERS.filter((entry) => entry.provider === "opencode").map((entry) => (
-              <KeyRow key={entry.provider} {...entry} saved={saved} put={put} />
+              <KeyRow key={entry.provider} {...entry} saved={saved} put={put} className="" />
             ))}
           </ul>
         </ChipPopover>
