@@ -21,6 +21,7 @@ export async function GET(
   let after = /^\d{1,12}$/.test(from) ? Number(from) : 0;
   const stream = new ReadableStream({
     async start(controller) {
+      controller.enqueue(encoder.encode(": open\n\n"));
       while (!req.signal.aborted && ownsProject(userId, project)) {
         const events = projectEvents(project, after);
         for (const event of events) {
