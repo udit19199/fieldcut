@@ -1,9 +1,9 @@
-import type { LinkHost } from "./agent/link-run";
-import { newBook, noteTimeline, runCommand } from "./agent/link-run";
 import type { Editor, JsonObject, TimelineState } from "./contract";
 import { createEditor } from "./filmcraft";
 import type { Media, StoryMedia } from "./studio";
 import { STORY_SIZE } from "./studio";
+import type { RunHost } from "./studio-run";
+import { newBook, noteTimeline, runCommand } from "./studio-run";
 
 const blobOf = ({ base64, type }: Media): Blob => new Blob([Uint8Array.fromBase64(base64)], { type });
 
@@ -21,7 +21,7 @@ export async function startStudio(frame: HTMLIFrameElement): Promise<void> {
   let busy = false;
   let creating = false;
 
-  const host: LinkHost = {
+  const host: RunHost = {
     status: "ready",
     clip: null,
     timeline: null,

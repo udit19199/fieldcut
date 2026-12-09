@@ -6,7 +6,6 @@ import { lazy, Suspense, useState } from "react";
 import type { EditSession } from "@/lib/session";
 
 import { ChatPanel } from "./chat-panel";
-import { ConnectAgent } from "./connect-agent";
 import type { Tab } from "./tabs";
 import { preloadAssistant, TABS } from "./tabs";
 
@@ -84,7 +83,6 @@ export function Assistant({
             </TabsTab>
           ))}
         </TabsList>
-        <ConnectAgent session={session} />
       </header>
       <TabsPanel value="chat" keepMounted className={PANEL}>
         <ChatPanel session={session} opening={opening} draft={draft} />

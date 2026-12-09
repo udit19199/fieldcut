@@ -51,13 +51,11 @@ export type ServerCall = { [K in keyof ServerArgs]: { tool: K; args: ServerArgs[
 
 export type McpCall = TabCall | ServerCall;
 
-export type RelayCommand = TabCall & { id: string; client: string };
+export type StudioCommand = TabCall & { id: string; client: string };
 
-export type RelayOutcome =
+export type StudioOutcome =
   | { ok: true; result: JsonObject; image?: { data: string; mimeType: string } }
   | { ok: false; error: string };
-
-export type RelayPoll = { command: RelayCommand | null; client: string | null };
 
 export type JobView = {
   job_id: string;
@@ -154,7 +152,7 @@ const editTools: McpTool[] = EDITOR_TOOLS.map((spec) =>
 export const MCP_TOOLS: McpTool[] = [
   tool(
     "editor_status",
-    "Call this first. Says whether a Fieldcut editor tab is connected to this link, and gives the open clip, its length, the timeline revision and whether the current revision was checked with a frame. When connected is false, give the person open_url.",
+    "Call this first. Says whether the project is open, and gives the open clip, its length, the timeline revision and whether the current revision was checked with a frame.",
     {},
     [],
     { read: true },
@@ -163,7 +161,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
   tool(
     "open_editor",
-    "Get the URL that opens the Fieldcut editor. Use it when no tab is connected. The person opens it, clicks Connect an agent and runs the command shown; each tab has its own link. instruction pre-fills the editor's assistant once the clip is open; the person sends it.",
+    "Get the URL that opens the Fieldcut editor, so the person can watch or take over a project. instruction pre-fills the editor's assistant once the clip is open; the person sends it.",
     {
       instruction: {
         type: "string",
@@ -324,8 +322,6 @@ const PROJECT: JsonSchema = {
   maxLength: 64,
   description: "The project id from create_video.",
 };
-
-export const SESSION_TOOLS = MCP_TOOLS.filter((entry) => entry.where === "tab");
 
 export const ACCOUNT_TOOLS = MCP_TOOLS.map((entry) =>
   entry.where === "server"

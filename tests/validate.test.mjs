@@ -17,7 +17,7 @@ await build({
   logLevel: "silent",
 });
 
-const { checkLlmRequest, checkFalSubmit, checkRegenerate, checkHookRequest, checkRelayResult } = await import(
+const { checkLlmRequest, checkFalSubmit, checkRegenerate, checkHookRequest } = await import(
   pathToFileURL(`${out}/validate.js`).href
 );
 
@@ -151,26 +151,4 @@ test("hooks: accepts each tool and rejects bad counts and shapes", () => {
     ),
     null,
   );
-});
-
-test("relay: accepts only typed outcomes", () => {
-  assert.equal(
-    problem(() => checkRelayResult({ id: "cmd", outcome: { ok: true, result: { revision: 1 } } })),
-    null,
-  );
-  assert.equal(
-    problem(() =>
-      checkRelayResult({
-        id: "cmd",
-        outcome: { ok: true, result: {}, image: { data: "abc", mimeType: "image/jpeg" } },
-      }),
-    ),
-    null,
-  );
-  assert.equal(
-    problem(() => checkRelayResult({ id: "cmd", outcome: { ok: false, error: "nope" } })),
-    null,
-  );
-  assert.equal(problem(() => checkRelayResult({ id: "cmd", outcome: { ok: true } }))?.status, 400);
-  assert.equal(problem(() => checkRelayResult({ id: "cmd", outcome: { ok: false } }))?.status, 400);
 });

@@ -1,12 +1,11 @@
-import type { Editor, JsonObject, TimelineState } from "../contract";
-import type { LabResult } from "../hooklab";
-import type { RelayCommand, RelayOutcome, TabArgs } from "../mcp-tools";
-import { asMcp, EDIT_PREFIX, isEdit } from "../mcp-tools";
-import type { EditSession, SessionLink } from "../session";
-import { describeTimeline, frameDataUrl } from "./index";
-import { Jobs } from "./jobs";
+import { describeTimeline, frameDataUrl } from "./agent";
+import { Jobs } from "./agent/jobs";
+import type { Editor, JsonObject, TimelineState } from "./contract";
+import type { LabResult } from "./hooklab";
+import type { StudioCommand, StudioOutcome, TabArgs } from "./mcp-tools";
+import { asMcp, EDIT_PREFIX, isEdit } from "./mcp-tools";
 
-export interface LinkBook {
+export interface RunBook {
   jobs: Jobs;
   revision: number;
   checked: number;
@@ -14,23 +13,39 @@ export interface LinkBook {
   undo: Uint8Array[];
 }
 
-export type LinkHost = Pick<EditSession, "status" | "timeline" | "brief" | "setBrief"> & {
+export interface RunHost {
+  status: "ready" | "busy" | "exporting";
   clip: { name: string } | null;
-  link: Pick<SessionLink, "editor" | "busy" | "act" | "cutHooks" | "variant" | "exportRange" | "deliver">;
-};
+  timeline: TimelineState | null;
+  brief: string;
+  setBrief(brief: string): void;
+  link: {
+    editor(): Editor | null;
+    busy(): boolean;
+    act<T>(busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<T>): Promise<T>;
+    cutHooks(editor: Editor, signal: AbortSignal, brief: string): Promise<LabResult>;
+    variant(id: string): Uint8Array | undefined;
+    exportRange(
+      editor: Editor,
+      range: { startS: number; endS: number } | null,
+      onProgress: (done: number) => void,
+    ): Promise<Blob>;
+    deliver(video: Blob): Promise<JsonObject>;
+  };
+}
 
 export interface RunOutcome {
-  outcome: RelayOutcome;
+  outcome: StudioOutcome;
   frameUrl?: string;
 }
 
 const ANYTIME = new Set(["editor_status", "jobs_wait"]);
 
-export function newBook(): LinkBook {
+export function newBook(): RunBook {
   return { jobs: new Jobs(), revision: 0, checked: -1, json: "", undo: [] };
 }
 
-export function noteTimeline(book: LinkBook, timeline: TimelineState): void {
+export function noteTimeline(book: RunBook, timeline: TimelineState): void {
   const json = JSON.stringify(timeline);
   if (json === book.json) {
     return;
@@ -39,18 +54,18 @@ export function noteTimeline(book: LinkBook, timeline: TimelineState): void {
   book.revision += 1;
 }
 
-const verified = (book: LinkBook) => (book.checked === book.revision ? "frame_checked" : "not_checked");
+const verified = (book: RunBook) => (book.checked === book.revision ? "frame_checked" : "not_checked");
 
-function edited(book: LinkBook, timeline: TimelineState): RelayOutcome & { ok: true } {
+function edited(book: RunBook, timeline: TimelineState): StudioOutcome & { ok: true } {
   noteTimeline(book, timeline);
   return { ok: true, result: { ok: true, revision: book.revision, timeline, verified: verified(book) } };
 }
 
-const fail = (error: string): RelayOutcome => ({ ok: false, error: asMcp(error) });
+const fail = (error: string): StudioOutcome => ({ ok: false, error: asMcp(error) });
 
 const ok = (result: JsonObject): RunOutcome => ({ outcome: { ok: true, result } });
 
-function conflict(book: LinkBook, args: { expected_revision?: number }): RelayOutcome | null {
+function conflict(book: RunBook, args: { expected_revision?: number }): StudioOutcome | null {
   if (args.expected_revision === undefined || args.expected_revision === book.revision) {
     return null;
   }
@@ -76,7 +91,7 @@ function hookResult(result: LabResult): JsonObject {
   };
 }
 
-async function batch(editor: Editor, book: LinkBook, args: TabArgs["command_batch"]): Promise<RelayOutcome> {
+async function batch(editor: Editor, book: RunBook, args: TabArgs["command_batch"]): Promise<StudioOutcome> {
   const stop = args.stop_on_error !== false;
   const before = await editor.snapshot();
   const results: { tool: string; ok: boolean; error?: string }[] = [];
@@ -103,9 +118,9 @@ async function batch(editor: Editor, book: LinkBook, args: TabArgs["command_batc
 }
 
 export async function runCommand(
-  session: LinkHost,
-  book: LinkBook,
-  command: RelayCommand,
+  session: RunHost,
+  book: RunBook,
+  command: StudioCommand,
 ): Promise<RunOutcome> {
   const { link } = session;
   const editor = link.editor();
