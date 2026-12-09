@@ -93,7 +93,7 @@ const ModelTools = memo(
           triggerClass={`${chip(saved !== undefined)} w-8 justify-center px-0`}
           trigger={<IconKey />}
         >
-          <ul className="w-[26rem]">
+          <ul className="w-[26rem] p-1">
             {PROVIDERS.filter((entry) => entry.provider === "opencode").map((entry) => (
               <KeyRow key={entry.provider} {...entry} saved={saved} put={put} className="" />
             ))}
