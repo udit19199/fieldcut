@@ -46,6 +46,7 @@ test("vault T1: the stored row holds no plaintext and reads back only for its ow
   assert.equal(readKey("alice", "fal"), SECRET);
   assert.equal(readKey("bob", "fal"), null);
   assert.deepEqual(listKeys("alice").map(Object.keys), [["provider", "last4", "updated_at"]]);
+  assert.equal(Object.getPrototypeOf(listKeys("alice")[0]), Object.prototype);
 });
 
 test("vault T1: a row copied to another user or provider, or tampered with, does not decrypt", () => {
