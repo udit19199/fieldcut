@@ -109,7 +109,8 @@ export function readKey(userId: string, provider: Provider): string | null {
   }
 }
 
-export const listKeys = (userId: string): KeyView[] => views.all(userId) as KeyView[];
+export const listKeys = (userId: string): KeyView[] =>
+  (views.all(userId) as KeyView[]).map((key) => ({ ...key }));
 
 export const removeKey = (userId: string, provider: Provider): void => {
   remove.run(userId, provider);
