@@ -15,8 +15,12 @@ CREATE TABLE IF NOT EXISTS provider_key (user_id TEXT NOT NULL, provider TEXT NO
 CREATE TABLE IF NOT EXISTS account (user_id TEXT PRIMARY KEY, daily_cap INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS spend (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, day TEXT NOT NULL, kind TEXT NOT NULL, detail TEXT NOT NULL, reserved INTEGER NOT NULL, actual INTEGER, status TEXT NOT NULL, created_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS spend_user_day ON spend (user_id, day);
-CREATE TABLE IF NOT EXISTS project (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS project (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL, source TEXT NOT NULL DEFAULT '{}');
 CREATE INDEX IF NOT EXISTS project_user ON project (user_id);
+CREATE TABLE IF NOT EXISTS project_event (project TEXT NOT NULL, seq INTEGER NOT NULL, actor TEXT NOT NULL, tool TEXT NOT NULL, args TEXT NOT NULL, summary TEXT NOT NULL, revision INTEGER, created_at TEXT NOT NULL, PRIMARY KEY (project, seq));
+CREATE TABLE IF NOT EXISTS media (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, kind TEXT NOT NULL, type TEXT NOT NULL, bytes INTEGER NOT NULL, origin TEXT NOT NULL, model TEXT, prompt TEXT, job TEXT, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS media_user ON media (user_id, created_at);
+CREATE TABLE IF NOT EXISTS gen_job (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, model TEXT NOT NULL, prompt TEXT NOT NULL, requests TEXT NOT NULL, created_at TEXT NOT NULL);
 `);
 
 export function transaction<T>(run: () => T): T {

@@ -49,6 +49,7 @@ const servers = [];
 let fal;
 let handleMcp;
 let getVideo;
+let getMedia;
 let account;
 const SCOPES = new Set(["fieldcut:read", "fieldcut:edit", "fieldcut:spend"]);
 const AGENTS = {
@@ -79,6 +80,7 @@ const send = async (res, response) => {
 
 const MCP = `http://127.0.0.1:${PORTS.mcp}/mcp`;
 const OTHER = `http://127.0.0.1:${PORTS.mcp}/other`;
+const CAMERA = "dolly-in";
 
 const call = async (url, name, args = {}, headers = {}) => {
   const res = await fetch(url, {
@@ -142,6 +144,7 @@ before(async () => {
     entryPoints: {
       "studio-server": path.join(root, "src/lib/server/mcp-endpoint.ts"),
       "studio-route": path.join(root, "src/app/api/studio/[video]/route.ts"),
+      "media-route": path.join(root, "src/app/api/media/[media]/route.ts"),
     },
     bundle: true,
     platform: "node",
@@ -189,6 +192,7 @@ before(async () => {
   });
   ({ handleMcp } = await import(pathToFileURL(path.join(outDir, "studio-server.js")).href));
   ({ GET: getVideo } = await import(pathToFileURL(path.join(outDir, "studio-route.js")).href));
+  ({ GET: getMedia } = await import(pathToFileURL(path.join(outDir, "media-route.js")).href));
   account = await import(pathToFileURL(path.join(outDir, "studio-account.js")).href);
   fal = await startFakeFal({ port: PORTS.fal });
   servers.push(fal);
@@ -233,9 +237,13 @@ before(async () => {
       headers: req.headers,
       body: req.method === "POST" ? await body(req) : undefined,
     });
-    const [area, , video] = url.pathname.split("/").filter(Boolean);
+    const [area, kind, id] = url.pathname.split("/").filter(Boolean);
+    if (area === "api" && kind === "media") {
+      await send(res, await getMedia(request, { params: Promise.resolve({ media: id }) }));
+      return;
+    }
     if (area === "api") {
-      await send(res, await getVideo(request, { params: Promise.resolve({ video }) }));
+      await send(res, await getVideo(request, { params: Promise.resolve({ video: id }) }));
       return;
     }
     await send(res, await handleMcp(request, AGENTS[area]));
@@ -292,7 +300,7 @@ describe("headless studio, as an agent drives it", () => {
 
     const foreign = await call(OTHER, "sequence_inspect", { project });
     assert.equal(foreign.isError, true);
-    assert.match(foreign.content[0].text, /No open project with that id/);
+    assert.match(foreign.content[0].text, /No project with that id on this account/);
 
     const early = await call(MCP, "edit_grade", { project, saturation: 0 });
     assert.equal(early.isError, true);
@@ -392,5 +400,104 @@ describe("headless studio, as an agent drives it", () => {
     const refused = await call(MCP, "create_video", { idea: "one more morning" });
     assert.equal(refused.isError, true);
     assert.match(refused.content[0].text, /would pass your daily spend cap of \$0\.55/);
+  });
+
+  it("drives the whole app: generate, library, project from media, edits, history, reopen by replay", {
+    timeout: 900_000,
+  }, async () => {
+    account.setCap("studio-user", 5);
+    const { structuredContent: models } = await ok(MCP, "list_models");
+    assert.ok(models.models.some((model) => model.id === "pixverse-v6-t2v" && model.max_price_usd > 0));
+
+    const started = await ok(MCP, "generate_media", {
+      model: "pixverse-v6-t2v",
+      prompt: "A red car on a mountain road",
+      duration_s: 5,
+      aspect: "9:16",
+      resolution: "540p",
+      camera: CAMERA,
+    });
+    let generated;
+    for (;;) {
+      const { structuredContent } = await ok(MCP, "jobs_wait", { jobs: [started.structuredContent.job_id] });
+      if (structuredContent.all_terminal) {
+        [generated] = structuredContent.jobs;
+        break;
+      }
+    }
+    assert.equal(generated.status, "completed", JSON.stringify(generated));
+    const [clip] = generated.result.media;
+    const listed = await ok(MCP, "list_media", { kind: "video" });
+    assert.ok(
+      listed.structuredContent.media.some(
+        (item) => item.id === clip.media && item.model === "pixverse-v6-t2v",
+      ),
+    );
+    const downloaded = await fetch(clip.url);
+    assert.equal(downloaded.status, 200);
+    assert.equal(downloaded.headers.get("content-type"), "video/mp4");
+    const foreignMedia = await call(OTHER, "get_media", { media: clip.media });
+    assert.equal(foreignMedia.isError, true);
+
+    const imported = await ok(MCP, "import_media", { url: `http://127.0.0.1:${PORTS.fal}/media/still` });
+    assert.equal(imported.structuredContent.kind, "image");
+    const refused = await call(MCP, "import_media", { url: "https://169.254.169.254/latest/meta-data" });
+    assert.equal(refused.isError, true);
+    await ok(MCP, "delete_media", { media: imported.structuredContent.id });
+
+    const opened = await ok(MCP, "create_project", { media: clip.media, name: "Car" });
+    const { project, job_id, watch_url } = opened.structuredContent;
+    assert.match(watch_url, /\/projects\/[A-Za-z0-9_-]{43}$/);
+    const ready = await waitJob(project, job_id);
+    assert.equal(ready.title, "Car");
+    const inspected = await ok(MCP, "sequence_inspect", { project });
+    await ok(MCP, "edit_grade", {
+      project,
+      saturation: 0,
+      expected_revision: inspected.structuredContent.revision,
+    });
+    const titled = await ok(MCP, "edit_add_text", {
+      project,
+      text: "Replayed",
+      start_s: 0,
+      end_s: 1,
+      position: "top",
+    });
+    const frame = await ok(MCP, "render_frame", { project, seconds: 0.5 });
+    assert.equal(frame.content[0].type, "image");
+
+    const history = await ok(MCP, "project_history", { project });
+    assert.deepEqual(
+      history.structuredContent.events.map((event) => event.tool),
+      ["sequence_inspect", "edit_grade", "edit_add_text", "render_frame"],
+    );
+    assert.equal(history.structuredContent.events[0].actor, "Studio test");
+    const projects = await ok(MCP, "list_projects");
+    assert.ok(projects.structuredContent.projects.some((entry) => entry.id === project && entry.open));
+    assert.equal((await call(OTHER, "project_history", { project })).isError, true);
+
+    await globalThis.studioStore.close(project);
+    const closed = await call(MCP, "sequence_inspect", { project });
+    assert.equal(closed.isError, true);
+    const reopenJob = closed.content[0].text.match(/job (\S+)\)/)[1];
+    const reopened = await waitJob(project, reopenJob);
+    assert.equal(reopened.replayed_steps, 2);
+    const after = await ok(MCP, "sequence_inspect", { project });
+    assert.deepEqual(
+      after.structuredContent.timeline.titles.map((title) => title.text),
+      titled.structuredContent.timeline.titles.map((title) => title.text),
+    );
+
+    await ok(MCP, "rename_project", { project, name: "Car, renamed" });
+    const exported = await ok(MCP, "export_video", { project });
+    const video = await waitJob(project, exported.structuredContent.job_id);
+    const got = await ok(MCP, "get_project", { project });
+    assert.equal(got.structuredContent.name, "Car, renamed");
+    assert.deepEqual(
+      got.structuredContent.exports.map((entry) => entry.video_url),
+      [video.video_url],
+    );
+    await ok(MCP, "delete_project", { project });
+    assert.equal((await call(MCP, "get_project", { project })).isError, true);
   });
 });

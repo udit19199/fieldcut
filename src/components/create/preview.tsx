@@ -54,6 +54,7 @@ export function PendingTile({ job }: { job: Job }) {
             <CardGridItem
               value={`${job.id}:cancel`}
               type="button"
+              data-action="create.cancel"
               aria-label="Cancel this generation"
               onClick={() => {
                 dismissJob(job.id);
@@ -77,6 +78,7 @@ export function PendingTile({ job }: { job: Job }) {
                 value={`${job.id}:retry`}
                 type="button"
                 className={button("secondary", "xs")}
+                data-action="create.retry"
                 onClick={() => {
                   retryJob(job.id);
                 }}
@@ -87,6 +89,7 @@ export function PendingTile({ job }: { job: Job }) {
                 value={`${job.id}:dismiss`}
                 type="button"
                 className={button("ghost", "xs")}
+                data-action="create.dismiss"
                 onClick={() => {
                   dismissJob(job.id);
                 }}

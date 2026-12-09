@@ -22,6 +22,8 @@ export const config = {
     "/library/:path*",
     "/shot-fixture/:path*",
     "/settings/:path*",
+    "/projects/:path*",
+    "/api/projects/:path*",
     "/consent/:path*",
     "/api/account/:path*",
     "/api/llm/:path*",

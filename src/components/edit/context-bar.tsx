@@ -88,6 +88,7 @@ export function ContextBar({
                 aria-label="Undo the last edit"
                 disabled={working || status === "loading"}
                 data-command="undo"
+                data-action="edit.undo"
                 onClick={session.undo}
                 className={`${button("secondary", "sm")} w-8 px-0`}
               >
@@ -98,6 +99,7 @@ export function ContextBar({
               type="button"
               disabled={status !== "ready" && !exporting}
               data-command="export"
+              data-action="edit.export"
               onClick={onExport}
               className={`${button("primary", "sm")} min-w-[88px]`}
             >

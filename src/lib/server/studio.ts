@@ -5,22 +5,24 @@ import { join } from "node:path";
 import type { Browser, Page } from "playwright-core";
 
 import type { RelayCommand, RelayOutcome } from "@/lib/mcp-tools";
-import type { StoryMedia } from "@/lib/studio";
+import type { Opening } from "@/lib/studio";
 
 const MAX_OPEN = 2;
 const IDLE_MS = 3_600_000;
 const START_MS = 100_000;
 const GONE = "This project is no longer open. Make a new one with create_video.";
 
-interface Bridge {
-  prepare(): Promise<StoryMedia>;
+export interface Bridge {
+  prepare(): Promise<Opening>;
   save(video: Buffer): Promise<string>;
+  api(path: string, body: string): Promise<{ status: number; body: string }>;
 }
 
 interface Studio {
   has(token: string): boolean;
   create(token: string, bridge: Bridge): Promise<string>;
   call(token: string, command: RelayCommand, timeoutMs: number): Promise<RelayOutcome>;
+  close(token: string): Promise<void>;
 }
 
 const studioUrl = () => process.env.STUDIO_URL ?? `http://127.0.0.1:${process.env.PORT ?? "3210"}/headless`;
@@ -87,6 +89,13 @@ function studioPages(): Studio {
       "fieldcutSave",
       async (base64: string) => await bridge.save(Buffer.from(base64, "base64")),
     );
+    await page.route(/\/api\/(llm|hooks)$/, async (route) => {
+      const reply = await bridge.api(
+        new URL(route.request().url()).pathname,
+        route.request().postData() ?? "",
+      );
+      await route.fulfill({ status: reply.status, contentType: "application/json", body: reply.body });
+    });
     await page.goto(studioUrl());
     await page.waitForFunction(() => "fieldcutStudio" in window, null, { timeout: START_MS });
     return await page.evaluate(() => window.fieldcutStudio.create());
@@ -104,6 +113,7 @@ function studioPages(): Studio {
 
   return {
     has: (token) => pages.has(token),
+    close,
 
     async create(token, bridge) {
       await evict();

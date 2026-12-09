@@ -198,7 +198,11 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           <span aria-hidden="true" className={`size-1.5 rounded-full ${falKey ? "bg-accent" : "bg-faint"}`} />
         </Link>
       </div>
-      <button type="submit" className={`${button("primary", "sm")} col-start-2 row-start-3 self-end`}>
+      <button
+        type="submit"
+        data-action="create.generate"
+        className={`${button("primary", "sm")} col-start-2 row-start-3 self-end`}
+      >
         {pending && <span className="spinner size-3.5" />}
         Generate
       </button>

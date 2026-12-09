@@ -167,7 +167,7 @@ test("byok T5: one account never sees another account's keys, spending or projec
   assert.deepEqual(ledger.structuredContent.entries, []);
   const edit = await tool("stranger", "sequence_inspect", { project: "x".repeat(43) });
   assert.equal(edit.isError, true);
-  assert.match(edit.content[0].text, /No open project with that id/);
+  assert.match(edit.content[0].text, /No project with that id on this account/);
 });
 
 test("byok T6: the cap holds under parallel reservations, failures refund, and paid starts are rate limited", async () => {
@@ -196,7 +196,7 @@ test("byok T6: the cap holds under parallel reservations, failures refund, and p
   });
   assert.equal(capped.status, 200);
   const statuses = [];
-  for (let index = 0; index < 10; index++) {
+  for (let index = 0; index < 21; index++) {
     statuses.push((await generate("alice")).status);
   }
   assert.ok(statuses.includes(429), statuses.join(","));

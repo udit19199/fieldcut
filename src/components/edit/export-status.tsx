@@ -68,10 +68,20 @@ export function ExportPanel({ session }: { session: EditSession }) {
         <div className="enter flex flex-col gap-3">
           <div className="flex items-center gap-2">
             <p className="text-meta mr-auto font-medium">Export ready</p>
-            <button type="button" className={button("ghost", "sm")} onClick={session.exportMp4}>
+            <button
+              type="button"
+              className={button("ghost", "sm")}
+              data-action="edit.export"
+              onClick={session.exportMp4}
+            >
               Export again
             </button>
-            <a href={session.exportUrl} download="fieldcut-export.mp4" className={button("primary", "sm")}>
+            <a
+              href={session.exportUrl}
+              data-action="edit.download"
+              download="fieldcut-export.mp4"
+              className={button("primary", "sm")}
+            >
               Download
             </a>
           </div>
@@ -90,6 +100,7 @@ export function ExportPanel({ session }: { session: EditSession }) {
           <button
             type="button"
             disabled={session.status !== "ready"}
+            data-action="edit.export"
             onClick={session.exportMp4}
             className={`${button("primary")} w-full`}
           >

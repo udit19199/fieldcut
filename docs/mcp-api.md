@@ -80,6 +80,17 @@ Call `tools/list` for the exact JSON Schemas; its result is cacheable for 60 s (
 | `create_video` | `idea`, `seconds?` (15–30, default 20) | On `/mcp` only, scope `fieldcut:spend`. Returns `project` and a `job_id` for `jobs_wait`. See [Generated projects](#generated-projects). |
 | `account_status` | none | On `/mcp`. Saved keys (last 4 only), daily cap, spent today, permissions, limits. |
 | `spend_ledger` | `days?` (1–30, default 1) | On `/mcp`. Every paid call with reserved and actual USD, and the total. |
+| `list_models` | none | On `/mcp`. Every generation model with durations, aspects, resolutions, camera moves and worst-case price. |
+| `generate_media` | `model`, `prompt`, `duration_s?`, `aspect?`, `resolution?`, `camera?`, `start_image?`, `variations?` | On `/mcp`, scope `fieldcut:spend`. Returns a `job_id`; `jobs_wait` with no `project` returns the new media ids. |
+| `cancel_job` | `job` | On `/mcp`. Cancels a running `generate_media`; finished takes stay. |
+| `list_media` / `get_media` | `kind?` / `media` | On `/mcp`. The account's library with download URLs. |
+| `import_media` | `url` | On `/mcp`. Public https image, video or audio up to 200 MB; private and local addresses are refused. |
+| `delete_media` | `media` | On `/mcp`. |
+| `create_project` | `media?` or `sample?`, `name?` | On `/mcp`. Opens a project with no tab; returns `project`, `job_id` and `watch_url`. |
+| `list_projects` / `get_project` | none / `project` | On `/mcp`. Name, source, open or closed, exports, `watch_url`. |
+| `rename_project` / `delete_project` | `project`, `name` / `project` | On `/mcp`. Deleting keeps exported video URLs. |
+| `project_history` | `project`, `after?` | On `/mcp`. Every call on the project: who, what, revision. |
+| `list_gallery` | none | On `/mcp`. Explore examples to reuse with `generate_media`. |
 | `sequence_inspect` | none | Timeline, clip ids, effects, transitions, revision. |
 | `edit_split_at` | `seconds`, `expected_revision?` | Splits every clip at a time. |
 | `edit_trim_clip` | `clip`, `source_in_s?`, `source_out_s?`, `expected_revision?` | Trims inside the source media. |
@@ -106,9 +117,13 @@ Every edit tool also accepts `expected_revision`. When you pass the revision you
 
 `create_video` makes a 15–30 s vertical video with no tab open. The server plans a title, voiceover and shots with the site's chat model (or the account's own OpenCode Go key when saved), generates them on fal.ai with the account's saved fal.ai key (one FLUX schnell still per shot, a 5 s PixVerse v6 540p clip of the first still, a Kokoro voiceover), builds a 720×1280 FilmCraft timeline, and exports it. It returns `{project, job_id}`; every editing tool then takes that `project`.
 
-Before it starts, the worst-case price ($0.217) is reserved against the account's daily spend cap; the reservation settles to the actual price (`fal_cost_usd`, about $0.20) and is refunded if planning fails. `account_status` and `spend_ledger` read the cap and the ledger. A `video_url` is safe to share. A project belongs to the account that made it: another account gets "no open project".
+Before it starts, the worst-case price ($0.217) is reserved against the account's daily spend cap; the reservation settles to the actual price (`fal_cost_usd`, about $0.20) and is refunded if planning fails. `account_status` and `spend_ledger` read the cap and the ledger. A `video_url` is safe to share. A project belongs to the account that made it: another account gets "No project with that id on this account".
 
-The server holds at most 2 generated projects open, closes one after an hour idle, and asks you to retry when both are busy. A restart closes them; exported MP4s stay on disk. [agents.md](agents.md) is the short version for an agent.
+Projects are saved: the source media, every edit and every export are stored per account. The server holds at most 2 projects open in a headless editor, closes one after an hour idle, and asks you to retry when both are busy. Calling a tool on a closed project reopens it by replaying its saved edits and returns a `job_id` to wait on; a restart only closes projects.
+
+## Watch along
+
+Every project has a `watch_url` (`/projects/<project>`). Signed in as the owner, the person sees the latest frame, the timeline and each agent call as it happens, streamed from `/api/projects/<project>/events`. `/projects` lists the account's projects. [agents.md](agents.md) is the short version for an agent.
 
 ## Results
 
