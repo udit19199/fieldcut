@@ -26,11 +26,11 @@ type QueueStatus =
   | { status: "IN_PROGRESS"; request_id: string; response_url: string }
   | { status: "COMPLETED"; request_id: string; response_url: string; error?: string; error_type?: string };
 
-interface VideoOutput {
+export interface VideoOutput {
   video: { url: string };
 }
 
-interface ImageOutput {
+export interface ImageOutput {
   images: { url: string; width: number; height: number; content_type: string }[];
 }
 

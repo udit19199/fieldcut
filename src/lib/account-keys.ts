@@ -1,26 +1,29 @@
-import { useEffect } from "react";
+import { useSyncExternalStore } from "react";
 
-import { createStore, useStore } from "./store";
+import type { KeyView } from "./server/vault";
+import { createStore } from "./store";
 
-export type SavedKey = { provider: "fal" | "opencode"; last4: string; updated_at: string };
+export type SavedKey = KeyView;
 
 export const accountKeys = createStore<SavedKey[] | null>(null);
 
-export async function loadKeys(init?: RequestInit): Promise<void> {
-  const res = await fetch("/api/account/keys", init);
-  const body = (await res.json()) as { keys?: SavedKey[]; error?: string };
-  if (!res.ok) {
-    throw new Error(body.error ?? "Could not load your keys.");
+let loading = false;
+
+function subscribe(listener: () => void) {
+  if (accountKeys.get() === null && !loading) {
+    loading = true;
+    fetch("/api/account/keys")
+      .then((res) => (res.ok ? (res.json() as Promise<{ keys: SavedKey[] }>) : null))
+      .then((body) => body && accountKeys.set(body.keys))
+      .catch(() => {})
+      .finally(() => {
+        loading = false;
+      });
   }
-  accountKeys.set(body.keys ?? []);
+  return accountKeys.subscribe(listener);
 }
 
 export function useFalKey(): boolean | null {
-  const keys = useStore(accountKeys);
-  useEffect(() => {
-    if (accountKeys.get() === null) {
-      loadKeys().catch(() => {});
-    }
-  }, []);
+  const keys = useSyncExternalStore(subscribe, accountKeys.get, () => null);
   return keys === null ? null : keys.some((key) => key.provider === "fal");
 }

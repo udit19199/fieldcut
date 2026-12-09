@@ -6,7 +6,7 @@ import type { Media, Opening, Replay, StoryMedia } from "@/lib/studio";
 
 import { hooksGate, llmGate } from "./gates";
 import { HttpError, parseJson } from "./http";
-import { addMedia, getMedia, mediaBytes } from "./media";
+import { addMedia, mediaBytes } from "./media";
 import type { Source } from "./projects";
 import { getProject, recordEvent, replaySteps, saveSource } from "./projects";
 import type { Bridge } from "./studio";
@@ -46,8 +46,8 @@ export const bridge = (
   prepare: () => Promise<Opening>,
 ): Bridge => ({
   prepare,
-  save: async (video) => {
-    const video_url = `${origin}/api/studio/${await saveExport(video)}`;
+  save: async (base64) => {
+    const video_url = `${origin}/api/studio/${await saveExport(base64)}`;
     recordEvent(project, {
       actor: "Fieldcut",
       tool: "export",
@@ -125,12 +125,6 @@ async function openingOf(userId: string, name: string, source: Source, replay: R
         "This project's video never finished, so it cannot be reopened. Make a new one.",
       );
     }
-  }
-}
-
-export function checkClip(userId: string, media: string): void {
-  if (getMedia(userId, media).kind !== "video") {
-    throw new HttpError(400, "A project starts from a video. Pick a video media id from list_media.");
   }
 }
 

@@ -11,11 +11,7 @@ export const POST = handle(async (req) => {
   assertOwnSite(req);
   const { user } = await requireSession(req);
   const body = await readJson<{ name?: unknown; scopes?: unknown; expires_days?: unknown }>(req, 2_000);
-  const token = await createToken(user.id, {
-    name: body.name,
-    scopes: body.scopes,
-    expires_days: body.expires_days === undefined ? 90 : body.expires_days,
-  });
+  const token = await createToken(user.id, body);
   return { token, tokens: await listTokens(req.headers) };
 });
 

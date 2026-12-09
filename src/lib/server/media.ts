@@ -23,6 +23,7 @@ const QUOTA_BYTES = 2_000_000_000;
 export const MEDIA_ID = /^[A-Za-z0-9_-]{43}$/;
 export const MEDIA_TYPES =
   /^(image\/(png|jpeg|jpg|gif|webp|avif)|video\/(mp4|webm|quicktime)|audio\/(mpeg|mp4|aac|wav|x-wav|wave|ogg|webm))$/;
+export const FETCH_LIMITS = { maxBytes: 200_000_000, types: MEDIA_TYPES, timeoutMs: 120_000 };
 
 const insert = db.prepare(
   "INSERT INTO media (id, user_id, kind, type, bytes, origin, model, prompt, job, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -56,38 +57,32 @@ export const addMedia = (
   bytes: Buffer,
   type: string,
   meta: { origin: MediaRow["origin"]; model?: string; prompt?: string; job?: string },
-): Promise<MediaRow> => serial(`media:${userId}`, async () => await store(userId, bytes, type, meta));
-
-async function store(
-  userId: string,
-  bytes: Buffer,
-  type: string,
-  meta: { origin: MediaRow["origin"]; model?: string; prompt?: string; job?: string },
-): Promise<MediaRow> {
-  const kind = kindOf(type);
-  if (!kind) {
-    throw new HttpError(400, `${type || "That file"} is not an image, video or audio file.`);
-  }
-  if ((used.get(userId) as { bytes: number }).bytes + bytes.length > QUOTA_BYTES) {
-    throw new HttpError(413, "This account's media library is full (2 GB). Delete some media first.");
-  }
-  const id = randomBytes(32).toString("base64url");
-  await mkdir(join(filePath(id), ".."), { recursive: true });
-  await writeFile(filePath(id), bytes);
-  const row: MediaRow = {
-    id,
-    kind,
-    type,
-    bytes: bytes.length,
-    origin: meta.origin,
-    model: meta.model ?? null,
-    prompt: meta.prompt?.slice(0, 2000) ?? null,
-    job: meta.job ?? null,
-    created_at: new Date().toISOString(),
-  };
-  insert.run(id, userId, kind, type, row.bytes, row.origin, row.model, row.prompt, row.job, row.created_at);
-  return row;
-}
+): Promise<MediaRow> =>
+  serial(`media:${userId}`, async () => {
+    const kind = kindOf(type);
+    if (!kind) {
+      throw new HttpError(400, `${type || "That file"} is not an image, video or audio file.`);
+    }
+    if ((used.get(userId) as { bytes: number }).bytes + bytes.length > QUOTA_BYTES) {
+      throw new HttpError(413, "This account's media library is full (2 GB). Delete some media first.");
+    }
+    const id = randomBytes(32).toString("base64url");
+    await mkdir(join(filePath(id), ".."), { recursive: true });
+    await writeFile(filePath(id), bytes);
+    const row: MediaRow = {
+      id,
+      kind,
+      type,
+      bytes: bytes.length,
+      origin: meta.origin,
+      model: meta.model ?? null,
+      prompt: meta.prompt?.slice(0, 2000) ?? null,
+      job: meta.job ?? null,
+      created_at: new Date().toISOString(),
+    };
+    insert.run(id, userId, kind, type, row.bytes, row.origin, row.model, row.prompt, row.job, row.created_at);
+    return row;
+  });
 
 export function getMedia(userId: string, id: string): MediaRow {
   const row = one.get(id, userId) as MediaRow | undefined;

@@ -3,27 +3,25 @@
 import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { FAILED, HIDDEN } from "@/lib/activity";
-import type { JsonObject } from "@/lib/contract";
+import type { ProjectEvent } from "@/lib/server/projects";
 import { createStore } from "@/lib/store";
 
 import { button } from "../ui";
 import { FullPicture } from "../ui/picture";
 
-type Event = {
-  seq: number;
-  actor: string;
-  tool: string;
-  args: JsonObject;
-  summary: string;
-  revision: number | null;
-  created_at: string;
-};
-
 const time = (value: string) =>
   new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const EDGE = "pointer-events-none absolute inset-0 rounded-lg ring-1 ring-white/10 ring-inset";
 
-export function WatchView({ project, name, initial }: { project: string; name: string; initial: Event[] }) {
+export function WatchView({
+  project,
+  name,
+  initial,
+}: {
+  project: string;
+  name: string;
+  initial: ProjectEvent[];
+}) {
   const [feed] = useState(() =>
     createStore({ events: initial, stream: "waiting" as "waiting" | "open" | "error" }),
   );
@@ -35,7 +33,7 @@ export function WatchView({ project, name, initial }: { project: string; name: s
       source.onopen = () => feed.set((value) => ({ ...value, stream: "open" }));
       source.onerror = () => feed.set((value) => ({ ...value, stream: "error" }));
       source.onmessage = (message) => {
-        const event = JSON.parse(message.data) as Event;
+        const event = JSON.parse(message.data) as ProjectEvent;
         feed.set((value) =>
           value.events.some((seen) => seen.seq === event.seq)
             ? value

@@ -33,10 +33,9 @@ const { PARITY, ACCOUNT_TOOLS, EDITOR_TOOLS, EDIT_PREFIX, MODELS, CAMERA_PRESETS
 const tools = new Map(ACCOUNT_TOOLS.map((tool) => [tool.name, tool]));
 
 const files = (dir) =>
-  readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    return statSync(path).isDirectory() ? files(path) : [path];
-  });
+  readdirSync(dir, { recursive: true })
+    .map((name) => join(dir, name))
+    .filter((path) => statSync(path).isFile());
 
 const covered = (id) => {
   const target = PARITY[id];

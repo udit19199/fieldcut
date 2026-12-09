@@ -97,3 +97,11 @@ export function ledger(userId: string, days: number): { entries: LedgerEntry[]; 
   }));
   return { entries, total_usd: usd((ledgerTotal.get(userId, since) as { total: number }).total) };
 }
+
+export const spendingView = (userId: string) => ({
+  daily_cap_usd: capUsd(userId),
+  spent_today_usd: spentTodayUsd(userId),
+  ledger: ledger(userId, 30),
+});
+
+export type Spending = ReturnType<typeof spendingView>;

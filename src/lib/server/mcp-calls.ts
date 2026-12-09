@@ -12,7 +12,7 @@ import type { Agent } from "./agent-auth";
 import { cancelGeneration, isGenJob, startGeneration, waitGeneration } from "./gen-jobs";
 import { HttpError } from "./http";
 import type { MediaRow } from "./media";
-import { addMedia, deleteMedia, getMedia, listMedia, MEDIA_TYPES, mediaBytes, mediaUrl } from "./media";
+import { addMedia, deleteMedia, FETCH_LIMITS, getMedia, listMedia, mediaBytes, mediaUrl } from "./media";
 import { safeFetch } from "./net";
 import {
   addProject,
@@ -32,7 +32,7 @@ import { MAX_STORY_USD, planStory, renderStory, storyCostUsd } from "./story";
 import { studio } from "./studio";
 import { checkGenInput, findModel } from "./validate";
 import { listKeys, readKey } from "./vault";
-import { bridge, checkClip, keepStory, openProject, saveFrame } from "./workspace";
+import { bridge, keepStory, openProject, saveFrame } from "./workspace";
 
 type ContentBlock = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
@@ -48,7 +48,6 @@ const DAILY_CALLS = 600;
 const DAILY_CREATES = 30;
 const PAID_PER_MINUTE = 10;
 const DEFAULT_SECONDS = 20;
-const IMPORT_LIMITS = { maxBytes: 200_000_000, types: MEDIA_TYPES, timeoutMs: 120_000 };
 const QUIET = new Set(["jobs_wait", "editor_status", "sequence_inspect"]);
 export const LIMITS = {
   calls_per_minute: 120,
@@ -83,22 +82,9 @@ const opened = (origin: string, project: string, job_id: string) =>
     next: "Call jobs_wait with this project and job_id until all_terminal. Then edit with sequence_inspect, edit_* and render_frame, and export with export_video.",
   });
 
-function paidStart(userId: string): void {
-  if (!takeWindow("paid", userId, PAID_PER_MINUTE, 60_000)) {
-    throw new HttpError(
-      429,
-      `Fieldcut starts at most ${PAID_PER_MINUTE} paid jobs a minute per account. Wait a minute and retry.`,
-    );
-  }
-}
-
-type ServerTool<K extends keyof ServerArgs> = (
-  args: ServerArgs[K],
-  origin: string,
-  agent: Agent,
-) => Promise<CallToolResult>;
-
-const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
+const onServer: {
+  [K in keyof ServerArgs]: (args: ServerArgs[K], origin: string, agent: Agent) => Promise<CallToolResult>;
+} = {
   open_editor: async (args, origin) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(args)) {
@@ -116,9 +102,14 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
     if (!fal) {
       return failed(noFalKey(origin));
     }
-    paidStart(userId);
+    if (!takeWindow("paid", userId, PAID_PER_MINUTE, 60_000)) {
+      return failed(
+        `Fieldcut starts at most ${PAID_PER_MINUTE} paid jobs a minute per account. Wait a minute and retry.`,
+      );
+    }
+    const dailyDone = `This account made its ${DAILY_CREATES} videos for today. Try again tomorrow.`;
     if (!dailyAvailable("create", userId, DAILY_CREATES)) {
-      return failed(`This account made its ${DAILY_CREATES} videos for today. Try again tomorrow.`);
+      return failed(dailyDone);
     }
     const llm = readKey(userId, "opencode");
     const spend = reserve(userId, "create_video", args.idea, MAX_STORY_USD);
@@ -138,28 +129,20 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
       await keepStory(userId, project, story);
       return { kind: "story" as const, story, render: true, replay: [] };
     };
-    return await Promise.resolve()
-      .then(() => {
-        if (!takeDaily("create", userId, DAILY_CREATES)) {
-          throw new HttpError(
-            429,
-            `This account made its ${DAILY_CREATES} videos for today. Try again tomorrow.`,
-          );
-        }
-        project = addProject(userId, args.idea, { kind: "pending" });
-        return studio.create(project, bridge(userId, origin, project, prepare));
-      })
-      .then(
-        (job_id) => opened(origin, project, job_id),
-        (error: Error) => {
-          refund(spend);
-          return failed(
-            error instanceof HttpError
-              ? error.message
-              : "Fieldcut could not start the video. Try again in a few minutes.",
-          );
-        },
+    try {
+      if (!takeDaily("create", userId, DAILY_CREATES)) {
+        throw new HttpError(429, dailyDone);
+      }
+      project = addProject(userId, args.idea, { kind: "pending" });
+      return opened(origin, project, await studio.create(project, bridge(userId, origin, project, prepare)));
+    } catch (error) {
+      refund(spend);
+      return failed(
+        error instanceof HttpError
+          ? error.message
+          : "Fieldcut could not start the video. Try again in a few minutes.",
       );
+    }
   },
   account_status: async (_args, _origin, { userId, scopes, client }) =>
     done({
@@ -220,8 +203,7 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
       next: "Call jobs_wait with this job_id (no project) until all_terminal; the result lists the new media.",
     });
   },
-  cancel_job: async (args, origin, { userId }) =>
-    done(await cancelGeneration(userId, args.job, (id) => mediaUrl(origin, id))),
+  cancel_job: async (args, origin, { userId }) => done(await cancelGeneration(userId, args.job, origin)),
   list_media: async (args, origin, { userId }) =>
     done({
       media: listMedia(userId, args.kind ?? null, args.before ?? null, args.limit ?? 30).map((row) =>
@@ -232,7 +214,7 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
   import_media: async (args, origin, { userId }) => {
     const { bytes, type } = await serial(
       `import:${userId}`,
-      async () => await safeFetch(args.url, IMPORT_LIMITS),
+      async () => await safeFetch(args.url, FETCH_LIMITS),
     );
     const url = new URL(args.url);
     return done(
@@ -250,8 +232,8 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
     if (!args.media === !args.sample) {
       return failed("Give either media (a video id from list_media) or sample.");
     }
-    if (args.media) {
-      checkClip(userId, args.media);
+    if (args.media && getMedia(userId, args.media).kind !== "video") {
+      return failed("A project starts from a video. Pick a video media id from list_media.");
     }
     const project = addProject(
       userId,
@@ -345,11 +327,7 @@ async function callProject(
     if (ids.length !== (args.jobs as string[]).length) {
       return failed("Pass project with jobs from export_video, cut_hooks, create_video or create_project.");
     }
-    return done(
-      await waitGeneration(agent.userId, ids, Number(args.timeout_seconds ?? 15), (id) =>
-        mediaUrl(origin, id),
-      ),
-    );
+    return done(await waitGeneration(agent.userId, ids, Number(args.timeout_seconds ?? 15), origin));
   }
   if (!ownsProject(agent.userId, project)) {
     return failed("No project with that id on this account. Call list_projects for ids.");
@@ -383,18 +361,6 @@ async function callProject(
   return result;
 }
 
-async function callAccount(
-  agent: Agent,
-  origin: string,
-  call: McpCall,
-  timeoutS: number,
-): Promise<CallToolResult> {
-  if (isServer(call)) {
-    return await runServer(call, origin, agent);
-  }
-  return await callProject(agent, origin, call as TabCall & { args: JsonObject }, timeoutS);
-}
-
 async function callSession(
   session: string,
   origin: string,
@@ -423,7 +389,9 @@ export async function callTool(
   req: Request,
 ): Promise<CallToolResult> {
   return await ("agent" in target
-    ? callAccount(target.agent, origin, call, timeoutS)
+    ? isServer(call)
+      ? runServer(call, origin, target.agent)
+      : callProject(target.agent, origin, call as TabCall & { args: JsonObject }, timeoutS)
     : callSession(target.session, origin, call as TabCall, timeoutS, req)
   ).catch((error: Error) => {
     if (error instanceof HttpError) {

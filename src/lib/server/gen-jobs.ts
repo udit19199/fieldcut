@@ -6,7 +6,7 @@ import { db } from "./db";
 import { accountFalKey, falCancel, falStatus } from "./fal";
 import { generate } from "./generate";
 import { HttpError } from "./http";
-import { addMedia, MEDIA_TYPES } from "./media";
+import { addMedia, FETCH_LIMITS, mediaUrl } from "./media";
 import { safeFetch } from "./net";
 import { serial } from "./serial";
 
@@ -25,7 +25,6 @@ type Row = {
   created_at: string;
 };
 
-const RESULT_LIMITS = { maxBytes: 200_000_000, types: MEDIA_TYPES, timeoutMs: 120_000 };
 const TERMINAL = new Set(["done", "failed", "cancelled"]);
 
 const insert = db.prepare(
@@ -70,7 +69,7 @@ async function advance(userId: string, row: Row & { list: Request[] }): Promise<
       const status = await falStatus(row.model, request.id, key);
       const url = status.videoUrl ?? status.imageUrl;
       if (status.status === "done" && url) {
-        const { bytes, type } = await safeFetch(url, RESULT_LIMITS);
+        const { bytes, type } = await safeFetch(url, FETCH_LIMITS);
         const media = await addMedia(userId, bytes, type, {
           origin: "generated",
           model: row.model,
@@ -88,10 +87,10 @@ async function advance(userId: string, row: Row & { list: Request[] }): Promise<
   update.run(JSON.stringify(list), row.id);
 }
 
-function view(row: Row & { list: Request[] }, mediaUrl: (id: string) => string): JsonObject {
+function view(row: Row & { list: Request[] }, origin: string): JsonObject {
   const done = row.list.filter((request) => TERMINAL.has(request.status));
   const media = row.list.flatMap((request) =>
-    request.media ? [{ media: request.media, url: mediaUrl(request.media) }] : [],
+    request.media ? [{ media: request.media, url: mediaUrl(origin, request.media) }] : [],
   );
   const errors = row.list.flatMap((request) => (request.error ? [request.error] : []));
   const terminal = done.length === row.list.length;
@@ -117,7 +116,7 @@ export async function waitGeneration(
   userId: string,
   ids: string[],
   timeoutS: number,
-  mediaUrl: (id: string) => string,
+  origin: string,
 ): Promise<JsonObject> {
   const deadline = Date.now() + timeoutS * 1000;
   for (;;) {
@@ -131,7 +130,7 @@ export async function waitGeneration(
         }),
       );
     }
-    const jobs = rows.map((row) => view(row, mediaUrl));
+    const jobs = rows.map((row) => view(row, origin));
     const allTerminal = jobs.every((job) => job.status !== "queued" && job.status !== "running");
     if (allTerminal || Date.now() >= deadline) {
       return { jobs, all_terminal: allTerminal, poll_after_seconds: allTerminal ? 0 : 5 };
@@ -140,28 +139,21 @@ export async function waitGeneration(
   }
 }
 
-export async function cancelGeneration(
-  userId: string,
-  id: string,
-  mediaUrl: (id: string) => string,
-): Promise<JsonObject> {
-  return await serial(`job:${id}`, async () => await cancel(userId, id, mediaUrl));
-}
-
-async function cancel(userId: string, id: string, mediaUrl: (id: string) => string): Promise<JsonObject> {
-  const row = jobOf(userId, id);
-  const key = accountFalKey(userId);
-  row.list = await Promise.all(
-    row.list.map(async (request): Promise<Request> => {
-      if (TERMINAL.has(request.status)) {
-        return request;
-      }
-      return await falCancel(row.model, request.id, key).then(
-        (): Request => ({ id: request.id, status: "cancelled" }),
-        (): Request => request,
-      );
-    }),
-  );
-  update.run(JSON.stringify(row.list), row.id);
-  return view(row, mediaUrl);
-}
+export const cancelGeneration = (userId: string, id: string, origin: string): Promise<JsonObject> =>
+  serial(`job:${id}`, async () => {
+    const row = jobOf(userId, id);
+    const key = accountFalKey(userId);
+    row.list = await Promise.all(
+      row.list.map(async (request): Promise<Request> => {
+        if (TERMINAL.has(request.status)) {
+          return request;
+        }
+        return await falCancel(row.model, request.id, key).then(
+          (): Request => ({ id: request.id, status: "cancelled" }),
+          (): Request => request,
+        );
+      }),
+    );
+    update.run(JSON.stringify(row.list), row.id);
+    return view(row, origin);
+  });

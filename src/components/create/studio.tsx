@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect } from "react";
-
 import { IntentLink } from "@/components/shell/intent-link";
 import { useFalKey } from "@/lib/account-keys";
 import { useStore } from "@/lib/store";
@@ -49,13 +47,18 @@ function Empty() {
   );
 }
 
+const sync = (node: HTMLDivElement | null) => {
+  if (node) {
+    syncUrl();
+  }
+};
+
 export function Studio() {
-  useEffect(syncUrl, []);
   const all = useStore(jobs);
   const active = all.filter(isActive).length;
   const failed = all.length - active;
   return (
-    <div className="mx-auto w-full max-w-[1120px] px-4 pt-5 pb-60 md:px-6 md:pt-6">
+    <div ref={sync} className="mx-auto w-full max-w-[1120px] px-4 pt-5 pb-60 md:px-6 md:pt-6">
       {active > 0 || failed > 0 ? (
         <header className="mb-5 flex items-baseline gap-3">
           {active > 0 && (

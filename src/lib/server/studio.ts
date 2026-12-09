@@ -16,7 +16,7 @@ const GONE = "This project is no longer open. Make a new one with create_video."
 
 export interface Bridge {
   prepare(): Promise<Opening>;
-  save(video: Buffer): Promise<string>;
+  save(base64: string): Promise<string>;
   api(path: string, body: string): Promise<{ status: number; body: string }>;
 }
 
@@ -32,11 +32,11 @@ const studioUrl = () => process.env.STUDIO_URL ?? `http://127.0.0.1:${process.en
 const exportPath = (id: string) =>
   join(process.env.DATA_DIR?.trim() || join(process.cwd(), "data"), "studio", `${id}.mp4`);
 
-export async function saveExport(video: Buffer): Promise<string> {
+export async function saveExport(base64: string): Promise<string> {
   const id = randomBytes(32).toString("base64url");
   const path = exportPath(id);
   await mkdir(join(path, ".."), { recursive: true });
-  await writeFile(path, video);
+  await writeFile(path, Buffer.from(base64, "base64"));
   return id;
 }
 
@@ -48,31 +48,24 @@ function studioPages(): Studio {
   const pages = new Map<string, Entry>();
   let browser: Promise<Browser> | null = null;
 
-  const launch = () => {
-    browser ??= import("playwright-core")
-      .then(
-        async ({ chromium }) =>
-          await chromium.launch({
-            executablePath: process.env.BROWSER_PATH ?? "/usr/bin/google-chrome",
-            headless: true,
-            args: ["--enable-unsafe-webgpu"],
-          }),
-      )
-      .then(
-        (launched) => {
-          launched.on("disconnected", () => {
-            browser = null;
-            pages.clear();
-          });
-          return launched;
-        },
-        (error: Error) => {
+  const launch = (): Promise<Browser> =>
+    (browser ??= import("playwright-core")
+      .then(async ({ chromium }) => {
+        const launched = await chromium.launch({
+          executablePath: process.env.BROWSER_PATH ?? "/usr/bin/google-chrome",
+          headless: true,
+          args: ["--enable-unsafe-webgpu"],
+        });
+        launched.on("disconnected", () => {
           browser = null;
-          throw error;
-        },
-      );
-    return browser;
-  };
+          pages.clear();
+        });
+        return launched;
+      })
+      .catch((error: Error) => {
+        browser = null;
+        throw error;
+      }));
 
   const close = async (token: string) => {
     const found = pages.get(token);
@@ -87,10 +80,7 @@ function studioPages(): Studio {
     const page = await (await launch()).newPage({ viewport: { width: 1280, height: 720 } });
     entry.page = page;
     await page.exposeFunction("fieldcutPrepare", bridge.prepare);
-    await page.exposeFunction(
-      "fieldcutSave",
-      async (base64: string) => await bridge.save(Buffer.from(base64, "base64")),
-    );
+    await page.exposeFunction("fieldcutSave", bridge.save);
     await page.route(/\/api\/(llm|hooks)$/, async (route) => {
       const reply = await bridge.api(
         new URL(route.request().url()).pathname,

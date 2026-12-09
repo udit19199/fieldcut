@@ -65,13 +65,7 @@ const listen = async (port, handler) =>
     });
   });
 
-const body = async (req) => {
-  const chunks = [];
-  for await (const chunk of req) {
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
-};
+const body = async (req) => Buffer.concat(await req.toArray());
 
 const send = async (res, response) => {
   res.writeHead(response.status, Object.fromEntries(response.headers));
