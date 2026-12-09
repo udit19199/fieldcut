@@ -17,6 +17,7 @@ struct Params {
   resolution: vec2f,
   grid: vec2f,
   picture: vec4f,
+  composer: vec4f,
   sphere: vec3f,
 }
 
@@ -26,6 +27,50 @@ struct Params {
 
 fn hash11(value: f32) -> f32 {
   return fract(sin(value * 12.9898) * 43758.5453);
+}
+
+fn roundRectPoint(u: f32, centre: vec2f, size: vec2f, radius: f32) -> vec2f {
+  let r = min(radius, min(size.x, size.y) * 0.5);
+  let straightW = size.x - 2.0 * r;
+  let straightH = size.y - 2.0 * r;
+  let arc = 1.57079632679 * r;
+  let total = 2.0 * straightW + 2.0 * straightH + 4.0 * arc;
+  var d = fract(u) * total;
+  let left = centre.x - size.x * 0.5;
+  let top = centre.y - size.y * 0.5;
+  if (d < straightW) { return vec2f(left + r + d, top); }
+  d -= straightW;
+  if (d < arc) { let a = -1.57079632679 + d / r; return vec2f(left + size.x - r + cos(a) * r, top + r + sin(a) * r); }
+  d -= arc;
+  if (d < straightH) { return vec2f(left + size.x, top + r + d); }
+  d -= straightH;
+  if (d < arc) { let a = d / r; return vec2f(left + size.x - r + cos(a) * r, top + size.y - r + sin(a) * r); }
+  d -= arc;
+  if (d < straightW) { return vec2f(left + size.x - r - d, top + size.y); }
+  d -= straightW;
+  if (d < arc) { let a = 1.57079632679 + d / r; return vec2f(left + r + cos(a) * r, top + size.y - r + sin(a) * r); }
+  d -= arc;
+  if (d < straightH) { return vec2f(left, top + size.y - r - d); }
+  d -= straightH;
+  let a = 3.14159265359 + d / r;
+  return vec2f(left + r + cos(a) * r, top + r + sin(a) * r);
+}
+
+fn chromePoint(s: f32, centre: vec2f, size: vec2f, composer: vec4f) -> vec2f {
+  let windowRadius = 16.0;
+  let composerRadius = 10.0;
+  let windowLength = 2.0 * (size.x + size.y) - 8.0 * windowRadius + 6.28318530718 * windowRadius;
+  let barLength = size.x;
+  let composerLength = 2.0 * (composer.z + composer.w) - 8.0 * composerRadius + 6.28318530718 * composerRadius;
+  let total = windowLength + barLength + composerLength;
+  let d = clamp(s, 0.0, 1.0) * total;
+  if (d < windowLength) {
+    return roundRectPoint(d / windowLength, centre, size, windowRadius);
+  }
+  if (d < windowLength + barLength) {
+    return vec2f(centre.x - size.x * 0.5 + (d - windowLength), centre.y - size.y * 0.5 + 40.0);
+  }
+  return roundRectPoint((d - windowLength - barLength) / composerLength, composer.xy, composer.zw, composerRadius);
 }
 
 struct VertexOut {
@@ -76,14 +121,15 @@ fn vs_main(
     turbulent.y * sin(tilt) + turbulent.z * cos(tilt)
   );
 
-  let flatCentre = params.picture.xy + (imageUv - vec2f(0.5)) * params.picture.zw;
   let ballCentre = params.sphere.xy + vec2f(rotated.x, -rotated.y) * params.sphere.z;
+  let chrome = chromePoint(id / (count - 1.0), params.picture.xy, params.picture.zw, params.composer);
   let drift = sin(params.globe * 3.14159265) * vec2f(randomA - 0.5, randomB - 0.5) * params.sphere.z * 0.5;
-  let centre = mix(flatCentre, ballCentre, params.globe) + drift;
+  let centre = mix(chrome, ballCentre, params.globe) + drift;
   let halfCell = params.picture.zw / params.grid * 0.5;
-  let pixel = centre + corners[vertexIndex] * halfCell * mix(1.04, 0.8, params.globe);
+  let pixel = centre + corners[vertexIndex] * mix(vec2f(0.7), halfCell, params.globe);
   let near = clamp(0.5 + rotated.z * 0.5, 0.0, 1.0);
   let sampled = textureSampleLevel(art, artSampler, imageUv, 0.0).rgb;
+  let flatColour = vec3f(0.96, 0.95, 0.93) * (0.45 + 0.35 * hash11(id + 3.0));
 
   var out: VertexOut;
   out.position = vec4f(
@@ -91,7 +137,7 @@ fn vs_main(
     mix(0.5, clamp(0.5 - rotated.z * 0.24, 0.02, 0.98), params.globe),
     1.0
   );
-  out.colour = max(sampled, vec3f(0.36 * params.globe)) * mix(1.0, mix(0.08, 1.35, near * near), params.globe);
+  out.colour = max(mix(flatColour, sampled, params.globe), vec3f(0.36 * params.globe)) * mix(1.0, mix(0.08, 1.35, near * near), params.globe);
   out.local = corners[vertexIndex];
   out.round = mix(1.5, 1.0, smoothstep(0.0, 0.35, params.globe));
   return out;
@@ -120,6 +166,7 @@ async function rasterise(src: string) {
 export type ParticleScene = {
   canvas: HTMLCanvasElement;
   picture: HTMLElement;
+  composer: HTMLElement;
   below: HTMLElement;
   art: string;
   progress: () => number;
@@ -130,6 +177,7 @@ export type ParticleScene = {
 export async function startParticles({
   canvas,
   picture,
+  composer,
   below,
   art,
   progress,
@@ -168,6 +216,7 @@ export async function startParticles({
     resolution: [1, 1],
     grid: [COLUMNS, ROWS],
     picture: [0, 0, 1, 1],
+    composer: [0, 0, 1, 1],
     sphere: [0, 0, 1],
   });
   const particles = draw(gpu, {
@@ -186,6 +235,7 @@ export async function startParticles({
     }
     const bounds = canvas.getBoundingClientRect();
     const target = picture.getBoundingClientRect();
+    const input = composer.getBoundingClientRect();
     const top = below.offsetTop;
     const space = bounds.height - top - PEEK;
     params.set({
@@ -197,6 +247,12 @@ export async function startParticles({
         target.top - bounds.top + target.height / 2,
         target.width,
         target.height,
+      ],
+      composer: [
+        input.left - bounds.left + input.width / 2,
+        input.top - bounds.top + input.height / 2,
+        input.width,
+        input.height,
       ],
       sphere: [bounds.width / 2, top + space * 0.56, Math.min(space * 0.34, bounds.width * 0.32)],
     });

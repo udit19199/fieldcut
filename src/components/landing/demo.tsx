@@ -1,5 +1,6 @@
 "use client";
 
+import { useScroll, useSpring } from "motion/react";
 import type { CSSProperties, ReactNode, RefObject } from "react";
 import { useEffect, useRef, useState } from "react";
 
@@ -15,7 +16,6 @@ const EDIT = "Bigger moon, and add some birds";
 const TAKES = [0, 1, 2] as const;
 const PICKED = 1;
 const INTRO_SCREENS = 1.8;
-const SMOOTHING_MS = 90;
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 const mix = (from: number, to: number, p: number) => from + (to - from) * p;
@@ -79,50 +79,33 @@ function useScrollProgress(introScreens: number) {
   const ref = useRef<HTMLDivElement>(null);
   const lead = useRef(0);
   const [progress, setProgress] = useState({ intro: 0, p: 0 });
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  const smooth = useSpring(scrollYProgress, { stiffness: 320, damping: 40, mass: 0.4 });
   useEffect(() => {
     const element = ref.current;
     if (!element) {
       return;
     }
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const target = { intro: 0, p: 0 };
-    let shown: typeof target | null = null;
-    let frame = 0;
-    let last = 0;
-    const step = (now: number) => {
-      const follow = still || !shown ? 1 : 1 - Math.exp(-Math.min(now - last, 40) / SMOOTHING_MS);
-      last = now;
-      const from = shown ?? target;
-      const next = {
-        intro: from.intro + (target.intro - from.intro) * follow,
-        p: from.p + (target.p - from.p) * follow,
-      };
-      const settled = Math.abs(target.intro - next.intro) < 0.0005 && Math.abs(target.p - next.p) < 0.0005;
-      shown = settled ? { ...target } : next;
-      lead.current = shown.intro;
-      setProgress(shown);
-      frame = settled ? 0 : requestAnimationFrame(step);
+    let share = 0;
+    const source = matchMedia("(prefers-reduced-motion: reduce)").matches ? scrollYProgress : smooth;
+    const update = (value: number) => {
+      const intro = share ? clamp(value / share) : 1;
+      const p = share < 1 ? clamp((value - share) / (1 - share)) : 1;
+      lead.current = intro;
+      setProgress({ intro, p });
     };
     const measure = () => {
-      const box = element.getBoundingClientRect();
-      const span = innerHeight * introScreens;
-      target.intro = span ? clamp(-box.top / span) : 1;
-      target.p = clamp((-box.top - span) / (box.height - innerHeight - span));
-      if (frame) {
-        return;
-      }
-      last = performance.now();
-      frame = requestAnimationFrame(step);
+      share = introScreens ? clamp((innerHeight * introScreens) / (element.offsetHeight - innerHeight)) : 0;
+      update(source.get());
     };
     measure();
-    addEventListener("scroll", measure, { passive: true });
     addEventListener("resize", measure);
+    const stop = source.on("change", update);
     return () => {
-      cancelAnimationFrame(frame);
-      removeEventListener("scroll", measure);
+      stop();
       removeEventListener("resize", measure);
     };
-  }, [introScreens]);
+  }, [introScreens, smooth, scrollYProgress]);
   return { ref, lead, ...progress };
 }
 
@@ -138,7 +121,7 @@ function useReducedMotion() {
   return reduced;
 }
 
-function useParticles() {
+function useParticles(picked: RefObject<HTMLDivElement | null>, composer: RefObject<HTMLDivElement | null>) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const picture = useRef<HTMLDivElement>(null);
   const below = useRef<HTMLDivElement>(null);
@@ -147,8 +130,8 @@ function useParticles() {
   const scroll = useScrollProgress(enabled ? INTRO_SCREENS : 0);
   const { lead } = scroll;
   useEffect(() => {
-    const art = picture.current?.querySelector<SVGSVGElement>("[data-poster] svg");
-    if (!canvas.current || !picture.current || !below.current || !art) {
+    const art = picked.current?.querySelector<SVGSVGElement>("svg");
+    if (!canvas.current || !picture.current || !below.current || !art || !composer.current) {
       return;
     }
     if (reduced || matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -167,6 +150,7 @@ function useParticles() {
     startParticles({
       canvas: canvas.current,
       picture: picture.current,
+      composer: composer.current,
       below: below.current,
       art: svgUrl(art),
       progress: () => lead.current,
@@ -174,7 +158,7 @@ function useParticles() {
       onFail: fail,
     }).catch(fail);
     return () => controller.abort();
-  }, [lead, reduced]);
+  }, [lead, reduced, picked, composer]);
   return { canvas, picture, below, enabled, reduced, ...scroll };
 }
 
@@ -196,13 +180,15 @@ function Send({ ready }: { ready: boolean }) {
 }
 
 export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
-  const { ref, canvas, picture, below, enabled, reduced, intro, p } = useParticles();
-  const body = useRef<HTMLDivElement>(null);
   const pickedTake = useRef<HTMLDivElement>(null);
+  const composer = useRef<HTMLDivElement>(null);
+  const { ref, canvas, picture, below, enabled, reduced, intro, p } = useParticles(pickedTake, composer);
+  const body = useRef<HTMLDivElement>(null);
   const editShot = useRef<HTMLDivElement>(null);
   const boxes = useFlight(body, pickedTake, editShot);
   const lowered = { "--lowered": enabled ? 1 - smooth(seg(intro, 0, 0.8)) : 0 } as CSSProperties;
   const gone = seg(intro, 0.15, 0.5);
+  const chrome = enabled ? seg(intro, 0.8, 0.95) : 1;
   const prompt = p < 0.2 ? typing(PROMPT, p, 0.04, 0.16) : "";
   const pressed = p > 0.165 && p < 0.19;
   const reach = ease(seg(p, 0.44, 0.5));
@@ -268,7 +254,7 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
           </div>
           <div className={styles.show} style={lowered}>
             <div ref={picture} className={styles.window}>
-              <div className={styles.bar} aria-hidden="true">
+              <div className={styles.bar} aria-hidden="true" style={{ opacity: chrome }}>
                 <span>Fieldcut</span>
               </div>
               <div ref={body} className={styles.body}>
@@ -318,7 +304,11 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
                       </svg>
                     </div>
                   </div>
-                  <div className={`glass ${styles.composer}`} style={{ opacity: 1 - seg(p, 0.56, 0.59) }}>
+                  <div
+                    ref={composer}
+                    className={`glass ${styles.composer}`}
+                    style={{ opacity: chrome * (1 - seg(p, 0.56, 0.59)) }}
+                  >
                     <span className={styles.prompt} style={{ opacity: 1 - seg(p, 0.18, 0.2) }}>
                       {prompt ? (
                         <span>
@@ -399,13 +389,6 @@ export function Demo({ nav, hero }: { nav: ReactNode; hero: ReactNode }) {
                     <Scene take={PICKED} />
                   </div>
                 )}
-              </div>
-              <div
-                data-poster
-                className={styles.poster}
-                style={{ opacity: enabled ? seg(intro, 0.84, 0.93) * (1 - seg(p, 0.004, 0.04)) : 0 }}
-              >
-                <Scene take={PICKED} />
               </div>
             </div>
           </div>

@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fieldcut · Studio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0908;--surface:#111010;--raised:#171615;--hover:#1f1e1c;--line:#2d2b28;--soft:#211f1d;--text:#f5f3ef;--muted:#9b968e;--faint:#6f6a62;--accent:#d1fe17;--ease-out:cubic-bezier(.23,1,.32,1);--ease-io:cubic-bezier(.77,0,.175,1);--col:1200px;--mono:"Geist Mono",ui-monospace,monospace}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#050505}
+body{color:var(--text);font-family:Geist,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+a{color:inherit;text-decoration:none}
+.gut{position:fixed;top:0;height:100vh;width:calc((100vw - var(--col)) / 2);z-index:0;image-rendering:pixelated}#gl{left:0}#gr{right:0}
+@media (max-width:1290px){.gut{display:none}}
+.col{position:relative;z-index:1;width:min(var(--col),100%);margin:0 auto;background:var(--bg);box-shadow:1px 0 0 var(--line),-1px 0 0 var(--line),0 0 80px 20px rgba(0,0,0,.6)}
+nav{position:sticky;top:0;z-index:20;height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 32px;background:rgba(10,9,8,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);box-shadow:0 1px 0 var(--soft);font-size:14px}
+.word{font-weight:600;font-size:17px;letter-spacing:-.02em}
+.links{display:flex;gap:28px}.links a{color:var(--muted);transition:color 160ms}.links a.up{color:var(--text)}
+@media (hover:hover) and (pointer:fine){.links a:hover{color:var(--text)}}
+.rule{position:relative;height:1px;background:var(--soft)}
+.rule::before,.rule::after{content:"";position:absolute;top:-3px;width:7px;height:7px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line)}
+.rule::before{left:-4px}.rule::after{right:-4px}
+.hero{padding:80px 64px 0}
+h1{font-size:clamp(40px,5.4vw,68px);font-weight:500;letter-spacing:-.04em;line-height:1.02;max-width:900px}
+h1 span,h2 span{color:var(--faint)}
+.row{display:flex;align-items:center;gap:28px;margin-top:36px}
+.btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 20px;border-radius:999px;background:var(--text);color:#000;font-size:14px;font-weight:500;transition:transform 140ms var(--ease-out)}
+.btn:active{transform:scale(.97)}
+.ghost{color:var(--muted);font-size:14px}
+.stage{position:relative;margin:56px 0 0;padding:0 0 120px}
+.backdrop{position:absolute;inset:140px 0 0;overflow:hidden;-webkit-mask:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.backdrop canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.win{position:relative;margin:0 64px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 1px 0 0 rgba(255,255,255,.06) inset,0 50px 100px -30px rgba(0,0,0,.9),0 30px 60px -40px rgba(0,0,0,.8);overflow:hidden}
+.bar{height:44px;display:flex;align-items:center;gap:20px;padding:0 16px;box-shadow:0 1px 0 var(--soft)}
+.dots{display:flex;gap:7px}.dots i{width:11px;height:11px;border-radius:9px;background:var(--line)}
+.bar .word{font-size:14px}
+.tabs{display:flex;gap:4px;font-size:13px;color:var(--faint)}
+.tabs b{font-weight:400;height:28px;display:grid;place-items:center;padding:0 12px;border-radius:7px;transition:background 200ms,color 200ms}
+.tabs b.on{background:var(--raised);color:var(--text)}
+.body{position:relative;height:560px}
+.tile{position:absolute;left:0;top:0;transform-origin:0 0;border-radius:10px;overflow:hidden;background:var(--raised);transition:transform 800ms var(--ease-io),opacity 500ms var(--ease-out),box-shadow 300ms var(--ease-out);will-change:transform}
+.tile .art{position:absolute;inset:0;opacity:0;filter:blur(12px);transform:scale(1.04);transition:opacity 700ms var(--ease-out),filter 700ms var(--ease-out),transform 900ms var(--ease-out)}
+.tile.ready .art{opacity:1;filter:none;transform:none}
+.tile .sk{position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.06) 50%,transparent 70%) 0 0/200% 100%;animation:shim 1.3s linear infinite;transition:opacity 400ms}
+.tile.ready .sk{opacity:0}
+@keyframes shim{from{background-position:150% 0}to{background-position:-50% 0}}
+.tile::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);transition:box-shadow 250ms var(--ease-out)}
+.tile.hover::after{box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.tile.pick::after{box-shadow:inset 0 0 0 3px var(--accent)}
+.win[data-s=edit] .tile.pick::after{box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.composer{position:absolute;left:50%;bottom:24px;width:min(640px,calc(100% - 48px));transform:translateX(-50%);border-radius:16px;background:var(--raised);box-shadow:0 0 0 1px var(--line),0 20px 40px -20px rgba(0,0,0,.8);padding:14px 14px 12px 18px;transition:opacity 400ms var(--ease-out),transform 800ms var(--ease-io)}
+.win[data-s=create] .composer{transform:translate(-50%,calc(var(--lift) * -1))}
+.win[data-s=edit] .composer{opacity:0;transform:translate(-50%,16px);pointer-events:none}
+.composer p,.chat .in p{min-height:22px;font-size:15px;white-space:nowrap;overflow:hidden}
+.composer p:empty::before,.chat .in p:empty::before{content:attr(data-ph);color:var(--faint)}
+.cbar{display:flex;align-items:center;gap:6px;margin-top:14px}
+.chip{height:28px;display:inline-flex;align-items:center;padding:0 10px;border-radius:7px;background:var(--hover);color:var(--muted);font-size:12px}
+.gen{margin-left:auto;height:32px;padding:0 14px;border-radius:9px;background:var(--accent);color:#000;font-size:13px;font-weight:500;display:grid;place-items:center;transition:transform 120ms var(--ease-out)}
+.press{transform:scale(.94)!important}
+.caret{display:inline-block;width:1.5px;height:17px;background:var(--text);vertical-align:-3px;margin-left:1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.chat{position:absolute;top:20px;right:20px;bottom:20px;width:300px;border-radius:12px;background:var(--bg);box-shadow:0 0 0 1px var(--soft);display:flex;flex-direction:column;justify-content:flex-end;padding:12px;gap:10px;opacity:0;transform:translateX(24px);transition:opacity 500ms var(--ease-out) 200ms,transform 700ms var(--ease-out) 200ms}
+.win[data-s=edit] .chat{opacity:1;transform:none}
+.msgs{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.msg{max-width:88%;padding:9px 12px;border-radius:12px 12px 4px 12px;background:var(--raised);font-size:13.5px;line-height:1.4;animation:up 400ms var(--ease-out)}
+.msg.first{align-self:flex-end;color:var(--muted)}
+.pend{align-self:flex-start;display:flex;gap:4px;padding:10px 4px}
+.pend i{width:5px;height:5px;border-radius:9px;background:var(--faint);animation:pulse 1s ease-in-out infinite}
+.pend i:nth-child(2){animation-delay:.15s}.pend i:nth-child(3){animation-delay:.3s}
+@keyframes pulse{50%{opacity:.25}}
+@keyframes up{from{opacity:0;transform:translateY(8px)}}
+.chat .in{display:flex;align-items:center;gap:8px;height:42px;padding:0 6px 0 12px;border-radius:10px;background:var(--raised);box-shadow:0 0 0 1px var(--line)}
+.chat .in p{flex:1;font-size:13.5px}
+.send{width:30px;height:30px;border-radius:8px;background:var(--accent);display:grid;place-items:center;color:#000;transition:transform 120ms var(--ease-out)}
+.send svg{width:14px;height:14px}
+.tl{position:absolute;left:20px;height:52px;border-radius:8px;overflow:hidden;display:flex;gap:2px;opacity:0;transform:translateY(12px);transition:opacity 500ms var(--ease-out) 300ms,transform 700ms var(--ease-out) 300ms}
+.win[data-s=edit] .tl{opacity:1;transform:none}
+.tl .f{position:relative;flex:1;overflow:hidden;background:var(--raised)}
+.tl .f .sc{position:absolute;inset:0}
+.tl .ph{position:absolute;top:0;bottom:0;left:0;width:2px;background:var(--text);animation:play 8s linear infinite}
+@keyframes play{to{transform:translateX(var(--tw))}}
+.cursor{position:absolute;left:0;top:0;width:20px;height:20px;z-index:9;transition:transform 900ms var(--ease-io);pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}
+.cursor svg{transition:transform 120ms var(--ease-out);transform-origin:20% 10%}
+.cursor.click svg{transform:scale(.8)}
+section.block{padding:120px 64px}
+h2{font-size:clamp(32px,3.8vw,48px);font-weight:500;letter-spacing:-.035em;line-height:1.05}
+.fan{position:relative;height:420px;margin-top:64px;display:flex;justify-content:center}
+.card{position:absolute;top:0;width:280px;border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--line),0 30px 60px -30px rgba(0,0,0,.9);padding:8px;transition:transform 500ms var(--ease-out)}
+.card .art{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden}
+.card .art::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.card .art .sc{position:absolute;inset:0}
+.card .t{padding:14px 8px 8px;font-size:14px;line-height:1.4}
+.card .e{padding:0 8px 8px;font-size:13px;color:var(--faint);line-height:1.4;display:flex;gap:6px}
+@media (hover:hover) and (pointer:fine){.card:hover{transform:translate(var(--x),-12px) rotate(0)!important;z-index:5}}
+.bento{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:56px}
+.ring{padding:6px;border-radius:20px;background:rgba(255,255,255,.025);box-shadow:0 0 0 1px var(--soft)}
+.cell{border-radius:14px;background:var(--surface);box-shadow:0 0 0 1px var(--line);overflow:hidden;height:100%}
+.cell h3{font-size:18px;font-weight:500;letter-spacing:-.02em;padding:24px 24px 0}
+.vis{position:relative;margin:24px;aspect-ratio:16/10;border-radius:10px;overflow:hidden;background:var(--bg)}
+.vis .sc{position:absolute;inset:0}
+.vis .say{position:absolute;right:12px;bottom:12px;padding:8px 12px;border-radius:12px 12px 4px 12px;background:rgba(10,9,8,.78);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:13px;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+.term{position:absolute;left:12px;bottom:12px;width:52%;border-radius:8px;background:rgba(10,9,8,.86);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 0 0 1px var(--line);padding:12px 14px;font-family:var(--mono);font-size:11.5px;line-height:1.75;color:var(--faint);z-index:2}
+.term div{opacity:0;transform:translateY(4px);transition:opacity 300ms var(--ease-out),transform 300ms var(--ease-out)}
+.term div.on{opacity:1;transform:none}
+.term b{font-weight:500;color:var(--text)}
+.term .ok{color:var(--accent)}
+.end{padding:140px 64px 160px;text-align:center}
+.end .row{justify-content:center}
+footer{display:flex;justify-content:space-between;padding:28px 32px;font-size:13px;color:var(--faint)}
+footer div{display:flex;gap:24px}
+.win.narrow .chat{left:16px;right:16px;width:auto;top:var(--chat-top)}
+.win.narrow .tl{display:none}
+@media (max-width:900px){.hero,section.block,.end{padding-left:20px;padding-right:20px}.win{margin:0 16px}.stage{margin:48px 0 0}.bento{grid-template-columns:1fr}.fan{height:240px;transform:scale(.48);transform-origin:50% 0}.term{width:64%}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition-duration:1ms!important}}
+</style>
+</head>
+<body>
+<canvas class="gut" id="gl"></canvas><canvas class="gut" id="gr"></canvas>
+<div class="col">
+  <nav>
+    <a class="word" href="#">Fieldcut</a>
+    <div class="links"><a href="#">Docs ↗</a><a href="#">Sign in</a><a class="up" href="#">Sign up</a></div>
+  </nav>
+  <header class="hero">
+    <h1>Make a video.<br><span>Then just say what to change.</span></h1>
+    <div class="row"><a class="btn" href="#">Start creating →</a><a class="ghost" href="#">See how agents use it</a></div>
+  </header>
+  <div class="stage">
+    <div class="backdrop"><canvas id="back"></canvas></div>
+    <div class="win" id="win" data-s="create">
+      <div class="bar">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <span class="word">Fieldcut</span>
+        <div class="tabs"><b class="on" id="tCreate">Create</b><b id="tEdit">Edit</b><b>Library</b></div>
+      </div>
+      <div class="body" id="body">
+        <div class="tile" data-i="0"><div class="sk"></div><div class="art"></div></div>
+        <div class="tile" data-i="1"><div class="sk"></div><div class="art"></div></div>
+        <div class="tile" data-i="2"><div class="sk"></div><div class="art"></div></div>
+        <div class="tl" id="tl"><i class="ph"></i></div>
+        <div class="chat">
+          <div class="msgs" id="msgs"></div>
+          <div class="in"><p id="say" data-ph="Say what to change"></p><span class="send" id="send"><svg viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+        </div>
+        <div class="composer">
+          <p id="ask" data-ph="Describe a shot"></p>
+          <div class="cbar"><span class="chip">Kling v3</span><span class="chip">5s</span><span class="chip">16:9</span><span class="chip">3 takes</span><span class="gen" id="gen">Generate</span></div>
+        </div>
+        <div class="cursor" id="cur"><svg viewBox="0 0 20 20"><path d="M3 2l13 7.5-6 1.4-3 5.6z" fill="#fff" stroke="#000" stroke-width="1.2" stroke-linejoin="round"/></svg></div>
+      </div>
+    </div>
+  </div>
+  <div class="rule"></div>
+  <section class="block">
+    <h2>Made with a sentence.<br><span>Finished with another.</span></h2>
+    <div class="fan" id="fan"></div>
+  </section>
+  <div class="rule"></div>
+  <section class="block">
+    <h2>No timeline to learn.<br><span>Just the video and what you want.</span></h2>
+    <div class="bento">
+      <div class="ring"><div class="cell"><h3>Edit by talking</h3><div class="vis" id="talk"><div class="say">Make it rain</div></div></div></div>
+      <div class="ring"><div class="cell"><h3>Agents can drive it</h3><div class="vis right" id="agent"><div class="term" id="term">
+        <div><b>get_timeline</b>()</div>
+        <div>→ 1 clip · 5.0s · revision 3</div>
+        <div><b>add_text</b>({ text: "OPEN ROAD" })</div>
+        <div><b>grade</b>({ preset: "Golden Dusk" })</div>
+        <div><b>fade</b>({ type: "out", seconds: 0.6 })</div>
+        <div class="ok">✓ revision 6</div>
+      </div></div></div></div>
+    </div>
+  </section>
+  <div class="rule"></div>
+  <section class="end">
+    <h2>Your first video<br><span>is a sentence away.</span></h2>
+    <div class="row"><a class="btn" href="#">Start creating →</a></div>
+  </section>
+  <div class="rule"></div>
+  <footer><span>Fieldcut</span><div><a href="#">Docs</a><a href="#">GitHub</a></div></footer>
+</div>
+<script src="o-scenes.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+function standalone(kind, take) {
+  return scene(kind, { take }).replace('<svg class="sc"', '<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"');
+}
+function dither(canvas, kind, take, focus, cell, alpha, fade) {
+  const img = new Image();
+  img.onload = () => {
+    const w = Math.ceil(canvas.clientWidth / cell), h = Math.ceil(canvas.clientHeight / cell);
+    if (!w || !h) return;
+    const src = document.createElement("canvas"); src.width = w; src.height = h;
+    const s = src.getContext("2d");
+    const k = Math.max(w / 1600, h / 900);
+    s.drawImage(img, Math.min(0, Math.max(w - 1600 * k, w / 2 - focus * 1600 * k)), (h - 900 * k) / 2, 1600 * k, 900 * k);
+    const px = s.getImageData(0, 0, w, h).data;
+    canvas.width = w * cell; canvas.height = h * cell;
+    const c = canvas.getContext("2d");
+    c.fillStyle = `rgba(245,243,239,${alpha})`;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      let l = Math.pow((px[i] * .3 + px[i + 1] * .59 + px[i + 2] * .11) / 255, .6);
+      if (fade) l *= fade(x / w, y / h);
+      if (l > (BAYER[(y % 4) * 4 + (x % 4)] + .5) / 16) c.fillRect(x * cell, y * cell, cell - 1, cell - 1);
+    }
+  };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(standalone(kind, take));
+}
+const paint = () => {
+  dither($("gl"), "city", 0, .3, 5, .45);
+  dither($("gr"), "sea", 0, .8, 5, .5);
+  dither($("back"), "sea", 2, .5, 5, .32);
+};
+paint();
+addEventListener("resize", () => { clearTimeout(paint.t); paint.t = setTimeout(paint, 200); });
+
+const win = $("win"), body = $("body"), tiles = [...document.querySelectorAll(".tile")], cur = $("cur"), tl = $("tl");
+let geo;
+function layout() {
+  const W = body.clientWidth, H = body.clientHeight;
+  const narrow = W < 700;
+  win.classList.toggle("narrow", narrow);
+  const chatW = narrow ? -16 : 300;
+  const pw = narrow ? W - 32 : W - 40 - chatW - 16, ph = Math.min(pw * 9 / 16, H - 40 - 64);
+  const pwFit = ph * 16 / 9;
+  const player = { x: (narrow ? 16 : 20) + (pw - pwFit) / 2, y: narrow ? 16 : 20, w: pwFit, h: ph };
+  body.style.setProperty("--chat-top", player.y + player.h + 16 + "px");
+  const tw = Math.min((W - 96 - 32) / 3, 300), th = tw * 9 / 16;
+  const rowX = (W - (tw * 3 + 32)) / 2, rowY = (H - 150 - th) / 2 + 10;
+  geo = { player, row: [0, 1, 2].map((i) => ({ x: rowX + i * (tw + 16), y: rowY, s: tw / player.w })), W, H };
+  tiles.forEach((t) => { t.style.width = player.w + "px"; t.style.height = player.h + "px"; });
+  tl.style.top = player.y + player.h + 12 + "px"; tl.style.width = W - 40 - chatW - 16 + "px";
+  tl.style.setProperty("--tw", W - 40 - chatW - 16 + "px");
+  body.style.setProperty("--lift", (H / 2 - 24 - 50) + "px");
+  place();
+}
+function place() {
+  const s = win.dataset.s, { player, row } = geo;
+  tiles.forEach((t, i) => {
+    const r = row[i];
+    if (s === "edit" && t.classList.contains("pick")) { t.style.transform = `translate(${player.x}px,${player.y}px)`; t.style.opacity = 1; return; }
+    const shrink = s === "create" ? .96 : 1;
+    t.style.transform = `translate(${r.x}px,${r.y + (s === "create" ? 12 : 0)}px) scale(${r.s * shrink})`;
+    t.style.opacity = s === "takes" ? 1 : 0;
+  });
+}
+function setState(s) { win.dataset.s = s; $("tCreate").classList.toggle("on", s !== "edit"); $("tEdit").classList.toggle("on", s === "edit"); place(); }
+function point(el, dx = .5, dy = .5) {
+  const b = body.getBoundingClientRect(), r = el.getBoundingClientRect();
+  cur.style.transform = `translate(${r.left - b.left + r.width * dx}px,${r.top - b.top + r.height * dy}px)`;
+}
+async function click(el) { cur.classList.add("click"); el?.classList.add("press"); await wait(160); cur.classList.remove("click"); el?.classList.remove("press"); }
+async function type(el, str) {
+  el.textContent = "";
+  const caret = Object.assign(document.createElement("span"), { className: "caret" });
+  for (let i = 1; i <= str.length; i++) { el.textContent = str.slice(0, i); el.append(caret); await wait(30 + Math.random() * 45); }
+  await wait(450); caret.remove();
+}
+for (let k = 0; k < 10; k++) tl.insertAdjacentHTML("afterbegin", `<div class="f" style="transition-delay:${k * 60}ms">${scene("sea", { take: 1 })}</div>`);
+const frames = [...tl.querySelectorAll(".f")];
+frames.forEach((f, k) => f.querySelectorAll(".grow,.in").forEach((el) => { el.style.transitionDelay = k * 70 + "ms"; }));
+
+async function loop() {
+  while (true) {
+    tiles.forEach((t, i) => { t.className = "tile"; t.querySelector(".art").innerHTML = scene("sea", { take: i }); });
+    frames.forEach((f) => f.classList.remove("ed"));
+    $("msgs").innerHTML = ""; $("ask").textContent = ""; $("say").textContent = "";
+    layout(); setState("create");
+    cur.style.transform = `translate(${geo.W * .72}px,${geo.H * .45}px)`;
+    await wait(900);
+    point($("ask"), .1, .5);
+    await type($("ask"), "A small boat crossing a calm sea at night");
+    point($("gen")); await wait(950); await click($("gen"));
+    setState("takes");
+    for (const [i, d] of [[0, 900], [2, 500], [1, 450]]) { await wait(d); tiles[i].classList.add("ready"); }
+    await wait(700);
+    point(tiles[1].querySelector(".art"), .55, .55); await wait(1000);
+    tiles[1].classList.add("hover"); await wait(500);
+    await click(); tiles[1].classList.add("pick"); await wait(450);
+    setState("edit");
+    await wait(1300);
+    point($("say"), .1, .5); await wait(950);
+    await type($("say"), "Bigger moon, and add some birds");
+    point($("send")); await wait(800); await click($("send"));
+    $("msgs").insertAdjacentHTML("beforeend", `<div class="msg">${$("say").textContent}</div><div class="pend"><i></i><i></i><i></i></div>`);
+    $("say").textContent = "";
+    await wait(1300);
+    $("msgs").querySelector(".pend").remove();
+    tiles[1].classList.add("ed"); frames.forEach((f) => f.classList.add("ed"));
+    cur.style.transform = `translate(${geo.W * .45}px,${geo.H * .9}px)`;
+    await wait(5200);
+    win.animate([{ opacity: 1 }, { opacity: .0 }, { opacity: 1 }], { duration: 900, easing: "ease" });
+    await wait(450);
+  }
+}
+let started = false;
+new IntersectionObserver(([e]) => { if (e.isIntersecting && !started) { started = true; loop(); } }, { threshold: .3 }).observe(win);
+addEventListener("resize", () => geo && layout());
+
+const CARDS = [
+  ["city", 1, "A quiet city skyline after dark", "Make it rain", true],
+  ["sea", 2, "A small boat crossing a calm sea at night", "Bigger moon, and add some birds", true],
+  ["road", 1, "An empty road into the hills at sunset", "Let the sun set and title it OPEN ROAD", true],
+  ["sea", 0, "Moonrise over still water", "Slower, and fade out at the end", false],
+  ["city", 0, "Downtown at midnight, windows flickering", "Punch in slowly", false],
+];
+const fan = $("fan");
+const spread = [[-480, -7, 40], [-240, -3.5, 14], [0, 0, 0], [240, 3.5, 14], [480, 7, 40]];
+CARDS.forEach(([kind, take, t, e, ed], i) => {
+  const [x, r, y] = spread[i];
+  fan.insertAdjacentHTML("beforeend", `<div class="card${ed ? " ed" : ""}" style="--x:${x}px;transform:translate(${x}px,${y}px) rotate(${r}deg);z-index:${3 - Math.abs(i - 2)}"><div class="art">${scene(kind, { take })}</div><div class="t">${t}</div><div class="e"><span>↳</span><span>${e}</span></div></div>`);
+});
+
+$("talk").insertAdjacentHTML("afterbegin", scene("city", { take: 2 }));
+$("agent").insertAdjacentHTML("afterbegin", scene("road", { take: 1 }));
+const talk = $("talk"), agent = $("agent"), lines = [...$("term").children];
+async function talkLoop() { while (true) { await wait(2600); talk.classList.add("ed"); await wait(4200); talk.classList.remove("ed"); } }
+async function agentLoop() {
+  while (true) {
+    lines.forEach((l) => l.classList.remove("on")); agent.classList.remove("ed");
+    for (const [k, l] of lines.entries()) { await wait(k ? 650 : 1200); l.classList.add("on"); if (k === 2) agent.classList.add("ed"); }
+    await wait(4200);
+  }
+}
+const once = (el, fn) => new IntersectionObserver(([e], o) => { if (e.isIntersecting) { o.disconnect(); fn(); } }, { threshold: .4 }).observe(el);
+once(talk, talkLoop); once(agent, agentLoop);
+</script>
+</body>
+</html>
