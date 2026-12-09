@@ -12,7 +12,7 @@ export type MediaRow = {
   kind: MediaKind;
   type: string;
   bytes: number;
-  origin: "generated" | "imported" | "story";
+  origin: "generated" | "imported" | "story" | "export";
   model: string | null;
   prompt: string | null;
   job: string | null;
@@ -37,6 +37,7 @@ const page = db.prepare(
 );
 const used = db.prepare("SELECT COALESCE(SUM(bytes), 0) AS bytes FROM media WHERE user_id = ?");
 const remove = db.prepare("DELETE FROM media WHERE id = ? AND user_id = ?");
+const exportsOf = db.prepare("SELECT id FROM media WHERE user_id = ? AND job = ? AND origin = 'export'");
 
 const filePath = (id: string) =>
   join(process.env.DATA_DIR?.trim() || join(process.cwd(), "data"), "media", id);
@@ -114,6 +115,12 @@ export async function deleteMedia(userId: string, id: string): Promise<void> {
   getMedia(userId, id);
   remove.run(id, userId);
   await rm(filePath(id), { force: true });
+}
+
+export async function deleteExports(userId: string, project: string): Promise<void> {
+  for (const { id } of exportsOf.all(userId, project) as { id: string }[]) {
+    await deleteMedia(userId, id);
+  }
 }
 
 export const mediaUrl = (origin: string, id: string) => `${origin}/api/media/${id}`;

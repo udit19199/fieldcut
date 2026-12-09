@@ -5,6 +5,7 @@ import fs from "node:fs";
 import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { after, before, describe, it } from "node:test";
 import { build } from "esbuild";
 import { startFakeFal } from "../scripts/fake-fal.mjs";
@@ -41,12 +42,13 @@ Object.assign(process.env, {
   FIELDCUT_KEYS: `k1:${Buffer.alloc(32, 3).toString("base64")}`,
   STUDIO_URL: `http://127.0.0.1:${PORTS.page}/`,
   BROWSER_PATH: browserOptions.executablePath,
+  BETTER_AUTH_URL: `http://127.0.0.1:${PORTS.mcp}`,
+  BETTER_AUTH_SECRET: "fieldcut-studio-test-secret-0123456789abcdef",
 });
 
 const servers = [];
 let fal;
 let handleMcp;
-let getVideo;
 let getMedia;
 let account;
 const SCOPES = new Set(["fieldcut:read", "fieldcut:edit", "fieldcut:spend"]);
@@ -55,6 +57,7 @@ const AGENTS = {
   other: { agent: { userId: "other-user", scopes: SCOPES, client: "Other test" } },
 };
 let studioPure;
+let llmCalls = 0;
 
 const listen = async (port, handler) =>
   await new Promise((resolve) => {
@@ -136,9 +139,6 @@ before(async () => {
   ({ handleMcp } = await bundle("studio-server", path.join(root, "src/lib/server/mcp-endpoint.ts"), {
     external: ["playwright-core"],
   }));
-  ({ GET: getVideo } = await bundle("studio-route", path.join(root, "src/app/api/studio/[video]/route.ts"), {
-    external: ["playwright-core"],
-  }));
   ({ GET: getMedia } = await bundle("media-route", path.join(root, "src/app/api/media/[media]/route.ts"), {
     external: ["playwright-core"],
   }));
@@ -162,6 +162,7 @@ before(async () => {
   fal = await startFakeFal({ port: PORTS.fal });
   servers.push(fal);
   await listen(PORTS.llm, async (req, res) => {
+    llmCalls++;
     const asked = (await body(req)).includes("fake-fail");
     const plan = asked ? { ...PLAN, voiceover: "fake-fail" } : PLAN;
     res.writeHead(200, { "content-type": "application/json" }).end(
@@ -205,10 +206,6 @@ before(async () => {
     const [area, kind, id] = url.pathname.split("/").filter(Boolean);
     if (area === "api" && kind === "media") {
       await send(res, await getMedia(request, { params: Promise.resolve({ media: id }) }));
-      return;
-    }
-    if (area === "api") {
-      await send(res, await getVideo(request, { params: Promise.resolve({ video: id }) }));
       return;
     }
     await send(res, await handleMcp(request, AGENTS[area]));
@@ -346,9 +343,9 @@ describe("headless studio, as an agent drives it", () => {
     const view = await settle(project, job_id);
     assert.equal(view.status, "failed");
     assert.match(view.error, /fal\.ai fal-ai\/kokoro\/american-english failed: fake failure/);
-    const missing = await fetch(`http://127.0.0.1:${PORTS.mcp}/api/studio/${"x".repeat(43)}`);
+    const missing = await fetch(`http://127.0.0.1:${PORTS.mcp}/api/media/${"x".repeat(43)}`);
     assert.equal(missing.status, 404);
-    const traversal = await fetch(`http://127.0.0.1:${PORTS.mcp}/api/studio/..%2F..%2Frate.db`);
+    const traversal = await fetch(`http://127.0.0.1:${PORTS.mcp}/api/media/..%2F..%2Frate.db`);
     assert.equal(traversal.status, 404);
   });
 
@@ -471,7 +468,66 @@ describe("headless studio, as an agent drives it", () => {
       got.structuredContent.exports.map((entry) => entry.video_url),
       [video.video_url],
     );
+    const library = await ok(MCP, "list_media", { kind: "video" });
+    assert.ok(
+      library.structuredContent.media.some((row) => row.url === video.video_url && row.origin === "export"),
+    );
     await ok(MCP, "delete_project", { project });
     assert.equal((await call(MCP, "get_project", { project })).isError, true);
+    assert.equal((await fetch(video.video_url)).status, 404);
+    assert.equal(fs.existsSync(path.join(dataDir, "frames", `${project}.jpg`)), false);
+  });
+
+  it("runs the editor browser sandboxed and without the server's environment", () => {
+    const parentOf = (pid) =>
+      Number(fs.readFileSync(`/proc/${pid}/stat`, "utf-8").split(") ")[1].split(" ")[1]);
+    const descends = (pid) => {
+      for (let at = pid; at > 1; at = parentOf(at)) {
+        if (at === process.pid) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const browsers = fs
+      .readdirSync("/proc")
+      .filter((pid) => /^\d+$/.test(pid) && Number(pid) !== process.pid)
+      .flatMap((pid) => {
+        try {
+          return descends(Number(pid))
+            ? [
+                {
+                  cmd: fs.readFileSync(`/proc/${pid}/cmdline`, "utf-8"),
+                  env: fs.readFileSync(`/proc/${pid}/environ`, "utf-8"),
+                },
+              ]
+            : [];
+        } catch {
+          return [];
+        }
+      })
+      .filter(({ cmd }) => /--user-data-dir|--type=/.test(cmd));
+    assert.ok(browsers.length > 0);
+    for (const { cmd, env } of browsers) {
+      assert.ok(!cmd.includes("--no-sandbox"), cmd);
+      assert.ok(!env.includes("FIELDCUT_KEYS") && !env.includes("OPENCODE_API_KEY"), cmd);
+    }
+  });
+
+  it("counts the story planner against the site's free model budget", async () => {
+    account.saveKey("other-user", "fal", "fake-fal-key");
+    account.setCap("other-user", 5);
+    const rate = new DatabaseSync(path.join(dataDir, "rate.db"));
+    const day = new Date().toISOString().slice(0, 10);
+    rate
+      .prepare("INSERT OR REPLACE INTO daily (bucket, id, day, used) VALUES ('llm', 'site', ?, 3000)")
+      .run(day);
+    const before = llmCalls;
+    const refused = await call(OTHER, "create_video", { idea: "an idea on a spent budget" });
+    rate.prepare("DELETE FROM daily WHERE bucket = 'llm' AND id = 'site'").run();
+    rate.close();
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /free model budget for today is used up/);
+    assert.equal(llmCalls, before);
   });
 });

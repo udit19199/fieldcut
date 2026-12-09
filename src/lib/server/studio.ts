@@ -1,7 +1,3 @@
-import { randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
-
 import type { Browser, Page } from "playwright-core";
 
 import type { StudioCommand, StudioOutcome } from "@/lib/mcp-tools";
@@ -13,7 +9,6 @@ const MAX_OPEN = 2;
 const IDLE_MS = 3_600_000;
 const START_MS = 100_000;
 const GONE = "This project is no longer open. Make a new one with create_video.";
-export const VIDEO_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
 
 export interface Bridge {
   prepare(): Promise<Opening>;
@@ -30,19 +25,6 @@ interface Studio {
 
 const studioUrl = () => process.env.STUDIO_URL ?? `http://127.0.0.1:${process.env.PORT ?? "3210"}/headless`;
 
-const exportPath = (id: string) =>
-  join(process.env.DATA_DIR?.trim() || join(process.cwd(), "data"), "studio", `${id}.mp4`);
-
-export async function saveExport(base64: string): Promise<string> {
-  const id = randomBytes(32).toString("base64url");
-  const path = exportPath(id);
-  await mkdir(join(path, ".."), { recursive: true });
-  await writeFile(path, Buffer.from(base64, "base64"));
-  return id;
-}
-
-export const readExport = async (id: string): Promise<Buffer> => await readFile(exportPath(id));
-
 type Entry = { page: Page | null; touchedAt: number };
 
 function studioPages(): Studio {
@@ -55,6 +37,8 @@ function studioPages(): Studio {
         const launched = await chromium.launch({
           executablePath: process.env.BROWSER_PATH ?? "/usr/bin/google-chrome",
           headless: true,
+          chromiumSandbox: true,
+          env: {},
           args: ["--enable-unsafe-webgpu"],
         });
         launched.on("disconnected", () => {

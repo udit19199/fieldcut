@@ -42,5 +42,4 @@ export const PARITY: Record<string, string> = {
   "api:/api/media/[media]": "get_media",
   "api:/api/projects/[project]/events": "project_history",
   "api:/api/projects/[project]/frame": "render_frame",
-  "api:/api/studio/[video]": "get_project",
 };

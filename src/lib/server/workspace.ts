@@ -1,16 +1,16 @@
 import { existsSync } from "node:fs";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 import type { Media, Opening, Replay, StoryMedia } from "@/lib/studio";
 
 import { hooksGate, llmGate } from "./gates";
 import { HttpError, parseJson } from "./http";
-import { addMedia, mediaBytes } from "./media";
+import { addMedia, mediaBytes, mediaUrl } from "./media";
 import type { Source } from "./projects";
 import { getProject, recordEvent, replaySteps, saveSource } from "./projects";
 import type { Bridge } from "./studio";
-import { saveExport, studio } from "./studio";
+import { studio } from "./studio";
 
 const dataDir = () => process.env.DATA_DIR?.trim() || join(process.cwd(), "data");
 const framePath = (project: string) => join(dataDir(), "frames", `${project}.jpg`);
@@ -19,6 +19,9 @@ export async function saveFrame(project: string, base64: string): Promise<void> 
   await mkdir(join(dataDir(), "frames"), { recursive: true });
   await writeFile(framePath(project), Buffer.from(base64, "base64"));
 }
+
+export const removeFrame = async (project: string): Promise<void> =>
+  await rm(framePath(project), { force: true });
 
 export const hasFrame = (project: string): boolean => existsSync(framePath(project));
 
@@ -44,7 +47,11 @@ export const bridge = (
 ): Bridge => ({
   prepare,
   save: async (base64) => {
-    const video_url = `${origin}/api/studio/${await saveExport(base64)}`;
+    const { id } = await addMedia(userId, Buffer.from(base64, "base64"), "video/mp4", {
+      origin: "export",
+      job: project,
+    });
+    const video_url = mediaUrl(origin, id);
     recordEvent(project, {
       actor: "Fieldcut",
       tool: "export",

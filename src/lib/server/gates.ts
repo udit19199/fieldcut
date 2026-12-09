@@ -37,9 +37,13 @@ export async function llmGate(userId: string, input: unknown) {
       throw new HttpError(400, "Without tools, this endpoint only describes video frames.");
     }
   }
-  if (body.userKey) {
-    return await complete(body);
+  if (!body.userKey) {
+    takeFreeModel(userId);
   }
+  return await complete(body);
+}
+
+export function takeFreeModel(userId: string): void {
   const user = `Daily limit of ${USER_DAILY} requests reached. Paste your own OpenCode Go key to keep going.`;
   const site = "The free model budget for today is used up. Paste your own OpenCode Go key to keep going.";
   if (!dailyAvailable("llm:user", userId, USER_DAILY)) {
@@ -54,7 +58,6 @@ export async function llmGate(userId: string, input: unknown) {
   if (!takeSiteDaily("llm", SITE_DAILY)) {
     tooMany(site);
   }
-  return await complete(body);
 }
 
 export async function hooksGate(userId: string, input: unknown) {
