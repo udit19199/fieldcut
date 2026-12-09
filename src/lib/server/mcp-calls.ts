@@ -120,8 +120,7 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
     }
     const llm = readKey(userId, "opencode");
     const spend = reserve(userId, "create_video", args.idea, MAX_STORY_USD);
-    takeDaily("create", userId, DAILY_CREATES);
-    const project = addProject(userId, args.idea, { kind: "pending" });
+    let project = "";
     const prepare = async () => {
       const plan = await planStory(args.idea, args.seconds ?? DEFAULT_SECONDS, project, llm).catch(
         (error: Error) => {
@@ -137,13 +136,19 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
       await keepStory(userId, project, story);
       return { kind: "story" as const, story, render: true, replay: [] };
     };
-    return await studio.create(project, bridge(userId, origin, project, prepare)).then(
-      (job_id) => opened(origin, project, job_id),
-      (error: Error) => {
-        refund(spend);
-        return failed(`Fieldcut could not start the video: ${error.message}`);
-      },
-    );
+    return await Promise.resolve()
+      .then(() => {
+        takeDaily("create", userId, DAILY_CREATES);
+        project = addProject(userId, args.idea, { kind: "pending" });
+        return studio.create(project, bridge(userId, origin, project, prepare));
+      })
+      .then(
+        (job_id) => opened(origin, project, job_id),
+        (error: Error) => {
+          refund(spend);
+          return failed(`Fieldcut could not start the video: ${error.message}`);
+        },
+      );
   },
   account_status: async (_args, _origin, { userId, scopes, client }) =>
     done({

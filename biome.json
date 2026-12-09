@@ -3,5 +3,12 @@
   "files": { "includes": ["src/**", "tests/**", "scripts/**", "!tests/.out"] },
   "formatter": { "indentStyle": "space", "lineWidth": 110 },
   "css": { "parser": { "tailwindDirectives": true } },
-  "linter": { "rules": { "preset": "recommended" } }
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "a11y": {
+        "noLabelWithoutControl": { "level": "error", "options": { "inputComponents": ["Checkbox"] } }
+      }
+    }
+  }
 }

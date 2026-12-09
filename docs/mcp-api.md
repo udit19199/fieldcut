@@ -28,7 +28,7 @@ Send `content-type: application/json`. A request body is at most 256,000 bytes. 
 
 - **OAuth 2.1** (MCP authorization, 2026-07-28): authorization code with PKCE `S256` only, RFC 8707 `resource=<origin>/mcp`, client registration by Client ID Metadata Document or dynamic registration (RFC 7591, public clients). Access tokens are JWTs for one hour, audience-bound to `<origin>/mcp`; `offline_access` adds rotating refresh tokens. The person signs in and approves on `/consent`.
 - **Personal API token**: made in Settings → API tokens with chosen scopes and expiry, shown once, stored as a SHA-256 hash, sent as `Bearer fc_…`.
-- **Scopes**: `fieldcut:read` (read tools, `render_frame`, ledger), `fieldcut:edit` (edits, undo, export, `apply_hook`), `fieldcut:spend` (`create_video`, `cut_hooks`). A tool outside the granted scopes returns `403` with `error="insufficient_scope"` and the missing scope.
+- **Scopes**: `fieldcut:read` (read tools, `render_frame`, ledger), `fieldcut:edit` (edits, undo, export, `cut_hooks`, `apply_hook`), `fieldcut:spend` (`create_video`, `generate_media`). `cut_hooks` never uses a saved key: it runs on the site's free hook budget. A tool outside the granted scopes returns `403` with `error="insufficient_scope"` and the missing scope.
 - **Revocation**: Settings → Connected agents and API tokens. A revoked connection or token fails on its next call.
 
 `<session>` on `/mcp/<session>` is a 43-character token minted in an editor tab. It is a bearer credential for that tab only; reset it from **Connect an agent**.

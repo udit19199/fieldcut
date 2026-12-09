@@ -1,5 +1,8 @@
 "use client";
 
+import { Checkbox, CheckboxGroup, CheckboxIndicator } from "@ui-sdk/react/checkbox";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
+import Link from "next/link";
 import type { FormEvent, ReactNode } from "react";
 import { useEffect, useState } from "react";
 
@@ -41,7 +44,18 @@ const PERMISSIONS = [
 ];
 const PROVIDERS: { provider: SavedKey["provider"]; label: string; note: string }[] = [
   { provider: "fal", label: "fal.ai", note: "Pays for images, clips and voice. Required to generate." },
-  { provider: "opencode", label: "OpenCode Go", note: "Optional. Plans videos on your own model key." },
+  {
+    provider: "opencode",
+    label: "OpenCode Go",
+    note: "Optional. Lets the video planner use your own OpenCode Go key.",
+  },
+];
+
+const EXPIRIES = [
+  { value: "30", label: "30 days" },
+  { value: "90", label: "90 days" },
+  { value: "365", label: "1 year" },
+  { value: "none", label: "No expiry" },
 ];
 
 const money = (value: number) => `$${value.toFixed(2)}`;
@@ -109,7 +123,7 @@ function Connect({ origin }: { origin: string }) {
         {commands.map(({ agent, command }) => (
           <li key={agent} className="card flex items-center gap-3 rounded-md px-3 py-2">
             <span className="text-meta text-soft w-24 shrink-0">{agent}</span>
-            <code className="text-tag text-text min-w-0 flex-1 truncate font-mono">{command}</code>
+            <code className="text-tag text-text min-w-0 flex-1 break-all font-mono">{command}</code>
             <Copy text={command} label="Copy" />
           </li>
         ))}
@@ -248,6 +262,9 @@ function Keys() {
           />
         ))}
       </ul>
+      <Link href="/settings/agents" className="text-meta text-soft self-start underline underline-offset-4">
+        Agents and tokens
+      </Link>
     </Section>
   );
 }
@@ -314,9 +331,7 @@ function SpendingSection() {
             ))}
           </tbody>
         </table>
-      ) : (
-        <p className="text-meta text-muted">Nothing spent yet.</p>
-      )}
+      ) : null}
     </Section>
   );
 }
@@ -414,7 +429,7 @@ function Tokens() {
       </p>
       {created ? (
         <div className="card flex items-center gap-3 rounded-md px-3 py-2">
-          <code className="text-tag text-text min-w-0 flex-1 truncate font-mono">{created}</code>
+          <code className="text-tag text-text min-w-0 flex-1 break-all font-mono">{created}</code>
           <Copy text={created} label="Copy" />
           <span className="text-tag text-muted">Shown once</span>
         </div>
@@ -428,21 +443,41 @@ function Tokens() {
           aria-label="Token name"
           className={field}
         />
-        <div className="flex flex-wrap gap-4">
+        <CheckboxGroup
+          name="scope"
+          aria-label="Permissions"
+          defaultValue={PERMISSIONS.map(({ scope }) => scope)}
+          className="flex flex-wrap gap-4"
+        >
           {PERMISSIONS.map(({ scope, label }) => (
             <label key={scope} className="text-meta text-soft flex items-center gap-2">
-              <input type="checkbox" name="scope" value={scope} defaultChecked />
+              <Checkbox
+                value={scope}
+                className="border-line-strong data-checked:bg-text data-checked:border-text flex size-4 items-center justify-center rounded-sm border"
+              >
+                <CheckboxIndicator className="text-bg text-tag leading-none">✓</CheckboxIndicator>
+              </Checkbox>
               {label}
             </label>
           ))}
-        </div>
+        </CheckboxGroup>
         <div className="flex items-center gap-3">
-          <select name="expiry" defaultValue="90" aria-label="Expires" className={`${field} w-40`}>
-            <option value="30">30 days</option>
-            <option value="90">90 days</option>
-            <option value="365">1 year</option>
-            <option value="none">No expiry</option>
-          </select>
+          <Select name="expiry" items={EXPIRIES} defaultValue="90">
+            <SelectTrigger aria-label="Expires" className={`${field} max-w-40 text-left`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="pop float text-text m-0 flex flex-col rounded-lg p-1">
+              {EXPIRIES.map((expiry) => (
+                <SelectItem
+                  key={expiry.value}
+                  value={expiry.value}
+                  className="text-meta text-soft data-selected:text-text data-highlighted:bg-hover data-highlighted:text-text flex h-8 cursor-default items-center rounded-sm px-2.5"
+                >
+                  {expiry.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <button
             type="submit"
             data-action="settings.token.create"
@@ -482,13 +517,23 @@ function Tokens() {
   );
 }
 
-export function SettingsView({ origin }: { origin: string }) {
+const PAGE = "mx-auto flex w-full max-w-[720px] flex-col gap-10 px-4 pt-6 pb-24 md:px-6";
+
+export function SettingsView() {
   return (
-    <div className="mx-auto flex w-full max-w-[720px] flex-col gap-10 px-4 pt-6 pb-24 md:px-6">
+    <div className={PAGE}>
       <h1 className="text-h1">Settings</h1>
-      <Connect origin={origin} />
       <Keys />
       <SpendingSection />
+    </div>
+  );
+}
+
+export function AgentsView({ origin }: { origin: string }) {
+  return (
+    <div className={PAGE}>
+      <h1 className="text-h1">Agents and tokens</h1>
+      <Connect origin={origin} />
       <Agents />
       <Tokens />
     </div>

@@ -30,6 +30,12 @@ export const auth = betterAuth({
   emailAndPassword: { enabled: true },
   disabledPaths: ["/token"],
   logger: { level: "error" },
+  rateLimit: {
+    customRules: {
+      "/oauth2/register": { window: 86_400, max: 20 },
+      "/oauth2/authorize": { window: 60, max: 30 },
+    },
+  },
   plugins: [
     jwt({ disableSettingJwtHeader: true }),
     mcp({

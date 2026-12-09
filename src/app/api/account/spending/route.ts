@@ -1,5 +1,5 @@
 import { requireSession } from "@/lib/server/auth";
-import { assertSameOrigin, handle, readJson } from "@/lib/server/http";
+import { assertOwnSite, handle, readJson } from "@/lib/server/http";
 import { capUsd, ledger, setCap, spentTodayUsd } from "@/lib/server/spend";
 
 const view = (userId: string) => ({
@@ -14,7 +14,7 @@ export const GET = handle(async (req) => {
 });
 
 export const PUT = handle(async (req) => {
-  assertSameOrigin(req);
+  assertOwnSite(req);
   const { user } = await requireSession(req);
   const body = await readJson<{ daily_cap_usd?: unknown }>(req, 1_000);
   setCap(user.id, Number(body.daily_cap_usd));

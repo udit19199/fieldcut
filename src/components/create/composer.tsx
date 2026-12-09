@@ -186,17 +186,11 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
             }}
           />
         )}
-        <Link
-          href="/settings"
-          data-action="settings.keys"
-          aria-label={
-            falKey ? "fal.ai key saved. Manage keys in Settings" : "Add your fal.ai key in Settings"
-          }
-          className={`${chip(false)} relative`}
-        >
-          <span className="hidden sm:inline">fal key</span>
-          <span aria-hidden="true" className={`size-1.5 rounded-full ${falKey ? "bg-accent" : "bg-faint"}`} />
-        </Link>
+        {falKey === false && (
+          <Link href="/settings" data-action="settings.keys" className={chip(false)}>
+            Add fal.ai key
+          </Link>
+        )}
       </div>
       <button
         type="submit"

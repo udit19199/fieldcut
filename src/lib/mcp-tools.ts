@@ -481,7 +481,7 @@ const LIBRARY_TOOLS: McpTool[] = [
 
 export const MCP_TOOLS: McpTool[] = [...PROJECT_TOOLS, ...LIBRARY_TOOLS];
 
-const SPEND_TOOLS = new Set(["create_video", "cut_hooks", "generate_media"]);
+const SPEND_TOOLS = new Set(["create_video", "generate_media"]);
 
 export const scopeOf = (tool: McpTool): "fieldcut:read" | "fieldcut:edit" | "fieldcut:spend" =>
   SPEND_TOOLS.has(tool.name)

@@ -26,7 +26,10 @@ function entries(path: string, signedIn: boolean): Entry[] {
     { key: "edit", href: "/edit", label: "edit", current: path === "/edit" },
     { key: "library", href: "/library", label: "library", current: path === "/library" },
     ...(signedIn
-      ? [{ key: "settings", href: "/settings", label: "settings", current: path === "/settings" }]
+      ? [
+          { key: "projects", href: "/projects", label: "projects", current: path.startsWith("/projects") },
+          { key: "settings", href: "/settings", label: "settings", current: path.startsWith("/settings") },
+        ]
       : []),
   ];
 }
@@ -60,38 +63,40 @@ export function TopNav({ signedIn }: { signedIn: boolean }) {
         >
           Fieldcut
         </IntentLink>
-        <div className="no-scrollbar ml-auto flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1">
-          {entries(pathname, signedIn).map((entry) => (
-            <IntentLink
-              key={entry.key}
-              href={entry.href}
-              aria-current={entry.current ? "page" : undefined}
-              className={`${LINK} ${entry.current ? "text-text" : IDLE}`}
-            >
-              {entry.current && <span aria-hidden="true" className="bg-accent size-1 rounded-full" />}
-              {entry.label}
-              {entry.key === "create" && <Pending />}
-            </IntentLink>
-          ))}
-          {signedIn ? (
-            <SignOut
-              className={`${LINK} ${IDLE} cursor-pointer data-disabled:opacity-60 data-pending:opacity-60`}
-            >
-              <span className="sm:hidden">
-                <IconSignOut />
-              </span>
-              <span className="max-sm:sr-only">sign out</span>
-            </SignOut>
-          ) : null}
-          {!(signedIn || onAuthPage) && (
-            <IntentLink href="/signin" className={`${LINK} ${IDLE}`}>
-              <span className="sm:hidden">
-                <IconSignIn />
-              </span>
-              <span className="max-sm:sr-only">sign in</span>
-            </IntentLink>
-          )}
-        </div>
+        {pathname === "/consent" ? null : (
+          <div className="no-scrollbar ml-auto flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1">
+            {entries(pathname, signedIn).map((entry) => (
+              <IntentLink
+                key={entry.key}
+                href={entry.href}
+                aria-current={entry.current ? "page" : undefined}
+                className={`${LINK} ${entry.current ? "text-text" : IDLE}`}
+              >
+                {entry.current && <span aria-hidden="true" className="bg-accent size-1 rounded-full" />}
+                {entry.label}
+                {entry.key === "create" && <Pending />}
+              </IntentLink>
+            ))}
+            {signedIn ? (
+              <SignOut
+                className={`${LINK} ${IDLE} cursor-pointer data-disabled:opacity-60 data-pending:opacity-60`}
+              >
+                <span className="sm:hidden">
+                  <IconSignOut />
+                </span>
+                <span className="max-sm:sr-only">sign out</span>
+              </SignOut>
+            ) : null}
+            {!(signedIn || onAuthPage) && (
+              <IntentLink href="/signin" className={`${LINK} ${IDLE}`}>
+                <span className="sm:hidden">
+                  <IconSignIn />
+                </span>
+                <span className="max-sm:sr-only">sign in</span>
+              </IntentLink>
+            )}
+          </div>
+        )}
       </div>
     </nav>
   );

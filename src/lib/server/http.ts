@@ -61,6 +61,13 @@ export const assertSameOrigin = (req: Request): void => {
   }
 };
 
+export const assertOwnSite = (req: Request): void => {
+  const from = req.headers.get("origin");
+  if (from === null ? req.headers.get("sec-fetch-site") !== "same-origin" : foreignOrigin(req)) {
+    throw new HttpError(403, "Origin not allowed.");
+  }
+};
+
 export const handle =
   <T>(run: (req: Request) => Promise<T>) =>
   async (req: Request): Promise<Response> => {
