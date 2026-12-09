@@ -51,23 +51,26 @@ export function ConsentView(props: Props) {
     <div className="flex min-h-[calc(100dvh-var(--nav))] items-center justify-center px-4 py-12">
       <div className="w-full max-w-[420px]">
         <header className="mb-7 text-center">
-          <h1 className="text-h1">Connect {props.client}</h1>
-          <p className="text-meta text-muted mt-2">
-            It will act for {props.account}. The name is what the client says about itself.
-          </p>
+          <h1 className="text-h1 break-words">Connect {props.client}</h1>
+          <p className="text-meta text-muted mt-2 break-words">It will act for {props.account}.</p>
         </header>
         <div className="card flex flex-col gap-4 rounded-lg p-5">
           <ul className="flex flex-col gap-2">
             {props.scopes.map((scope) => (
               <li key={scope} className="text-meta text-soft flex items-start gap-2">
-                <span aria-hidden="true" className="bg-accent mt-1.5 size-1.5 flex-none rounded-full" />
+                <span aria-hidden="true" className="bg-muted mt-1.5 size-1.5 flex-none rounded-full" />
                 {scope}
               </li>
             ))}
           </ul>
-          <p className="text-tag text-muted">
-            Sends you back to {props.redirectHost}
-            {props.clientHost ? ` · client from ${props.clientHost}` : ""}. Your API keys are never shared.
+          <p className="text-meta text-soft break-words">
+            Sends you back to <span className="text-text">{props.redirectHost}</span>
+          </p>
+          <p className="text-tag text-muted break-words">
+            {props.clientHost
+              ? `Client from ${props.clientHost}.`
+              : "Unverified client: the name is what it says about itself."}{" "}
+            Your API keys are never shared.
           </p>
           {error ? (
             <p role="alert" className="text-meta text-danger">

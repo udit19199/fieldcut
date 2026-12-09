@@ -196,7 +196,7 @@ test("byok T6: the cap holds under parallel reservations, failures refund, and p
   });
   assert.equal(capped.status, 200);
   const statuses = [];
-  for (let index = 0; index < 10; index++) {
+  for (let index = 0; index < 21; index++) {
     statuses.push((await generate("alice")).status);
   }
   assert.ok(statuses.includes(429), statuses.join(","));

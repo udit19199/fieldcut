@@ -242,6 +242,9 @@ test("mcp auth T4/T7: OAuth with DCR, PKCE and resource; codes, verifiers, redir
   assert.equal(denied.status, 403);
   assert.match(denied.headers.get("www-authenticate"), /error="insufficient_scope", scope="fieldcut:spend"/);
   assert.equal((await rpc(readOnly, "account_status")).status, 200);
+  const hooks = await rpc(readOnly, "cut_hooks", { project: "x".repeat(43), brief: "a test" });
+  assert.equal(hooks.status, 403);
+  assert.match(hooks.headers.get("www-authenticate"), /scope="fieldcut:edit"/);
 
   mock.timers.enable({ apis: ["Date"], now: Date.now() + 2 * 3_600_000 });
   try {
@@ -314,4 +317,49 @@ test("mcp auth T6: each account gets at most 120 calls a minute", async () => {
   }
   assert.equal(statuses.filter((status) => status === 200).length >= 1, true);
   assert.equal(statuses.at(-1), 429);
+});
+
+test("mcp auth T4/T6: account changes need this site's origin, tokens default to 90 days, and an account holds at most 20", async () => {
+  const cookie = await signUp("limits@example.com");
+  const bare = await app.tokens.POST(
+    new Request(`${O}/api/account/tokens`, {
+      method: "POST",
+      headers: { "content-type": "application/json", cookie },
+      body: JSON.stringify({ name: "no origin", scopes: ["fieldcut:read"] }),
+    }),
+  );
+  assert.equal(bare.status, 403);
+  const foreign = await app.tokens.POST(
+    new Request(`${O}/api/account/tokens`, {
+      method: "POST",
+      headers: { ...json, origin: "https://evil.example", cookie },
+      body: JSON.stringify({ name: "foreign", scopes: ["fieldcut:read"] }),
+    }),
+  );
+  assert.equal(foreign.status, 403);
+  const fetched = await app.tokens.POST(
+    new Request(`${O}/api/account/tokens`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "sec-fetch-site": "same-origin", cookie },
+      body: JSON.stringify({ name: "default expiry", scopes: ["fieldcut:read"] }),
+    }),
+  );
+  assert.equal(fetched.status, 200);
+  const [first] = (await fetched.json()).tokens;
+  const days = (Date.parse(first.expires_at) - Date.now()) / 86_400_000;
+  assert.ok(days > 89 && days <= 90, String(days));
+
+  for (let index = 1; index < 20; index++) {
+    const made = await site(app.tokens.POST, "POST", "/api/account/tokens", cookie, {
+      name: `token ${index}`,
+      scopes: ["fieldcut:read"],
+    });
+    assert.equal(made.status, 200);
+  }
+  const over = await site(app.tokens.POST, "POST", "/api/account/tokens", cookie, {
+    name: "one too many",
+    scopes: ["fieldcut:read"],
+  });
+  assert.equal(over.status, 400);
+  assert.match((await over.json()).error, /at most 20 tokens/);
 });

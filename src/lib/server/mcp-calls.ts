@@ -82,29 +82,32 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
     }
     const llm = readKey(userId, "opencode");
     const spend = reserve(userId, "create_video", args.idea, MAX_STORY_USD);
-    takeDaily("create", userId, DAILY_CREATES);
-    const project = addProject(userId, args.idea);
-    return await studio
-      .create(project, {
-        prepare: async () => {
-          const plan = await planStory(args.idea, args.seconds ?? DEFAULT_SECONDS, project, llm).catch(
-            (error: Error) => {
-              refund(spend);
-              throw error;
-            },
-          );
-          return await renderStory(plan, fal).then(
-            (media) => {
-              settle(spend, media.falCostUsd);
-              return media;
-            },
-            (error: Error) => {
-              settle(spend, storyCostUsd(plan));
-              throw error;
-            },
-          );
-        },
-        save: async (video) => `${origin}/api/studio/${await saveExport(video)}`,
+    let project = "";
+    return await Promise.resolve()
+      .then(() => {
+        takeDaily("create", userId, DAILY_CREATES);
+        project = addProject(userId, args.idea);
+        return studio.create(project, {
+          prepare: async () => {
+            const plan = await planStory(args.idea, args.seconds ?? DEFAULT_SECONDS, project, llm).catch(
+              (error: Error) => {
+                refund(spend);
+                throw error;
+              },
+            );
+            return await renderStory(plan, fal).then(
+              (media) => {
+                settle(spend, media.falCostUsd);
+                return media;
+              },
+              (error: Error) => {
+                settle(spend, storyCostUsd(plan));
+                throw error;
+              },
+            );
+          },
+          save: async (video) => `${origin}/api/studio/${await saveExport(video)}`,
+        });
       })
       .then(
         (job_id) =>

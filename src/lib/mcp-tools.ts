@@ -309,7 +309,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
 ];
 
-const SPEND_TOOLS = new Set(["create_video", "cut_hooks"]);
+const SPEND_TOOLS = new Set(["create_video"]);
 
 export const scopeOf = (tool: McpTool): "fieldcut:read" | "fieldcut:edit" | "fieldcut:spend" =>
   SPEND_TOOLS.has(tool.name)

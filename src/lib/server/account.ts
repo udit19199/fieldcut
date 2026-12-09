@@ -17,6 +17,7 @@ export type TokenView = {
 export type AgentView = { client_id: string; name: string; scopes: string[]; connected_at: string };
 
 const EXPIRY_DAYS = [30, 90, 365];
+const MAX_TOKENS = 20;
 
 const consents = authDb.prepare(
   "SELECT k.clientId AS client_id, COALESCE(c.name, 'MCP client') AS name, k.scopes AS scopes, k.createdAt AS connected_at FROM oauthConsent AS k LEFT JOIN oauthClient AS c ON c.clientId = k.clientId WHERE k.userId = ? ORDER BY k.createdAt DESC",
@@ -65,6 +66,14 @@ export async function createToken(
   }
   if (expires_days !== null && !EXPIRY_DAYS.includes(Number(expires_days))) {
     throw new HttpError(400, "Pick an expiry of 30, 90 or 365 days, or none.");
+  }
+  const { held } = authDb
+    .prepare("SELECT count(*) AS held FROM apikey WHERE referenceId = ?")
+    .get(userId) as {
+    held: number;
+  };
+  if (held >= MAX_TOKENS) {
+    throw new HttpError(400, `An account holds at most ${MAX_TOKENS} tokens. Revoke one first.`);
   }
   const key = await auth.api.createApiKey({
     body: {
