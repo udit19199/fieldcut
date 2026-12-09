@@ -90,7 +90,7 @@ export function KeyRow({
   note,
   saved,
   put,
-  className = "card rounded-md px-3 py-3",
+  className = "card rounded-lg px-3 py-3",
 }: (typeof PROVIDERS)[number] & {
   saved: SavedKey | undefined;
   put: (keys: SavedKey[]) => void;
@@ -272,7 +272,7 @@ function Agents({ initial }: { initial: AgentView[] }) {
       {agents.length ? (
         <ul className="flex flex-col gap-2">
           {agents.map((agent) => (
-            <li key={agent.client_id} className="card flex items-center gap-3 rounded-md px-3 py-2">
+            <li key={agent.client_id} className="card flex items-center gap-3 rounded-lg px-3 py-2">
               <div className="min-w-0 flex-1">
                 <p className="text-meta text-text">{agent.name}</p>
                 <p className="text-tag text-muted">
@@ -331,7 +331,7 @@ function Tokens({ initial }: { initial: TokenView[] }) {
         For agents that cannot sign in through the browser. Send it as Authorization: Bearer.
       </p>
       {created ? <CopyLine name="New token, shown once" text={created} /> : null}
-      <form onSubmit={create} className="card flex flex-col gap-3 rounded-md px-3 py-3">
+      <form onSubmit={create} className="card flex flex-col gap-3 rounded-lg px-3 py-3">
         <input
           name="name"
           required

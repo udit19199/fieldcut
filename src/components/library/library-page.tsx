@@ -4,11 +4,12 @@ import { useState } from "react";
 
 import { IntentLink } from "@/components/shell/intent-link";
 import { DropBox, Files, PageDrop, PickFiles } from "@/components/ui/drop-zone";
+import { Picture } from "@/components/ui/picture";
 import { clipFromFile, saveClip } from "@/lib/library";
 
 import { addClip } from "../create/use-generation";
 import { Feed, useLibrary } from "../media/feed";
-import { button } from "../ui";
+import { button, FRAME, tag } from "../ui";
 
 export default function LibraryPage() {
   const clips = useLibrary();
@@ -68,14 +69,13 @@ export default function LibraryPage() {
             label="Choose a video or an image"
             className="card hover:border-line-strong group-data-dragging/files:border-line-strong group-data-dragging/files:bg-raised flex min-h-[min(560px,calc(100dvh-var(--nav)-180px))] flex-col items-center justify-center gap-5 rounded-lg px-6 text-center"
           >
-            <span className="text-h2 pointer-coarse:hidden">Drop a video here</span>
-            <span className="text-h2 hidden pointer-coarse:inline">No clips yet</span>
-            <span className="flex flex-col items-center gap-2 sm:flex-row">
-              <span className={button("primary", "sm")}>Choose a file</span>
-              <IntentLink href="/edit?sample=car-fragrance" className={`${button("ghost", "sm")} relative`}>
-                Try the sample advert
-              </IntentLink>
-            </span>
+            <IntentLink href="/edit?sample=car-fragrance" className={`${FRAME} press-soft max-w-80`}>
+              <Picture src="/samples/car-fragrance.jpg" alt="" sizes="320px" eager className="object-cover" />
+              <span className={`absolute bottom-2 left-2 ${tag()}`}>Try the sample advert</span>
+            </IntentLink>
+            <span className="text-meta text-muted pointer-coarse:hidden">Drop a video here</span>
+            <span className="text-meta text-muted hidden pointer-coarse:inline">No clips yet</span>
+            <span className={button("primary", "sm")}>Choose a file</span>
           </DropBox>
         }
       />

@@ -80,7 +80,7 @@ export type StudioCommand = TabCall & { id: string; client: string };
 
 export type StudioOutcome =
   | { ok: true; result: JsonObject; image?: { data: string; mimeType: string } }
-  | { ok: false; error: string };
+  | { ok: false; error: string; say?: string };
 
 export type JobView = {
   job_id: string;

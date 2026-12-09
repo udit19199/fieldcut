@@ -3,7 +3,7 @@ type Size = "md" | "sm" | "xs";
 
 const VARIANTS: Record<Variant, string> = {
   primary:
-    "border-transparent bg-accent text-accent-ink hover:bg-[#d6fa80] disabled:border-line disabled:bg-raised disabled:text-text disabled:hover:bg-raised",
+    "border-transparent bg-accent text-accent-ink hover:bg-accent/90 disabled:border-line disabled:bg-raised disabled:text-text disabled:hover:bg-raised",
   secondary: "border-line bg-raised text-text hover:border-line-strong hover:bg-hover",
   ghost: "border-transparent text-muted hover:bg-hover hover:text-text",
 };
@@ -26,7 +26,7 @@ export function chip(selected: boolean): string {
 }
 
 export const field =
-  "w-full rounded-md border border-line bg-raised px-3 py-2.5 text-field text-text placeholder:text-faint hover:border-line-strong focus-visible:outline-offset-0 md:text-body";
+  "w-full rounded-media border border-line bg-raised px-3 py-2.5 text-field text-text placeholder:text-placeholder hover:border-line-strong focus-visible:outline-offset-0 md:text-body";
 
 export const kbd =
   "inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-line bg-raised px-1 text-tag text-muted";
@@ -34,7 +34,7 @@ export const kbd =
 export const heading =
   "flex items-center gap-3 text-meta font-medium text-text after:h-px after:flex-1 after:bg-line-soft";
 
-export const FRAME = "media-frame relative block aspect-video w-full overflow-hidden rounded-lg bg-raised";
+export const FRAME = "media-frame relative block aspect-video w-full overflow-hidden rounded-media bg-raised";
 
 export function tag(strong = false): string {
   const tone = strong ? "border-transparent bg-text text-bg" : "border-line bg-bg/85 text-soft";

@@ -2,7 +2,7 @@ import { del, entries, set } from "idb-keyval";
 
 import type { Clip, FalStatusResponse, FalSubmitRequest, FalSubmitResponse } from "@/lib/contract";
 import { clipFromFile, listClips, removeClip, saveClip } from "@/lib/library";
-import { createStore, useClock } from "@/lib/store";
+import { createStore } from "@/lib/store";
 
 import { toast } from "../shell/toasts";
 import { plainError } from "./fal-error";
@@ -253,8 +253,4 @@ async function resumeJobs() {
 
 if (typeof window !== "undefined") {
   resumeJobs();
-}
-
-export function useElapsed(since: number, active: boolean): number {
-  return Math.max(0, Math.floor((useClock(1000, active) - since) / 1000));
 }

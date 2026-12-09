@@ -121,7 +121,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
               {error}
             </p>
           ) : null}
-          <button type="submit" disabled={pending} className={`${button("primary")} mt-1 w-full`}>
+          <button type="submit" disabled={pending} className={`${button("primary", "sm")} mt-1 w-full`}>
             {pending ? <span aria-hidden="true" className="spinner size-4" /> : null}
             {pending ? copy.busy : copy.action}
           </button>

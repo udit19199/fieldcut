@@ -93,7 +93,7 @@ export function EmptyEditor({
                   onClick={() => {
                     onOpen(clip);
                   }}
-                  className="press-soft media-frame bg-raised hover:border-line-strong relative block aspect-video w-full overflow-hidden rounded-md"
+                  className="press-soft media-frame bg-raised hover:border-line-strong relative block aspect-video w-full overflow-hidden rounded-media"
                 >
                   {clip.posterUrl && (
                     <Picture src={clip.posterUrl} alt="" sizes="160px" className="object-cover" />

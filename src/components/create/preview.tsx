@@ -3,12 +3,11 @@
 import { useRouter } from "next/navigation";
 
 import { IconX } from "@/components/ui/icons";
-import { formatDuration } from "@/lib/format";
 
 import { CardGridItem } from "../media/card-grid-parts";
 import { button, FRAME, tag } from "../ui";
 import type { Job, JobPhase } from "./use-generation";
-import { dismissJob, isActive, retryJob, useElapsed } from "./use-generation";
+import { dismissJob, isActive, retryJob } from "./use-generation";
 
 const PHASE_TEXT: Record<JobPhase, string> = {
   submitting: "Sending",
@@ -26,11 +25,9 @@ function Placeholder({ aspect }: { aspect: string }) {
   return (
     <div className="absolute inset-0 flex items-center justify-center p-2">
       <div
-        className={`pending border-line relative flex max-h-full max-w-full items-center justify-center rounded-sm border ${wide ? "w-full" : "h-full"}`}
+        className={`pending media-frame relative max-h-full max-w-full rounded-media ${wide ? "w-full" : "h-full"}`}
         style={{ aspectRatio: `${width} / ${height}` }}
-      >
-        <span className="text-tag text-muted whitespace-nowrap">{aspect}</span>
-      </div>
+      />
     </div>
   );
 }
@@ -39,9 +36,7 @@ export function PendingTile({ job }: { job: Job }) {
   const router = useRouter();
   const capped = job.error?.includes("daily spend cap") ?? false;
   const active = isActive(job);
-  const elapsed = useElapsed(job.startedAt, active);
   const { input } = job.request;
-  const firstLine = input.prompt.split("\n")[0] ?? input.prompt;
 
   return (
     <article className="enter flex flex-col gap-3" aria-busy={active}>
@@ -53,7 +48,6 @@ export function PendingTile({ job }: { job: Job }) {
               <span className="spinner size-2.5" />
               {PHASE_TEXT[job.phase]}
             </span>
-            <span className={`absolute right-3 bottom-3 ${tag()}`}>{formatDuration(elapsed)}</span>
             <span className="indeterminate absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" />
             <CardGridItem
               value={`${job.id}:cancel`}
@@ -108,9 +102,6 @@ export function PendingTile({ job }: { job: Job }) {
           </div>
         )}
       </div>
-      <h3 className="text-meta truncate" title={input.prompt}>
-        {firstLine}
-      </h3>
     </article>
   );
 }

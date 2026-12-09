@@ -7,7 +7,7 @@ import type { EditSession } from "@/lib/session";
 
 import { ChatPanel } from "./chat-panel";
 import type { Tab } from "./tabs";
-import { preloadAssistant, TABS } from "./tabs";
+import { preloadAssistant, TAB, TABS } from "./tabs";
 
 const HookLab = lazy(async () => await import("./hook-lab").then((module) => ({ default: module.HookLab })));
 const ExportPanel = lazy(
@@ -70,12 +70,7 @@ export function Assistant({
           className="flex gap-1 self-stretch"
         >
           {TABS.map((item) => (
-            <TabsTab
-              key={item.id}
-              value={item.id}
-              data-command={`tab-${item.id}`}
-              className="press text-meta text-muted hover:text-text data-selected:text-text data-selected:after:bg-accent relative flex h-10 items-center px-2.5 after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full after:bg-transparent"
-            >
+            <TabsTab key={item.id} value={item.id} data-command={`tab-${item.id}`} className={TAB}>
               {item.label}
               {((item.id === "hooks" && labRunning) || (item.id === "export" && exporting)) && (
                 <span aria-hidden="true" className="bg-text absolute top-2 right-1 size-1.5 rounded-full" />

@@ -14,7 +14,7 @@ import { useStore } from "@/lib/store";
 
 import { button, chip } from "../ui";
 import type { Option } from "./chip-group";
-import { ChipMenu } from "./chip-group";
+import { ChipMenu, ChipPopover } from "./chip-group";
 import type { Settings } from "./settings";
 import { resolve, settings } from "./settings";
 import type { StartImage as StartImageView } from "./start-image";
@@ -85,7 +85,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   return (
     <form
       aria-label="Generate"
-      className="glass has-[textarea:focus-visible]:outline-accent grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2"
+      className="glass has-[textarea:focus-visible]:outline-line-strong grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2"
       onSubmit={(event) => {
         event.preventDefault();
         submit();
@@ -111,7 +111,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
         }}
         placeholder={isImage ? "Describe the image…" : "Describe the shot…"}
         aria-invalid={problem !== null && !input.prompt}
-        className="text-field text-text placeholder:text-faint md:text-body col-span-2 row-start-1 field-sizing-content max-h-36 min-h-12 w-full resize-none bg-transparent px-2 pt-2 pb-1 outline-none [mask-image:linear-gradient(to_bottom,transparent,black_8px)]"
+        className="text-field text-text placeholder:text-placeholder md:text-[14px] md:leading-[22px] col-span-2 row-start-1 field-sizing-content max-h-36 min-h-12 w-full resize-none bg-transparent px-2 pt-2 pb-1 outline-none [mask-image:linear-gradient(to_bottom,transparent,black_8px)]"
       />
       <p
         aria-live="polite"
@@ -119,17 +119,84 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
       >
         {problem}
       </p>
-      <div className="fade-x no-scrollbar col-start-1 row-start-3 -m-1 flex min-w-0 items-center gap-1.5 overflow-x-auto p-1 md:flex-wrap md:overflow-visible">
-        <ChipMenu
-          label="Model"
-          display={MODEL_OPTIONS.find((option) => option.value === model.id)?.label ?? model.label}
-          options={MODEL_OPTIONS}
-          value={model.id}
-          onChange={(modelId) => {
-            update({ modelId });
-          }}
-          width="w-60"
-        />
+      <div className="col-start-1 row-start-3 flex min-w-0 items-center gap-1.5">
+        <ChipPopover
+          label="Video settings"
+          title="Video settings"
+          triggerClass={`${chip(false)} min-w-0`}
+          trigger={
+            <span className="truncate">
+              {[model.label, isImage ? null : `${input.durationS}s`, input.aspect]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          }
+        >
+          <div className="flex w-72 flex-wrap gap-1.5">
+            <ChipMenu
+              label="Model"
+              display={MODEL_OPTIONS.find((option) => option.value === model.id)?.label ?? model.label}
+              options={MODEL_OPTIONS}
+              value={model.id}
+              onChange={(modelId) => {
+                update({ modelId });
+              }}
+              width="w-60"
+            />
+            {!isImage && (
+              <ChipMenu
+                label="Duration"
+                display={`${input.durationS}s`}
+                options={model.durations.map((seconds) => ({
+                  value: seconds,
+                  label: seconds === 1 ? "1 second" : `${seconds} seconds`,
+                }))}
+                value={input.durationS}
+                onChange={(durationS) => {
+                  update({ durationS });
+                }}
+                width="w-36"
+              />
+            )}
+            <ChipMenu
+              label="Aspect"
+              display={input.aspect}
+              options={model.aspects.map((aspect) => ({ value: aspect, label: aspect }))}
+              value={input.aspect}
+              onChange={(aspect) => {
+                update({ aspect });
+              }}
+              width="w-32"
+            />
+            {model.resolutions.length > 1 && (
+              <ChipMenu
+                label="Resolution"
+                display={input.resolution}
+                options={model.resolutions.map((resolution) => ({ value: resolution, label: resolution }))}
+                value={input.resolution}
+                onChange={(resolution) => {
+                  update({ resolution });
+                }}
+                width="w-32"
+              />
+            )}
+            {!isImage && (
+              <ChipMenu
+                label="Camera move"
+                display={preset?.label ?? "Camera"}
+                options={[
+                  { value: "", label: "No camera move" },
+                  ...CAMERA_PRESETS.map((entry) => ({ value: entry.id, label: entry.label })),
+                ]}
+                value={preset?.id ?? ""}
+                onChange={(id) => {
+                  const next = CAMERA_PRESETS.find((entry) => entry.id === id) ?? null;
+                  update({ prompt: withPreset(value.prompt, preset, next), presetId: next?.id ?? null });
+                }}
+              />
+            )}
+          </div>
+        </ChipPopover>
         {model.kind === "image-to-video" && (
           <StartImage
             image={image}
@@ -138,58 +205,6 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
             setOpen={(open) => {
               setProblem(null);
               setPicking(open);
-            }}
-          />
-        )}
-        {!isImage && (
-          <ChipMenu
-            label="Duration"
-            display={`${input.durationS}s`}
-            options={model.durations.map((seconds) => ({
-              value: seconds,
-              label: seconds === 1 ? "1 second" : `${seconds} seconds`,
-            }))}
-            value={input.durationS}
-            onChange={(durationS) => {
-              update({ durationS });
-            }}
-            width="w-36"
-          />
-        )}
-        <ChipMenu
-          label="Aspect"
-          display={input.aspect}
-          options={model.aspects.map((aspect) => ({ value: aspect, label: aspect }))}
-          value={input.aspect}
-          onChange={(aspect) => {
-            update({ aspect });
-          }}
-          width="w-32"
-        />
-        {model.resolutions.length > 1 && (
-          <ChipMenu
-            label="Resolution"
-            display={input.resolution}
-            options={model.resolutions.map((resolution) => ({ value: resolution, label: resolution }))}
-            value={input.resolution}
-            onChange={(resolution) => {
-              update({ resolution });
-            }}
-            width="w-32"
-          />
-        )}
-        {!isImage && (
-          <ChipMenu
-            label="Camera move"
-            display={preset?.label ?? "Camera"}
-            options={[
-              { value: "", label: "No camera move" },
-              ...CAMERA_PRESETS.map((entry) => ({ value: entry.id, label: entry.label })),
-            ]}
-            value={preset?.id ?? ""}
-            onChange={(id) => {
-              const next = CAMERA_PRESETS.find((entry) => entry.id === id) ?? null;
-              update({ prompt: withPreset(value.prompt, preset, next), presetId: next?.id ?? null });
             }}
           />
         )}

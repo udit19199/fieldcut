@@ -41,7 +41,7 @@ Rules distilled from Udit's reviews. Each rule is strict; the why lets you exten
 ## Landing page
 - Never a hero that is a headline plus a text box: it reads like a newsletter sign-up. The first screen shows the product working.
 - Dark mode only. Flat illustration, no gradients, no real photos, no laptop or phone mock-ups, no framed column lines.
-- Angular: radii 4px or less, tight padding.
+- Radii follow the landing, app-wide: 4px tags and chips, 6px controls, 8px media and inputs, 10px panels, 16px the window; tight padding. The landing wins where this skill disagrees with it.
 - Story: generate several options, pick one, then iterate by asking in words with the editor window there too. Edits shown must be real editor tools (trim, speed, zoom, grade, text, fade, aspect).
 - Examples are what people really make with AI (social posts, explainers), positioned for exploring ideas; never promise features that do not exist yet.
 - Motion follows the scroll, not autoplay; nothing pre-filled that sits idle waiting.
