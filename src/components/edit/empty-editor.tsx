@@ -54,7 +54,7 @@ export function EmptyEditor({
         <button
           type="button"
           onClick={onSample}
-          className="press-soft card hover:border-line-strong flex flex-col gap-1 overflow-hidden rounded-md p-1 text-left"
+          className="press-soft card hover:border-line-strong flex flex-col gap-1 overflow-hidden rounded-lg p-1 text-left"
         >
           <span className="media-frame bg-raised relative block aspect-video overflow-hidden rounded-sm">
             <Picture src="/samples/car-fragrance.jpg" alt="" sizes="320px" eager className="object-cover" />
@@ -66,7 +66,7 @@ export function EmptyEditor({
         <Files accept="video/*" onFiles={open} className="contents">
           <DropBox
             label="Choose a video"
-            className="border-line text-meta text-soft hover:border-line-strong hover:bg-surface data-dragging:border-line-strong data-dragging:bg-raised flex h-32 flex-col items-center justify-center gap-2 rounded-md border border-dashed px-6 text-center sm:h-auto"
+            className="border-line text-meta text-soft hover:border-line-strong hover:bg-surface data-dragging:border-line-strong data-dragging:bg-raised flex h-32 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 text-center sm:h-auto"
           >
             <span className="pointer-coarse:hidden">Drop a video</span>
             <span className="hidden pointer-coarse:inline">Choose a video</span>
@@ -93,7 +93,7 @@ export function EmptyEditor({
                   onClick={() => {
                     onOpen(clip);
                   }}
-                  className="press-soft media-frame bg-raised hover:border-line-strong relative block aspect-video w-full overflow-hidden rounded-md"
+                  className="press-soft media-frame bg-raised hover:border-line-strong relative block aspect-video w-full overflow-hidden rounded-media"
                 >
                   {clip.posterUrl && (
                     <Picture src={clip.posterUrl} alt="" sizes="160px" className="object-cover" />

@@ -119,7 +119,7 @@ function KeyRow({
     );
   }
   return (
-    <li className="card flex flex-col gap-2 rounded-md px-3 py-3">
+    <li className="card flex flex-col gap-2 rounded-lg px-3 py-3">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-meta text-text font-medium">{label}</p>
@@ -267,7 +267,7 @@ function Agents({ initial }: { initial: AgentView[] }) {
       {agents.length ? (
         <ul className="flex flex-col gap-2">
           {agents.map((agent) => (
-            <li key={agent.client_id} className="card flex items-center gap-3 rounded-md px-3 py-2">
+            <li key={agent.client_id} className="card flex items-center gap-3 rounded-lg px-3 py-2">
               <div className="min-w-0 flex-1">
                 <p className="text-meta text-text">{agent.name}</p>
                 <p className="text-tag text-muted">
@@ -326,7 +326,7 @@ function Tokens({ initial }: { initial: TokenView[] }) {
         For agents that cannot sign in through the browser. Send it as Authorization: Bearer.
       </p>
       {created ? <CopyLine name="New token, shown once" text={created} /> : null}
-      <form onSubmit={create} className="card flex flex-col gap-3 rounded-md px-3 py-3">
+      <form onSubmit={create} className="card flex flex-col gap-3 rounded-lg px-3 py-3">
         <input
           name="name"
           required
@@ -364,7 +364,7 @@ function Tokens({ initial }: { initial: TokenView[] }) {
                 <IconChevron />
               </span>
             </SelectTrigger>
-            <SelectContent className="pop float text-text m-0 flex flex-col rounded-md p-1">
+            <SelectContent className="pop float text-text m-0 flex flex-col rounded-lg p-1">
               {EXPIRIES.map((expiry) => (
                 <SelectItem
                   key={expiry.value}

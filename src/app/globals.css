@@ -26,12 +26,14 @@
   --color-line: #2d2b28;
   --color-line-soft: #211f1d;
   --color-line-strong: #4a4642;
-  --color-text: #fff;
+  --color-text: #f5f3ef;
   --color-soft: #c9c5be;
   --color-muted: #9b968e;
+  --color-nav: #8c8c8c;
+  --color-placeholder: #858585;
   --color-faint: #6f6a62;
   --color-accent: #d1fe17;
-  --color-accent-ink: #000;
+  --color-accent-ink: #0a0908;
   --color-danger: #f5f3ef;
   --color-success: #d1fe17;
   --font-sans:
@@ -49,16 +51,19 @@
   --text-h2: 20px;
   --text-h2--line-height: 28px;
   --text-h2--font-weight: 500;
-  --text-h1: 32px;
-  --text-h1--line-height: 36px;
-  --text-h1--letter-spacing: -0.035em;
+  --text-h1: 28px;
+  --text-h1--line-height: 34px;
+  --text-h1--letter-spacing: -0.02em;
   --text-h1--font-weight: 500;
   --text-field: 16px;
   --text-field--line-height: 22px;
 
   --radius-*: initial;
-  --radius-sm: 2px;
-  --radius-md: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-media: 8px;
+  --radius-lg: 10px;
+  --radius-window: 16px;
 }
 
 :root {
@@ -157,7 +162,7 @@
 
 @utility card {
   background: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-soft);
 }
 
 @utility float {
@@ -168,7 +173,7 @@
 
 @utility glass {
   background: var(--color-surface);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--color-line-soft);
   box-shadow: var(--shadow-float);
 }
 

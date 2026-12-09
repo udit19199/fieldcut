@@ -35,7 +35,7 @@ export default async function ProjectsPage() {
               <Link
                 href={`/projects/${project.id}`}
                 data-action="projects.open"
-                className="card press hover:border-line-strong flex items-center gap-3 rounded-md p-2"
+                className="card press hover:border-line-strong flex items-center gap-3 rounded-lg p-2"
               >
                 <span className="bg-raised relative aspect-video w-24 shrink-0 overflow-hidden rounded-sm">
                   {hasFrame(project.id) ? (

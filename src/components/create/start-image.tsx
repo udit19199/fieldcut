@@ -88,7 +88,7 @@ export function StartImage({
         <Files
           accept="image/*"
           onFiles={upload}
-          className="float flex w-[min(92vw,600px)] flex-col gap-4 rounded-md p-4"
+          className="float flex w-[min(92vw,600px)] flex-col gap-4 rounded-lg p-4"
         >
           <div className="flex items-center justify-between gap-3">
             <button

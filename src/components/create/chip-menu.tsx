@@ -57,7 +57,7 @@ export default function ChipMenuView({
         align="start"
         sideOffset={8}
         collisionPadding={12}
-        className={`pop float text-text m-0 flex max-h-[min(50dvh,var(--available-height))] flex-col overflow-y-auto rounded-md p-1 ${width}`}
+        className={`pop float text-text m-0 flex max-h-[min(50dvh,var(--available-height))] flex-col overflow-y-auto rounded-lg p-1 ${width}`}
       >
         {groupsOf(options).map((group) => (
           <MenuRadioGroup

@@ -113,7 +113,7 @@ function VariantCard({
   return (
     <Collapsible
       render={<article />}
-      className={`card flex flex-col gap-1 rounded-md p-1 ${top ? "border-line-strong" : ""}`}
+      className={`card flex flex-col gap-1 rounded-lg p-1 ${top ? "border-line-strong" : ""}`}
     >
       <div className="flex gap-3">
         <Preview variant={variant} />
@@ -182,7 +182,7 @@ function Lanes() {
   return (
     <ul className="flex flex-col gap-2" aria-hidden="true">
       {["A", "B", "C"].map((name) => (
-        <li key={name} className="card flex gap-3 rounded-md p-1">
+        <li key={name} className="card flex gap-3 rounded-lg p-1">
           <div className="shimmer aspect-video w-[48%] shrink-0 rounded-sm" />
           <div className="flex min-w-0 flex-1 flex-col gap-2 py-1 pr-2">
             <div className="flex h-5 items-center justify-between gap-2">
@@ -261,7 +261,7 @@ function RankLine({ rankedBy, rationale }: { rankedBy: EditSession["rankedBy"]; 
     return null;
   }
   return (
-    <div className="border-danger/40 flex flex-col gap-1 rounded-md border px-3 py-2.5">
+    <div className="border-danger/40 flex flex-col gap-1 rounded-lg border px-3 py-2.5">
       <p className="text-meta text-danger font-medium">Not ranked</p>
       <p className="text-tag text-muted break-words">{rationale}</p>
     </div>

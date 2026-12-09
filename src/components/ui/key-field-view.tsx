@@ -18,7 +18,7 @@ export default function KeyFieldView({ label, description, placeholder, value, o
         <PasswordInputControl
           placeholder={placeholder}
           spellCheck={false}
-          className="text-field text-text placeholder:text-faint md:text-body h-full min-w-0 flex-1 bg-transparent px-3 outline-none"
+          className="text-field text-text placeholder:text-placeholder md:text-body h-full min-w-0 flex-1 bg-transparent px-3 outline-none"
         />
         <PasswordInputToggle
           aria-label="Show the key"

@@ -42,7 +42,7 @@ export function ExportPanel({ session }: { session: EditSession }) {
       {session.clip === null ? (
         <p className="text-meta text-muted m-auto text-center">Open a clip to export it as an MP4.</p>
       ) : exporting ? (
-        <div className="card flex flex-col gap-3 rounded-md p-4">
+        <div className="card flex flex-col gap-3 rounded-lg p-4">
           <div className="flex items-baseline justify-between">
             <p className="text-meta font-medium">Rendering MP4</p>
             <p className="text-meta text-muted tnum">
@@ -89,7 +89,7 @@ export function ExportPanel({ session }: { session: EditSession }) {
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <dl className="card divide-line-soft grid grid-cols-4 divide-x rounded-md py-3">
+          <dl className="card divide-line-soft grid grid-cols-4 divide-x rounded-lg py-3">
             {facts.map(([name, value]) => (
               <div key={name} className="flex min-w-0 flex-col gap-1 px-3">
                 <dt className="text-tag text-muted">{name}</dt>

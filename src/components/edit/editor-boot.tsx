@@ -81,7 +81,7 @@ export function BootCard({
   const at = ORDER.indexOf(boot.phase);
   if (boot.phase === "failed") {
     return (
-      <div className="float relative flex w-[min(420px,calc(100%-32px))] flex-col gap-3 rounded-md p-5">
+      <div className="float relative flex w-[min(420px,calc(100%-32px))] flex-col gap-3 rounded-lg p-5">
         <p className="text-danger font-medium">FilmCraft did not start</p>
         <p className="text-tag text-muted line-clamp-4 break-words">{boot.error}</p>
         <p className="text-tag text-muted">It needs WebGPU or WebGL2. Recent Chrome, Edge or Safari work.</p>
@@ -100,7 +100,7 @@ export function BootCard({
   return (
     <div
       role="status"
-      className="float relative flex w-[min(380px,calc(100%-32px))] flex-col gap-3.5 rounded-md p-5"
+      className="float relative flex w-[min(380px,calc(100%-32px))] flex-col gap-3.5 rounded-lg p-5"
     >
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-meta font-medium">{opening ? `Opening ${opening}` : "Starting the editor"}</p>

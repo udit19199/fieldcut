@@ -44,7 +44,7 @@ export function retryText(items: ChatItem[], index: number): string | null {
 
 function Plan({ entries, ticked, running }: { entries: string[]; ticked: number; running: boolean }) {
   return (
-    <div className="enter border-line rounded-md border p-3">
+    <div className="enter border-line rounded-lg border p-3">
       <p className="text-tag text-muted mb-2 flex items-center justify-between">
         Plan
         <span className="tnum">
@@ -94,7 +94,7 @@ export const Item = memo(
     switch (item.kind) {
       case "user": {
         return (
-          <p className="enter border-line bg-raised ml-auto max-w-[85%] rounded-md border px-3 py-2 break-words">
+          <p className="enter border-line bg-raised ml-auto max-w-[85%] rounded-lg border px-3 py-2 break-words">
             {item.text}
           </p>
         );
@@ -125,7 +125,7 @@ export const Item = memo(
       }
       case "error": {
         return (
-          <div className="enter border-danger/40 flex flex-col gap-2 rounded-md border px-3 py-2.5">
+          <div className="enter border-danger/40 flex flex-col gap-2 rounded-lg border px-3 py-2.5">
             <p className="text-meta text-danger flex gap-2 break-words">
               <span className="mt-px">
                 <IconX />

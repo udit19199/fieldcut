@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation";
 
-import { Logo } from "@/components/ui/icons";
+import { IconArrowUpRight, Logo } from "@/components/ui/icons";
 import { useStore } from "@/lib/store";
 
 import { isActive, jobs } from "../create/use-generation";
@@ -17,7 +17,7 @@ interface Entry {
 }
 
 const LINK =
-  "press flex min-h-11 shrink-0 items-center gap-1 whitespace-nowrap px-0.5 text-[14px] select-none hover:text-text";
+  "press flex min-h-11 shrink-0 items-center gap-0.5 whitespace-nowrap px-0.5 text-[14px] select-none hover:text-white";
 
 function entries(path: string, signedIn: boolean): Entry[] {
   return [
@@ -47,7 +47,6 @@ export function TopNav({ signedIn }: { signedIn: boolean }) {
   if (pathname === "/") {
     return null;
   }
-  const onAuthPage = pathname === "/signin" || pathname === "/signup";
   return (
     <nav aria-label="Main" className="bg-bg sticky top-0 z-40 h-(--nav)">
       <div className="mx-auto flex h-full max-w-[1440px] items-center gap-4 px-3 sm:px-6">
@@ -57,16 +56,16 @@ export function TopNav({ signedIn }: { signedIn: boolean }) {
           className="press text-text flex min-h-11 shrink-0 items-center gap-2.5 text-[18px] font-semibold tracking-[-0.02em]"
         >
           <Logo className="size-[22px]" />
-          <span className="max-sm:sr-only">Fieldcut</span>
+          <span className={signedIn ? "max-sm:sr-only" : ""}>Fieldcut</span>
         </IntentLink>
         {pathname === "/consent" ? null : (
-          <div className="no-scrollbar fade-x text-muted ml-auto flex min-w-0 items-center gap-[clamp(14px,2vw,28px)] overflow-x-auto">
+          <div className="no-scrollbar fade-x text-nav ml-auto flex min-w-0 items-center gap-[clamp(14px,2vw,28px)] overflow-x-auto">
             {entries(pathname, signedIn).map((entry) => (
               <IntentLink
                 key={entry.key}
                 href={entry.href}
                 aria-current={entry.current ? "page" : undefined}
-                className={`${LINK} ${entry.current ? "text-text" : ""}`}
+                className={`${LINK} ${entry.current ? "text-white" : ""} ${signedIn ? "" : "max-sm:hidden"}`}
               >
                 {entry.label}
                 {entry.key === "create" && <Pending />}
@@ -77,10 +76,26 @@ export function TopNav({ signedIn }: { signedIn: boolean }) {
                 Sign out
               </SignOut>
             ) : null}
-            {!(signedIn || onAuthPage) && (
-              <IntentLink href="/signin" className={`${LINK} text-text`}>
-                Sign in
-              </IntentLink>
+            {signedIn ? null : (
+              <>
+                <a
+                  href="https://github.com/udit19199/fieldcut"
+                  target="_blank"
+                  rel="noreferrer"
+                  className={LINK}
+                >
+                  Docs
+                  <span className="[&>svg]:size-3">
+                    <IconArrowUpRight />
+                  </span>
+                </a>
+                <IntentLink href="/signin" className={LINK}>
+                  Sign in
+                </IntentLink>
+                <IntentLink href="/signup" className={`${LINK} text-white`}>
+                  Sign up
+                </IntentLink>
+              </>
             )}
           </div>
         )}

@@ -36,7 +36,7 @@ export default function Region() {
       {(item) => {
         const href = typeof item.data === "string" ? item.data : undefined;
         return (
-          <Toast className="toast float text-meta flex items-center gap-2.5 rounded-md py-2.5 pr-2.5 pl-3.5">
+          <Toast className="toast float text-meta flex items-center gap-2.5 rounded-lg py-2.5 pr-2.5 pl-3.5">
             <span className={`self-start pt-0.5 ${item.type === "error" ? "text-danger" : "text-success"}`}>
               {item.type === "error" ? <IconX /> : <IconCheck />}
             </span>

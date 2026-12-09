@@ -54,7 +54,7 @@ export function ConsentView(props: Props) {
           <h1 className="text-h1 break-words">Connect {props.client}</h1>
           <p className="text-meta text-muted mt-2 break-words">It will act for {props.account}.</p>
         </header>
-        <div className="card flex flex-col gap-4 rounded-md p-5">
+        <div className="card flex flex-col gap-4 rounded-lg p-5">
           <ul className="flex flex-col gap-2">
             {props.scopes.map((scope) => (
               <li key={scope} className="text-meta text-soft flex items-start gap-2">

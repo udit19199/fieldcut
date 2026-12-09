@@ -11,7 +11,7 @@ import { FullPicture } from "../ui/picture";
 
 const time = (value: string) =>
   new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-const EDGE = "pointer-events-none absolute inset-0 rounded-md ring-1 ring-white/10 ring-inset";
+const EDGE = "pointer-events-none absolute inset-0 rounded-lg ring-1 ring-white/10 ring-inset";
 
 export function WatchView({
   project,
@@ -76,7 +76,7 @@ export function WatchView({
             {status}
           </span>
         </header>
-        <div className="bg-raised relative aspect-video w-full overflow-hidden rounded-md">
+        <div className="bg-raised relative aspect-video w-full overflow-hidden rounded-lg">
           {typeof exported === "string" ? (
             <video key={exported} src={exported} controls muted playsInline className="size-full" />
           ) : frame > 0 ? (
@@ -104,7 +104,7 @@ export function WatchView({
         {shown.length ? (
           <ol className="flex flex-col gap-1.5">
             {[...shown].reverse().map((event) => (
-              <li key={event.seq} className="card flex items-baseline gap-3 rounded-md px-3 py-2">
+              <li key={event.seq} className="card flex items-baseline gap-3 rounded-lg px-3 py-2">
                 <p className="text-meta text-text min-w-0 flex-1 break-words">{event.summary}</p>
                 <p className="text-tag text-muted tnum shrink-0">{time(event.created_at)}</p>
               </li>

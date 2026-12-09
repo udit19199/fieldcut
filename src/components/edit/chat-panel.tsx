@@ -48,7 +48,7 @@ function ModelName({ model, session }: { model: EditSession["model"]; session: R
       placeholder={DEFAULT_CHAT_MODEL}
       spellCheck={false}
       autoComplete="off"
-      className="border-line bg-surface text-meta text-text placeholder:text-faint hover:border-line-strong focus-visible:outline-accent h-8 w-36 shrink-0 rounded-md border px-2.5 outline-none focus-visible:outline-2"
+      className="border-line bg-surface text-meta text-text placeholder:text-placeholder hover:border-line-strong focus-visible:outline-accent h-8 w-36 shrink-0 rounded-md border px-2.5 outline-none focus-visible:outline-2"
     />
   );
 }
@@ -138,7 +138,7 @@ function Composer({
 
   return (
     <form onSubmit={submit} className="shrink-0 p-3 pt-0">
-      <div className="border-line bg-surface hover:border-line-strong has-[textarea:focus-visible]:outline-accent flex flex-col gap-1 rounded-md border p-1.5 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2">
+      <div className="border-line bg-surface hover:border-line-strong has-[textarea:focus-visible]:outline-line-strong flex flex-col gap-1 rounded-media border p-1.5 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2">
         <textarea
           ref={box}
           aria-label="Instruction"
@@ -161,7 +161,7 @@ function Composer({
                 ? "Exporting. Send when it finishes…"
                 : "Tell the editor what to change…"
           }
-          className="text-field placeholder:text-faint md:text-body field-sizing-content max-h-40 min-h-10 w-full resize-none bg-transparent px-2 pt-1.5 outline-none disabled:opacity-60"
+          className="text-field placeholder:text-placeholder md:text-[14px] md:leading-[22px] field-sizing-content max-h-40 min-h-10 w-full resize-none bg-transparent px-2 pt-1.5 outline-none disabled:opacity-60"
         />
         <div className="flex items-center gap-1">
           <ModelTools model={session.model} userKey={session.userKey} session={latest} />
@@ -245,7 +245,7 @@ export function ChatPanel({
           <FullPicture
             src={zoom}
             alt="Frame the model checked"
-            className="border-line h-auto max-h-[84dvh] w-auto max-w-[92vw] rounded-md border"
+            className="border-line h-auto max-h-[84dvh] w-auto max-w-[92vw] rounded-lg border"
           />
         )}
       </Modal>
