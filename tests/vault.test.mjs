@@ -4,29 +4,17 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 const dbPath = join(mkdtempSync(join(tmpdir(), "fieldcut-vault-")), "app.db");
 const k1 = `k1:${Buffer.alloc(32, 1).toString("base64")}`;
 const k2 = `k2:${Buffer.alloc(32, 2).toString("base64")}`;
 process.env.APP_DB_PATH = dbPath;
 process.env.FIELDCUT_KEYS = k1;
 
-await build({
-  entryPoints: { vault: `${root}src/lib/server/vault.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: `${root}tests/.out`,
-  alias: { "@": `${root}src` },
-  logLevel: "silent",
-});
-
-const { saveKey, readKey, listKeys, removeKey, rotateKeys } = await import(
-  pathToFileURL(`${root}tests/.out/vault.js`).href
+const { saveKey, readKey, listKeys, removeKey, rotateKeys } = await bundle(
+  "vault",
+  `${root}src/lib/server/vault.ts`,
 );
 const raw = new DatabaseSync(dbPath);
 const SECRET = "fal-secret-0123456789-abcdefWXYZ";

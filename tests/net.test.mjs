@@ -1,11 +1,8 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { after, before, test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 const LIMITS = { maxBytes: 1000, types: /^(image|video|audio)\//, timeoutMs: 5000 };
 let server;
 let base;
@@ -24,16 +21,7 @@ before(async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   base = `http://127.0.0.1:${server.address().port}`;
   process.env.FAL_BASE_URL = base;
-  await build({
-    entryPoints: { net: `${root}src/lib/server/net.ts` },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outdir: `${root}tests/.out`,
-    alias: { "@": `${root}src` },
-    logLevel: "silent",
-  });
-  ({ safeFetch } = await import(pathToFileURL(`${root}tests/.out/net.js`).href));
+  ({ safeFetch } = await bundle("net", `${root}src/lib/server/net.ts`));
 });
 
 after(() => server.close());

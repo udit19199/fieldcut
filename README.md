@@ -15,7 +15,7 @@ Fieldcut is an agentic video studio built on an iteration loop. Generate video v
 - The FilmCraft WASM editor runs in the page. Clips are stored in IndexedDB; the open project, edit ledger and version tree live in the page. MP4 export encodes locally.
 - The ledger is visible in the chat: each agent call, its arguments and its result. The version tree keeps every load, variant and edit, with parent links.
 - Next.js route handlers proxy what needs a key: `/api/llm` for the edit agent, `/api/hooks` for AttentionGrab and `/api/fal` for fal.ai. They are internal, same-origin routes for the web app, not a public REST API.
-- `/mcp/<session>` is the public machine API. The server queues each call in an in-memory relay; the tab runs it in FilmCraft and posts back the result. See [`docs/mcp-api.md`](docs/mcp-api.md).
+- `/mcp` is the public machine API. Each call runs in a headless FilmCraft editor for the signed-in account. See [`docs/mcp-api.md`](docs/mcp-api.md).
 
 ## Models
 
@@ -35,15 +35,13 @@ Needs Node 22 and pnpm 10 or newer. `OPENCODE_API_KEY` runs the edit agent throu
 
 ## Agent access over MCP
 
-Open `/edit`, click Connect an agent, and run the command it shows. Each editor tab has its own link:
+Connect an MCP client to `<origin>/mcp` with OAuth, or with a personal API token from Settings:
 
 ```
-claude mcp add --transport http fieldcut <origin>/mcp/<session>
+claude mcp add --transport http fieldcut <origin>/mcp
 ```
 
-The agent calls `editor_status` first. The other tools cover the timeline (`sequence_inspect`, `render_frame`), edits (`edit_*`), batches (`command_batch`), undo and jobs (`export_video`, `cut_hooks`, `apply_hook`, `jobs_wait`).
-
-The server supports MCP `2026-07-28` (stateless `server/discover`) and `2025-11-25` (the `initialize` handshake). The link token is a password: anyone with it can read frames, edit and start an export in that tab. Each connected link is limited to 600 editor tool calls per UTC day; an account can hold 8 links and create 100 new links per day. The full contract is in [`docs/mcp-api.md`](docs/mcp-api.md).
+The agent calls `create_video` to make a project, then the timeline and edit tools take that project. The server supports MCP `2026-07-28`. The full contract is in [`docs/mcp-api.md`](docs/mcp-api.md).
 
 ## Testing
 
@@ -52,7 +50,6 @@ pnpm typecheck
 pnpm lint
 pnpm test       # no dev server
 pnpm test:ui    # needs the dev server on 3210
-pnpm test:mcp   # needs the dev server on 3210
 pnpm test:e2e   # real model calls
 ```
 
@@ -64,7 +61,7 @@ The hosted product is one Docker container on one VM behind Cloudflare. Sign-in 
 
 ## Limits
 
-- The MCP relay lives in server memory, so more than one instance needs a shared store. The daily rate limits are SQLite-backed and survive a restart.
+- Generated MCP projects live in one server process's memory, so more than one instance needs a shared store. The daily rate limits are SQLite-backed and survive a restart.
 - Free model use is capped per visitor, per account and per day; hooks also have a site-wide daily cap. Generation is billed to the fal.ai key in use.
 - FilmCraft is an alpha; its browser H.264 export does not work, so the page encodes MP4 itself.
 - AttentionGrab ranking falls back to the open model when AttentionGrab does not answer.

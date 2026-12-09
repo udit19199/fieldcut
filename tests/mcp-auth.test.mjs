@@ -5,11 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { mock, test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "fieldcut-mcp-auth-"));
 const O = "http://localhost:3210";
 const RESOURCE = `${O}/mcp`;
@@ -23,29 +20,15 @@ Object.assign(process.env, {
   FIELDCUT_KEYS: `k1:${Buffer.alloc(32, 5).toString("base64")}`,
 });
 
-await build({
-  stdin: {
-    contents: [
-      'export { POST as mcp } from "./src/app/mcp/route";',
-      'export { GET as authGet, POST as authPost } from "./src/app/api/auth/[...all]/route";',
-      'export { GET as prm } from "./src/app/.well-known/oauth-protected-resource/mcp/route";',
-      'export { GET as prmRoot } from "./src/app/.well-known/oauth-protected-resource/route";',
-      'export { GET as asMeta } from "./src/app/.well-known/oauth-authorization-server/api/auth/route";',
-      'export * as tokens from "./src/app/api/account/tokens/route";',
-      'export * as agents from "./src/app/api/account/agents/route";',
-    ].join("\n"),
-    resolveDir: root,
-    loader: "ts",
-  },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outfile: `${root}tests/.out/mcp-auth.js`,
-  alias: { "@": `${root}src` },
-  logLevel: "silent",
-});
-
-const app = await import(pathToFileURL(`${root}tests/.out/mcp-auth.js`).href);
+const app = await bundle("mcp-auth", [
+  'export { POST as mcp } from "./src/app/mcp/route";',
+  'export { GET as authGet, POST as authPost } from "./src/app/api/auth/[...all]/route";',
+  'export { GET as prm } from "./src/app/.well-known/oauth-protected-resource/mcp/route";',
+  'export { GET as prmRoot } from "./src/app/.well-known/oauth-protected-resource/route";',
+  'export { GET as asMeta } from "./src/app/.well-known/oauth-authorization-server/api/auth/route";',
+  'export * as tokens from "./src/app/api/account/tokens/route";',
+  'export * as agents from "./src/app/api/account/agents/route";',
+]);
 const authDb = new DatabaseSync(process.env.AUTH_DB_PATH);
 
 const json = { "content-type": "application/json", origin: O };
