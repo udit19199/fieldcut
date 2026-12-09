@@ -29,6 +29,5 @@ export const config = {
     "/api/llm/:path*",
     "/api/fal/:path*",
     "/api/hooks/:path*",
-    "/api/relay/:path*",
   ],
 };

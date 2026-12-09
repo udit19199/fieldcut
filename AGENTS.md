@@ -4,7 +4,7 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 
 ## Folders
 
-- `src/app/`: pages, plus `api/` (the only server code: `llm`, `hooks` and `fal` proxies, `relay`) and `mcp/` (the MCP endpoint). Keys live in env.
+- `src/app/`: pages, plus `api/` (the only server code: `llm`, `hooks`, `fal` and `studio` routes) and `mcp/` (the MCP endpoint). Keys live in env.
 - `src/components/`: UI, one folder per page.
 - `src/lib/`: shared code. `contract.ts` holds every shared type; `filmcraft/` drives the editor through `window.filmcraft` in a same-origin iframe; `server/` is server-only; `mcp-tools.ts` lists the MCP tools.
 - `public/filmcraft/`: the unmodified FilmCraft v0.21.0 web build (MIT OR Apache-2.0). Never edit it.
@@ -17,7 +17,7 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - `contract.ts` changes only with the owner of the other side.
 - MCP edit tools are generated from `editor.tools` (`toolSpecs` in `src/lib/filmcraft/tools.ts`): add an editor tool there, not in `mcp-tools.ts`.
 - Browser tests take their launch options from `tests/browser.mjs` (`BROWSER_PATH` overrides the browser).
-- `pnpm test:ui` and `pnpm test:mcp` need the dev server on port 3210.
+- `pnpm test:ui` needs the dev server on port 3210.
 - No comments, no defensive code, no `any`. Commit by named path. No `Co-Authored-By` lines.
 - No `useEffect` or `useLayoutEffect`: use event handlers, derived state, server components, a `key` reset, or `useSyncExternalStore` for subscriptions.
 - No one-off components: use `@ui-sdk/react` controls and the existing components in `src/components/ui` and their helpers; a new component must be reused or folded into an existing one.
@@ -91,7 +91,7 @@ From Reddit and X research on Higgsfield and AI video, 8 Dec 2026. User claims a
 `docs/mcp-api.md` is the contract. When changing it:
 
 - Every edit takes `expected_revision`; `command_batch` is one undo; `jobs_wait` long-polls at most 15 s and returns `poll_after_seconds`.
-- The relay is per process: the tab runs FilmCraft, the server only queues calls.
+- Each MCP call runs in a headless FilmCraft editor in the server process (`src/lib/studio-run.ts` is the one command runner).
 - Reference points: Higgsfield MCP (`https://mcp.higgsfield.ai/mcp`), FilmCraft MCP (`filmcraft-cli mcp`), BeatDesign (revisions plus idempotency keys), davinci-mcp (read-back verification, `dry_run`).
 
 <!-- BEGIN:nextjs-agent-rules -->

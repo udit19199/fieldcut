@@ -1,24 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
-const out = `${root}tests/.out`;
-
-await build({
-  entryPoints: { validate: `${root}src/lib/server/validate.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: out,
-  alias: { "@": `${root}src` },
-  logLevel: "silent",
-});
-
-const { checkLlmRequest, checkFalSubmit, checkRegenerate, checkHookRequest, checkRelayResult } = await import(
-  pathToFileURL(`${out}/validate.js`).href
+const { checkLlmRequest, checkFalSubmit, checkRegenerate, checkHookRequest } = await bundle(
+  "validate",
+  `${root}src/lib/server/validate.ts`,
 );
 
 const problem = (run) => {
@@ -151,26 +137,4 @@ test("hooks: accepts each tool and rejects bad counts and shapes", () => {
     ),
     null,
   );
-});
-
-test("relay: accepts only typed outcomes", () => {
-  assert.equal(
-    problem(() => checkRelayResult({ id: "cmd", outcome: { ok: true, result: { revision: 1 } } })),
-    null,
-  );
-  assert.equal(
-    problem(() =>
-      checkRelayResult({
-        id: "cmd",
-        outcome: { ok: true, result: {}, image: { data: "abc", mimeType: "image/jpeg" } },
-      }),
-    ),
-    null,
-  );
-  assert.equal(
-    problem(() => checkRelayResult({ id: "cmd", outcome: { ok: false, error: "nope" } })),
-    null,
-  );
-  assert.equal(problem(() => checkRelayResult({ id: "cmd", outcome: { ok: true } }))?.status, 400);
-  assert.equal(problem(() => checkRelayResult({ id: "cmd", outcome: { ok: false } }))?.status, 400);
 });

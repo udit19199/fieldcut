@@ -6,12 +6,10 @@ import http from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
-import { pathToFileURL } from "node:url";
-
 import { build } from "esbuild";
-
 import { startFakeFal } from "../scripts/fake-fal.mjs";
 import { browserOptions } from "./browser.mjs";
+import { bundle } from "./bundle.mjs";
 
 const root = path.resolve(import.meta.dirname, "..");
 const outDir = path.join(root, "tests", ".out");
@@ -56,6 +54,7 @@ const AGENTS = {
   mcp: { agent: { userId: "studio-user", scopes: SCOPES, client: "Studio test" } },
   other: { agent: { userId: "other-user", scopes: SCOPES, client: "Other test" } },
 };
+let studioPure;
 
 const listen = async (port, handler) =>
   await new Promise((resolve) => {
@@ -134,47 +133,23 @@ const md5 = (file) => createHash("md5").update(fs.readFileSync(file)).digest("he
 
 before(async () => {
   fs.mkdirSync(outDir, { recursive: true });
-  await build({
-    entryPoints: {
-      "studio-server": path.join(root, "src/lib/server/mcp-endpoint.ts"),
-      "studio-route": path.join(root, "src/app/api/studio/[video]/route.ts"),
-      "media-route": path.join(root, "src/app/api/media/[media]/route.ts"),
-    },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outdir: outDir,
-    alias: { "@": path.join(root, "src") },
+  ({ handleMcp } = await bundle("studio-server", path.join(root, "src/lib/server/mcp-endpoint.ts"), {
     external: ["playwright-core"],
-    logLevel: "silent",
-  });
-  await build({
-    stdin: {
-      contents:
-        'export { saveKey } from "./src/lib/server/vault"; export { setCap } from "./src/lib/server/spend";',
-      resolveDir: root,
-      loader: "ts",
-    },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outfile: path.join(outDir, "studio-account.js"),
-    logLevel: "silent",
-  });
-  await build({
-    stdin: {
-      contents:
-        'export { fitShots } from "./src/lib/filmcraft/story"; export { parsePlan } from "./src/lib/server/story";',
-      resolveDir: root,
-      loader: "ts",
-    },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outfile: path.join(outDir, "studio-pure.js"),
-    alias: { "@": path.join(root, "src") },
-    logLevel: "silent",
-  });
+  }));
+  ({ GET: getVideo } = await bundle("studio-route", path.join(root, "src/app/api/studio/[video]/route.ts"), {
+    external: ["playwright-core"],
+  }));
+  ({ GET: getMedia } = await bundle("media-route", path.join(root, "src/app/api/media/[media]/route.ts"), {
+    external: ["playwright-core"],
+  }));
+  account = await bundle("studio-account", [
+    'export { saveKey } from "./src/lib/server/vault";',
+    'export { setCap } from "./src/lib/server/spend";',
+  ]);
+  studioPure = await bundle("studio-pure", [
+    'export { fitShots } from "./src/lib/filmcraft/story";',
+    'export { parsePlan } from "./src/lib/server/story";',
+  ]);
   await build({
     entryPoints: [path.join(root, "src/lib/studio-host.ts")],
     bundle: true,
@@ -184,10 +159,6 @@ before(async () => {
     outfile: path.join(outDir, "studio-host.js"),
     logLevel: "silent",
   });
-  ({ handleMcp } = await import(pathToFileURL(path.join(outDir, "studio-server.js")).href));
-  ({ GET: getVideo } = await import(pathToFileURL(path.join(outDir, "studio-route.js")).href));
-  ({ GET: getMedia } = await import(pathToFileURL(path.join(outDir, "media-route.js")).href));
-  account = await import(pathToFileURL(path.join(outDir, "studio-account.js")).href);
   fal = await startFakeFal({ port: PORTS.fal });
   servers.push(fal);
   await listen(PORTS.llm, async (req, res) => {
@@ -258,7 +229,7 @@ after(async () => {
 
 describe("plan and timing", () => {
   it("parses a fenced plan and rejects a plan without a hook", async () => {
-    const { parsePlan, fitShots } = await import(pathToFileURL(path.join(outDir, "studio-pure.js")).href);
+    const { parsePlan, fitShots } = studioPure;
     assert.deepEqual(parsePlan(`Here:\n\`\`\`json\n${JSON.stringify(PLAN)}\n\`\`\``), PLAN);
     assert.throws(() => parsePlan(JSON.stringify({ ...PLAN, hook: undefined })), /unusable plan/);
     assert.throws(() => parsePlan("no json here"), /unusable plan/);

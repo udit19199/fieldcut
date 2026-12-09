@@ -153,29 +153,6 @@ const projects = new Map<string, Uint8Array>([
   ["b", new Uint8Array([2])],
   ["c", new Uint8Array([3])],
 ]);
-const link = {
-  editor: () => null,
-  busy: () => false,
-  act: () => Promise.reject(new Error("fixture")),
-  track() {},
-  openClip: async () => {},
-  cutHooks: () => Promise.reject(new Error("fixture")),
-  variant: (id: string) => projects.get(id),
-  keepVariant: (id: string, project: Uint8Array) => {
-    projects.set(id, project);
-  },
-  exportRange: () => Promise.reject(new Error("fixture")),
-  deliver: () => Promise.reject(new Error("fixture")),
-} as EditSession["link"];
-const linkState = { relay: "connecting", client: null, lastCallAt: null } as const;
-const agent: EditSession["agent"] = {
-  get: () => linkState,
-  subscribe: () => () => undefined,
-  connect() {},
-  resume() {},
-  stop() {},
-  reset() {},
-};
 const still = () => () => undefined;
 let reading: Promise<RestoredRun | null> | null = null;
 const readSaved = () => (reading ??= readRun("c", projects));
@@ -234,8 +211,6 @@ function Fixture() {
     referenceFrame: async () => frame,
     exportMp4() {},
     preview: state === "edited" ? { url: frame, seconds: 1.5 } : null,
-    link,
-    agent,
     cutHooks,
     savedRun:
       useSyncExternalStore(

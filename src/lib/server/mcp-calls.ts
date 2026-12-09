@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -25,7 +24,6 @@ import {
   renameProject,
 } from "./projects";
 import { dailyAvailable, takeDaily, takeWindow } from "./rate-limit";
-import { relay } from "./relay";
 import { serial } from "./serial";
 import { capUsd, ledger, refund, reserve, settle, spentTodayUsd } from "./spend";
 import { MAX_STORY_USD, planStory, renderStory, storyCostUsd } from "./story";
@@ -42,9 +40,8 @@ export interface CallToolResult {
   isError?: boolean;
 }
 
-export type Target = { session: string } | { agent: Agent };
+export type Target = { agent: Agent };
 
-const DAILY_CALLS = 600;
 const DAILY_CREATES = 30;
 const PAID_PER_MINUTE = 10;
 const DEFAULT_SECONDS = 20;
@@ -61,11 +58,6 @@ const done = (result: JsonObject): CallToolResult => ({
 });
 
 const failed = (text: string): CallToolResult => ({ content: [{ type: "text", text }], isError: true });
-
-const hash = (text: string) => createHash("sha256").update(text).digest("hex");
-
-const connectHelp = (origin: string) =>
-  `Open ${origin}/edit, click Connect an agent, and add the server with the command shown there (claude mcp add --transport http fieldcut ${origin}/mcp/<session>). Each editor tab has its own link.`;
 
 export const noFalKey = (origin: string) =>
   `Add your fal.ai key in Fieldcut settings first: ${origin}/settings. Keys are entered on the site only, never through an agent.`;
@@ -94,7 +86,7 @@ const onServer: {
     }
     return done({
       url: `${origin}/edit${params.size ? `?${params}` : ""}`,
-      next: "Ask the person to open the URL, click Connect an agent, and run the command shown. Then call editor_status.",
+      next: "Give the person the URL. Edit the project with the edit_ tools and render_frame.",
     });
   },
   create_video: async (args, origin, { userId }) => {
@@ -361,38 +353,15 @@ async function callProject(
   return result;
 }
 
-async function callSession(
-  session: string,
-  origin: string,
-  call: TabCall,
-  timeoutS: number,
-  req: Request,
-): Promise<CallToolResult> {
-  if (!relay.connected(session)) {
-    if (call.tool === "editor_status") {
-      return done({ connected: false, open_url: `${origin}/edit`, message: connectHelp(origin) });
-    }
-    return failed(`The Fieldcut editor tab for this link is not connected. ${connectHelp(origin)}`);
-  }
-  if (!takeDaily("mcp", hash(session), DAILY_CALLS)) {
-    return failed(`This link reached its limit of ${DAILY_CALLS} calls today. Try again tomorrow.`);
-  }
-  const command = { ...call, id: crypto.randomUUID(), client: relay.client(session) ?? "MCP client" };
-  return outcomeOf(await relay.call(session, command, timeoutS * 1000, req.signal));
-}
-
 export async function callTool(
   target: Target,
   origin: string,
   call: McpCall,
   timeoutS: number,
-  req: Request,
 ): Promise<CallToolResult> {
-  return await ("agent" in target
-    ? isServer(call)
-      ? runServer(call, origin, target.agent)
-      : callProject(target.agent, origin, call as TabCall & { args: JsonObject }, timeoutS)
-    : callSession(target.session, origin, call as TabCall, timeoutS, req)
+  return await (isServer(call)
+    ? runServer(call, origin, target.agent)
+    : callProject(target.agent, origin, call as TabCall & { args: JsonObject }, timeoutS)
   ).catch((error: Error) => {
     if (error instanceof HttpError) {
       return failed(error.message);

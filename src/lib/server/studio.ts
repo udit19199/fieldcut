@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import type { Browser, Page } from "playwright-core";
 
-import type { RelayCommand, RelayOutcome } from "@/lib/mcp-tools";
+import type { StudioCommand, StudioOutcome } from "@/lib/mcp-tools";
 import type { Opening } from "@/lib/studio";
 
 import { HttpError } from "./http";
@@ -13,6 +13,7 @@ const MAX_OPEN = 2;
 const IDLE_MS = 3_600_000;
 const START_MS = 100_000;
 const GONE = "This project is no longer open. Make a new one with create_video.";
+export const VIDEO_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
 
 export interface Bridge {
   prepare(): Promise<Opening>;
@@ -23,7 +24,7 @@ export interface Bridge {
 interface Studio {
   has(token: string): boolean;
   create(token: string, bridge: Bridge): Promise<string>;
-  call(token: string, command: RelayCommand, timeoutMs: number): Promise<RelayOutcome>;
+  call(token: string, command: StudioCommand, timeoutMs: number): Promise<StudioOutcome>;
   close(token: string): Promise<void>;
 }
 
@@ -133,7 +134,7 @@ function studioPages(): Studio {
       }
       found.touchedAt = Date.now();
       let timer: NodeJS.Timeout | undefined;
-      const timeout = new Promise<RelayOutcome>((resolve) => {
+      const timeout = new Promise<StudioOutcome>((resolve) => {
         timer = setTimeout(() => {
           resolve({
             ok: false,
@@ -143,7 +144,7 @@ function studioPages(): Studio {
       });
       const answer = found.page
         .evaluate(async (json) => await window.fieldcutStudio.run(JSON.parse(json)), JSON.stringify(command))
-        .catch((): RelayOutcome => ({ ok: false, error: GONE }));
+        .catch((): StudioOutcome => ({ ok: false, error: GONE }));
       return await Promise.race([answer, timeout]).finally(() => {
         clearTimeout(timer);
       });

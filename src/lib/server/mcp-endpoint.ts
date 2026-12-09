@@ -1,18 +1,14 @@
 import type { JsonObject, JsonValue } from "@/lib/contract";
 import { checkArgs, isObject } from "@/lib/filmcraft/args";
 import type { McpCall, McpTool } from "@/lib/mcp-tools";
-import { ACCOUNT_TOOLS, EDITOR_TOOLS, SESSION_TOOLS, scopeOf } from "@/lib/mcp-tools";
+import { ACCOUNT_TOOLS, EDITOR_TOOLS, scopeOf } from "@/lib/mcp-tools";
 
 import { foreignOrigin, HttpError, parseJson, publicOrigin, readText } from "./http";
 import type { CallToolResult, Target } from "./mcp-calls";
 import { callTool } from "./mcp-calls";
-import { relay, SESSION_PATTERN } from "./relay";
 
 const LATEST = "2026-07-28";
-const LEGACY_LATEST = "2025-11-25";
-const LEGACY = ["2025-11-25", "2025-06-18", "2025-03-26"] as const;
-const SUPPORTED = [LATEST, ...LEGACY] as const;
-const SUPPORTED_SET = new Set<string>(SUPPORTED);
+const SUPPORTED = [LATEST] as const;
 const MAX_BODY = 256_000;
 const NO_STORE = { "cache-control": "no-store" };
 const SERVER_INFO = { name: "fieldcut", title: "Fieldcut", version: "0.1.0" };
@@ -117,11 +113,9 @@ const rpcError = (
     { status, headers: { ...NO_STORE, ...headers } },
   );
 
-const toolsFor = (target: Target) => ("agent" in target ? ACCOUNT_TOOLS : SESSION_TOOLS);
-
 function checkScope(target: Target, tool: McpTool, origin: string): void {
   const scope = scopeOf(tool);
-  if ("agent" in target && !target.agent.scopes.has(scope)) {
+  if (!target.agent.scopes.has(scope)) {
     throw new RpcError(
       -32_001,
       `This connection lacks the ${scope} permission. Reconnect Fieldcut and allow it.`,
@@ -192,7 +186,7 @@ function checkVersion(request: RpcRequest, req: Request): void {
     return;
   }
   const requested = requestedVersion(request, req);
-  if (requested && !SUPPORTED_SET.has(requested)) {
+  if (requested && requested !== LATEST) {
     throw new RpcError(-32022, "Unsupported protocol version", 400, {
       supported: [...SUPPORTED],
       requested,
@@ -200,12 +194,7 @@ function checkVersion(request: RpcRequest, req: Request): void {
   }
 }
 
-async function dispatch(
-  request: RpcRequest,
-  target: Target,
-  origin: string,
-  req: Request,
-): Promise<RpcResult> {
+async function dispatch(request: RpcRequest, target: Target, origin: string): Promise<RpcResult> {
   switch (request.method) {
     case "initialize": {
       const params = objectOf(request.params);
@@ -222,14 +211,8 @@ async function dispatch(
           "initialize params need protocolVersion, clientInfo.name and clientInfo.version.",
         );
       }
-      const info = params.clientInfo as JsonObject;
-      if ("session" in target) {
-        relay.hello(target.session, String(info.name).slice(0, 40));
-      }
       return complete({
-        protocolVersion: (LEGACY as readonly string[]).includes(params.protocolVersion)
-          ? params.protocolVersion
-          : LEGACY_LATEST,
+        protocolVersion: LATEST,
         capabilities: { tools: { listChanged: false } },
         serverInfo: SERVER_INFO,
         instructions: INSTRUCTIONS,
@@ -249,7 +232,7 @@ async function dispatch(
     }
     case "tools/list": {
       return complete({
-        tools: toolsFor(target).map(({ where, timeoutS, ...tool }) => tool),
+        tools: ACCOUNT_TOOLS.map(({ where, timeoutS, ...tool }) => tool),
         ttlMs: 60_000,
         cacheScope: "public",
       });
@@ -265,7 +248,7 @@ async function dispatch(
       }
       const name = params.name;
       const args = objectOf(params.arguments) ?? {};
-      const tools = toolsFor(target);
+      const tools = ACCOUNT_TOOLS;
       const tool = tools.find((entry) => entry.name === name);
       if (!tool) {
         throw new RpcError(
@@ -278,9 +261,7 @@ async function dispatch(
       if (problem) {
         return complete({ content: [{ type: "text", text: problem }], isError: true });
       }
-      return complete(
-        await callTool(target, origin, { tool: tool.name, args } as McpCall, tool.timeoutS, req),
-      );
+      return complete(await callTool(target, origin, { tool: tool.name, args } as McpCall, tool.timeoutS));
     }
     default: {
       throw new RpcError(-32_601, `Method not found: ${request.method}`, 404);
@@ -295,9 +276,6 @@ export async function handleMcp(req: Request, target: Target): Promise<Response>
   }
   if (!req.headers.get("content-type")?.startsWith("application/json")) {
     return rpcError(null, -32_600, "Send the request as application/json", 415);
-  }
-  if ("session" in target && !SESSION_PATTERN.test(target.session)) {
-    return rpcError(null, -32_600, "This is not a Fieldcut editor link.", 404);
   }
   let text: string;
   try {
@@ -343,7 +321,7 @@ export async function handleMcp(req: Request, target: Target): Promise<Response>
   return await (async () => {
     checkHeaders(typed, req);
     checkVersion(typed, req);
-    return await dispatch(typed, target, origin, req);
+    return await dispatch(typed, target, origin);
   })()
     .then((result) => Response.json({ jsonrpc: "2.0", id, result }, { headers: NO_STORE }))
     .catch((error: Error) => {

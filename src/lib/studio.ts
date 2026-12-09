@@ -1,5 +1,5 @@
 import type { JsonObject } from "./contract";
-import type { RelayCommand, RelayOutcome } from "./mcp-tools";
+import type { StudioCommand, StudioOutcome } from "./mcp-tools";
 
 export type Shot = { picture: string; caption: string; seconds: number };
 
@@ -24,7 +24,7 @@ export type Opening =
 export interface StudioHost {
   create(): string;
   idle(): boolean;
-  run(command: RelayCommand): Promise<RelayOutcome>;
+  run(command: StudioCommand): Promise<StudioOutcome>;
 }
 
 export const STORY_SIZE = { width: 720, height: 1280 };

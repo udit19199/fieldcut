@@ -19,7 +19,6 @@ export const PARITY: Record<string, string> = {
   "settings.key.save": SITE_ONLY_KEYS,
   "settings.key.replace": SITE_ONLY_KEYS,
   "settings.key.remove": SITE_ONLY_KEYS,
-  "settings.key.move": SITE_ONLY_KEYS,
   "settings.cap.save": PERSON_ONLY,
   "settings.agent.revoke": PERSON_ONLY,
   "settings.token.create": PERSON_ONLY,
@@ -43,7 +42,5 @@ export const PARITY: Record<string, string> = {
   "api:/api/media/[media]": "get_media",
   "api:/api/projects/[project]/events": "project_history",
   "api:/api/projects/[project]/frame": "render_frame",
-  "api:/api/relay/[session]/next": "exempt: transport for an editor tab's own agent link",
-  "api:/api/relay/[session]/result": "exempt: transport for an editor tab's own agent link",
   "api:/api/studio/[video]": "get_project",
 };

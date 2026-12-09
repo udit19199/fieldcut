@@ -4,7 +4,7 @@ import { Checkbox, CheckboxGroup, CheckboxIndicator } from "@ui-sdk/react/checkb
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
 import Link from "next/link";
 import type { FormEvent, ReactNode } from "react";
-import { useState, useSyncExternalStore } from "react";
+import { useState } from "react";
 
 import type { SavedKey } from "@/lib/account-keys";
 import { accountKeys } from "@/lib/account-keys";
@@ -15,7 +15,6 @@ import { button, field, heading } from "../ui";
 import { CopyLine } from "../ui/copy-line";
 import { IconChevron } from "../ui/icons";
 
-const LEGACY_FAL_KEY = "fieldcut.falKey";
 const PERMISSIONS = [
   { scope: "fieldcut:read", label: "Read projects and spending" },
   { scope: "fieldcut:edit", label: "Edit and export" },
@@ -163,51 +162,17 @@ function KeyRow({
   );
 }
 
-const still = () => () => {};
-
 function Keys({ saved }: { saved: SavedKey[] }) {
   const [keys, setKeys] = useState(saved);
   const put = (next: SavedKey[]) => {
     setKeys(next);
     accountKeys.set(next);
   };
-  const [moved, setMoved] = useState(false);
-  const stored = useSyncExternalStore(
-    still,
-    () => localStorage.getItem(LEGACY_FAL_KEY),
-    () => null,
-  );
-  const legacy = moved ? null : stored;
-  async function move() {
-    put(
-      (
-        await call<{ keys: SavedKey[] }>("/api/account/keys", {
-          method: "PUT",
-          body: JSON.stringify({ provider: "fal", key: legacy }),
-        })
-      ).keys,
-    );
-    localStorage.removeItem(LEGACY_FAL_KEY);
-    setMoved(true);
-  }
   return (
     <Section title="Keys">
       <p className="text-meta text-muted">
         Stored encrypted. Fieldcut shows only the last four characters and never gives a key to an agent.
       </p>
-      {legacy ? (
-        <div className="card flex items-center gap-3 rounded-md px-3 py-2">
-          <p className="text-meta text-soft flex-1">This browser still holds a fal.ai key from before.</p>
-          <button
-            type="button"
-            data-action="settings.key.move"
-            className={button("secondary", "sm")}
-            onClick={move}
-          >
-            Move it to your account
-          </button>
-        </div>
-      ) : null}
       <ul className="flex flex-col gap-2">
         {PROVIDERS.map((entry) => (
           <KeyRow

@@ -1,12 +1,12 @@
-import type { LinkHost } from "./agent/link-run";
-import { newBook, noteTimeline, runCommand } from "./agent/link-run";
 import type { Editor, JsonObject, TimelineState } from "./contract";
 import { createEditor } from "./filmcraft";
 import { runLab } from "./hooklab";
 import { clipFromFile } from "./library";
-import type { RelayCommand } from "./mcp-tools";
+import type { StudioCommand } from "./mcp-tools";
 import type { Media, Opening, StoryMedia } from "./studio";
 import { STORY_SIZE } from "./studio";
+import type { RunHost } from "./studio-run";
+import { newBook, noteTimeline, runCommand } from "./studio-run";
 
 const blobOf = ({ base64, type }: Media): Blob => new Blob([Uint8Array.fromBase64(base64)], { type });
 
@@ -35,7 +35,7 @@ export async function startStudio(frame: HTMLIFrameElement): Promise<void> {
   let busy = false;
   let creating = false;
 
-  const host: LinkHost = {
+  const host: RunHost = {
     status: "ready",
     clip: null,
     timeline: null,
@@ -79,7 +79,7 @@ export async function startStudio(frame: HTMLIFrameElement): Promise<void> {
   const replay = async (steps: Opening["replay"]): Promise<number> => {
     let done = 0;
     for (const step of steps) {
-      const command = { ...step, id: crypto.randomUUID(), client: "replay" } as RelayCommand;
+      const command = { ...step, id: crypto.randomUUID(), client: "replay" } as StudioCommand;
       if (!(await runCommand(host, book, command)).outcome.ok) {
         break;
       }

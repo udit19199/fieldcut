@@ -2,34 +2,14 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
-
-await build({
-  stdin: {
-    contents: [
-      'export { PARITY } from "./src/lib/parity";',
-      'export { ACCOUNT_TOOLS, EDITOR_TOOLS, EDIT_PREFIX } from "./src/lib/mcp-tools";',
-      'export { MODELS } from "./src/lib/models";',
-      'export { CAMERA_PRESETS } from "./src/lib/presets";',
-    ].join("\n"),
-    resolveDir: root,
-    loader: "ts",
-  },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outfile: `${root}tests/.out/parity.js`,
-  alias: { "@": `${root}src` },
-  logLevel: "silent",
-});
-
-const { PARITY, ACCOUNT_TOOLS, EDITOR_TOOLS, EDIT_PREFIX, MODELS, CAMERA_PRESETS } = await import(
-  pathToFileURL(`${root}tests/.out/parity.js`).href
-);
+const { PARITY, ACCOUNT_TOOLS, EDITOR_TOOLS, EDIT_PREFIX, MODELS, CAMERA_PRESETS } = await bundle("parity", [
+  'export { PARITY } from "./src/lib/parity";',
+  'export { ACCOUNT_TOOLS, EDITOR_TOOLS, EDIT_PREFIX } from "./src/lib/mcp-tools";',
+  'export { MODELS } from "./src/lib/models";',
+  'export { CAMERA_PRESETS } from "./src/lib/presets";',
+]);
 const tools = new Map(ACCOUNT_TOOLS.map((tool) => [tool.name, tool]));
 
 const files = (dir) =>

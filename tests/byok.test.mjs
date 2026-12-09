@@ -4,11 +4,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "fieldcut-byok-"));
 const O = "http://localhost";
 const FAL_KEY = "fal-live-key-0123456789-ABCD";
@@ -69,27 +66,14 @@ before(async () => {
     FIELDCUT_KEYS: `k1:${Buffer.alloc(32, 4).toString("base64")}`,
     FAL_BASE_URL: `http://127.0.0.1:${server.address().port}`,
   });
-  await build({
-    stdin: {
-      contents: [
-        'export { handleMcp } from "./src/lib/server/mcp-endpoint";',
-        'export { reserve, ledger, setCap } from "./src/lib/server/spend";',
-        'export { POST as authPost } from "./src/app/api/auth/[...all]/route";',
-        'export * as fal from "./src/app/api/fal/route";',
-        'export * as keys from "./src/app/api/account/keys/route";',
-        'export * as spending from "./src/app/api/account/spending/route";',
-      ].join("\n"),
-      resolveDir: root,
-      loader: "ts",
-    },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outfile: `${root}tests/.out/byok.js`,
-    alias: { "@": `${root}src` },
-    logLevel: "silent",
-  });
-  app = await import(pathToFileURL(`${root}tests/.out/byok.js`).href);
+  app = await bundle("byok", [
+    'export { handleMcp } from "./src/lib/server/mcp-endpoint";',
+    'export { reserve, ledger, setCap } from "./src/lib/server/spend";',
+    'export { POST as authPost } from "./src/app/api/auth/[...all]/route";',
+    'export * as fal from "./src/app/api/fal/route";',
+    'export * as keys from "./src/app/api/account/keys/route";',
+    'export * as spending from "./src/app/api/account/spending/route";',
+  ]);
   for (const who of ["alice", "bob"]) {
     const res = await app.authPost(
       new Request(`${O}/api/auth/sign-up/email`, {

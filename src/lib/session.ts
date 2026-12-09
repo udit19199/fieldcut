@@ -4,21 +4,8 @@ import { createLocalStorage } from "@ui-sdk/core";
 import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import type { AgentEvent } from "./agent";
 import { frameDataUrl, runAgent } from "./agent";
-import type { AgentLink } from "./agent/link";
-import { createAgentLink } from "./agent/link";
-import type {
-  AgentStep,
-  ChatItem,
-  Clip,
-  Editor,
-  HookVariant,
-  JsonObject,
-  JsonValue,
-  ModelId,
-  TimelineState,
-} from "./contract";
+import type { ChatItem, Clip, Editor, HookVariant, JsonValue, ModelId, TimelineState } from "./contract";
 import { createEditor, forwardSaves } from "./filmcraft";
-import type { LabResult } from "./hooklab";
 import { runLab } from "./hooklab";
 import type { RestoredRun } from "./saved-run";
 import { readRun, saveRun } from "./saved-run";
@@ -30,19 +17,6 @@ type Range = { startS: number; endS: number } | null;
 export interface Preview {
   url: string;
   seconds: number;
-}
-
-export interface SessionLink {
-  editor(): Editor | null;
-  busy(): boolean;
-  act<T>(busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<T>): Promise<T>;
-  track(step: AgentStep): void;
-  openClip(editor: Editor, clip: Clip): Promise<void>;
-  cutHooks(editor: Editor, signal: AbortSignal, brief: string): Promise<LabResult>;
-  variant(id: string): Uint8Array | undefined;
-  keepVariant(id: string, project: Uint8Array): void;
-  exportRange(editor: Editor, range: Range, onProgress: (done: number) => void): Promise<Blob>;
-  deliver(video: Blob): Promise<JsonObject>;
 }
 
 export interface EditSession {
@@ -75,8 +49,6 @@ export interface EditSession {
   exportMp4(): void;
   versions(): VersionNode[];
   referenceFrame(): Promise<string>;
-  link: SessionLink;
-  agent: AgentLink;
 }
 
 interface SampleFacts {
@@ -104,8 +76,6 @@ export function useEditSession(): EditSession {
   const historyRef = useRef<{ project: Uint8Array; text: string }[]>([]);
   const loadedRef = useRef("");
   const clipRef = useRef<Clip | null>(null);
-  const busyRef = useRef(false);
-  const selfRef = useRef<EditSession>(null);
 
   const [status, setStatus] = useState<EditSession["status"]>("loading");
   const [clip, setClip] = useState<Clip | null>(null);
@@ -133,7 +103,6 @@ export function useEditSession(): EditSession {
     gate.promise.catch(() => {});
     return gate;
   });
-  const [agent] = useState(() => createAgentLink(() => selfRef.current as EditSession));
   const [lineage] = useState(() => createVersions());
 
   const referenceFrame = useCallback(async () => {
@@ -156,7 +125,6 @@ export function useEditSession(): EditSession {
           editorRef.current = editor;
           ready.resolve();
           setStatus("ready");
-          agent.resume();
         },
         (error_: Error) => {
           const text = `The editor did not start: ${error_.message}`;
@@ -169,10 +137,9 @@ export function useEditSession(): EditSession {
         live = false;
         stopSaves();
         abortRef.current?.abort();
-        agent.stop();
       };
     },
-    [ready, agent],
+    [ready],
   );
 
   const push = useCallback((item: ChatItem) => {
@@ -213,7 +180,6 @@ export function useEditSession(): EditSession {
       }
       const abort = new AbortController();
       abortRef.current = abort;
-      busyRef.current = true;
       setStatus(busy);
       setError(null);
       try {
@@ -226,38 +192,10 @@ export function useEditSession(): EditSession {
         }
       }
       await settle(editor, busy).finally(() => {
-        busyRef.current = false;
         setStatus("ready");
       });
     },
     [push, settle],
-  );
-
-  const act = useCallback(
-    async <T>(busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<T>) => {
-      const editor = editorRef.current;
-      if (!editor) {
-        throw new Error("The editor has not started yet.");
-      }
-      const abort = new AbortController();
-      abortRef.current = abort;
-      busyRef.current = true;
-      setStatus(busy);
-      if (busy === "busy") {
-        setExportUrl(null);
-        historyRef.current = [];
-      }
-      return await job(editor, abort.signal)
-        .then(async (result) => {
-          await settle(editor, busy);
-          return result;
-        })
-        .finally(() => {
-          busyRef.current = false;
-          setStatus("ready");
-        });
-    },
-    [settle],
   );
 
   const onEvent = useCallback((event: AgentEvent) => {
@@ -511,25 +449,6 @@ export function useEditSession(): EditSession {
     exportMp4,
     versions: () => lineage.nodes(),
     referenceFrame,
-    link: {
-      editor: () => editorRef.current,
-      busy: () => busyRef.current,
-      act,
-      track: (step) => {
-        onEvent({ type: "step", step });
-      },
-      openClip,
-      cutHooks: lab,
-      variant: (id) => projectsRef.current.get(id),
-      keepVariant: (id, project) => projectsRef.current.set(id, project),
-      exportRange,
-      deliver: async () => ({
-        where:
-          "The MP4 stays in the editor tab. The person downloads it from the Export panel; it is not uploaded anywhere.",
-      }),
-    },
-    agent,
   };
-  selfRef.current = session;
   return session;
 }
