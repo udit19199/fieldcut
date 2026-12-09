@@ -3,21 +3,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-test-")), "rate.db");
-
-await build({
-  entryPoints: { rate: `${root}src/lib/server/rate-limit.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: `${root}tests/.out`,
-  logLevel: "silent",
-});
 
 const {
   visitorIp,
@@ -27,7 +15,7 @@ const {
   siteAvailable,
   spendSiteDaily,
   retryAfterSeconds,
-} = await import(pathToFileURL(`${root}tests/.out/rate.js`).href);
+} = await bundle("rate", `${root}src/lib/server/rate-limit.ts`);
 
 const request = (headers) => new Request("http://localhost/api/llm", { headers });
 

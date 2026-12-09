@@ -102,20 +102,11 @@ Every edit tool also accepts `expected_revision`. When you pass the revision you
 
 `create_video` makes a 15–30 s vertical video with no tab open. The server plans a title, voiceover and shots with the site's chat model, generates them on fal.ai with the server's `FAL_KEY` (one FLUX schnell still per shot, a 5 s PixVerse v6 540p clip of the first still, a Kokoro voiceover), builds a 720×1280 FilmCraft timeline (clip, stills with slow push-ins, voiceover, one caption per shot), and exports it. A video costs about $0.20 on fal.ai; the job result reports the estimate as `fal_cost_usd`, and the server stops making videos for the day once `FAL_DAILY_BUDGET_USD` (default $5) could be exceeded.
 
-```bash
-curl -s https://<host>/mcp -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_video","arguments":{"idea":"<idea or post>"}}}'
-# -> structuredContent: {project_url, job_id}
-curl -s <project_url> -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"jobs_wait","arguments":{"jobs":["<job_id>"]}}}'
-# repeat until all_terminal; the job result is
-# {video_url, size_bytes, duration_s, revision, title, voiceover, shots: [{caption, start_s, end_s}], fal_cost_usd}
-curl -s -o video.mp4 <video_url>
-```
+Calls go in the order `create_video`, then `jobs_wait` on `project_url`, then `export_video` for a new MP4; [agents.md](agents.md) has the walkthrough.
 
 `project_url` is an editor link like a tab's and a bearer credential: every tool on it works (`sequence_inspect`, `edit_*`, `command_batch`, `undo`, `render_frame`, `export_video`, `jobs_wait`), except `cut_hooks`, which fails on generated projects. Each `export_video` returns a new `video_url`; earlier URLs keep serving their file. A `video_url` is safe to share: it gives no access to the project. While a project is being made or exported, other calls on it get a busy error.
 
-The server holds at most 2 generated projects open. It closes one after an hour idle, or the oldest idle one when a third is created; when both are busy, `create_video` asks you to try again in a few minutes. A restart closes them all; exported MP4s stay on disk. 20 `create_video` calls per IP address per UTC day, within the daily fal.ai budget. [agents.md](agents.md) is the short version for an agent.
+The server holds at most 2 generated projects open. It closes one after an hour idle, or the oldest idle one when a third is created; when both are busy, `create_video` asks you to try again in a few minutes. A restart closes them all; exported MP4s stay on disk. 20 `create_video` calls per IP address per UTC day, within the daily fal.ai budget.
 
 ## Results
 

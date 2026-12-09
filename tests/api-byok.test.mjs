@@ -4,11 +4,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, readBody, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-byok-auth-")), "auth.db");
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-byok-test-secret-0123456789abcdef";
@@ -19,16 +16,6 @@ let llm;
 let auth;
 let upstream;
 let cookie = "";
-
-async function readBody(req) {
-  return await new Promise((resolve) => {
-    const chunks = [];
-    req.on("data", (c) => chunks.push(c));
-    req.on("end", () => {
-      resolve(Buffer.concat(chunks).toString("utf-8"));
-    });
-  });
-}
 
 before(async () => {
   server = createServer(async (req, res) => {
@@ -43,20 +30,8 @@ before(async () => {
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   process.env.OPENCODE_BASE_URL = `http://127.0.0.1:${server.address().port}/opencode`;
   process.env.OPENCODE_API_KEY = "env-opencode";
-  await build({
-    entryPoints: {
-      llm: `${root}src/app/api/llm/route.ts`,
-      "byok-auth-route": `${root}src/app/api/auth/[...all]/route.ts`,
-    },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outdir: `${root}tests/.out`,
-    alias: { "@": `${root}src` },
-    logLevel: "silent",
-  });
-  llm = await import(pathToFileURL(`${root}tests/.out/llm.js`).href);
-  auth = await import(pathToFileURL(`${root}tests/.out/byok-auth-route.js`).href);
+  llm = await bundle("llm", `${root}src/app/api/llm/route.ts`);
+  auth = await bundle("byok-auth-route", `${root}src/app/api/auth/[...all]/route.ts`);
   const signedUp = await auth.POST(
     new Request("http://localhost/api/auth/sign-up/email", {
       method: "POST",

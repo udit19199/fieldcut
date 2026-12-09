@@ -1,22 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
-
-await build({
-  entryPoints: { hooksModule: `${root}src/lib/server/hooks.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: `${root}tests/.out`,
-  alias: { "@": `${root}src` },
-  logLevel: "silent",
-});
-
-const { runHook } = await import(pathToFileURL(`${root}tests/.out/hooksModule.js`).href);
+const { runHook } = await bundle("hooksModule", `${root}src/lib/server/hooks.ts`);
 
 const hook = { picture: "p", on_screen_text: "o", speech: "s", sound: "s" };
 const reply = (structuredContent) => ({
