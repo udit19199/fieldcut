@@ -13,8 +13,8 @@ function subscribe(listener: () => void) {
   if (accountKeys.get() === null && !loading) {
     loading = true;
     fetch("/api/account/keys")
-      .then((res) => (res.ok ? (res.json() as Promise<{ keys: SavedKey[] }>) : null))
-      .then((body) => body && accountKeys.set(body.keys))
+      .then((res) => (res.ok ? (res.json() as Promise<{ keys?: SavedKey[] }>) : null))
+      .then((body) => body && accountKeys.set(body.keys ?? []))
       .catch(() => {})
       .finally(() => {
         loading = false;

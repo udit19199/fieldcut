@@ -10,7 +10,6 @@ import type { SavedKey } from "@/lib/account-keys";
 import { accountKeys } from "@/lib/account-keys";
 import type { AgentView, TokenView } from "@/lib/server/account";
 import type { Spending } from "@/lib/server/spend";
-import { useStore } from "@/lib/store";
 
 import { button, field, heading } from "../ui";
 import { CopyLine } from "../ui/copy-line";
@@ -91,7 +90,8 @@ function KeyRow({
   label,
   note,
   saved,
-}: (typeof PROVIDERS)[number] & { saved: SavedKey | undefined }) {
+  put,
+}: (typeof PROVIDERS)[number] & { saved: SavedKey | undefined; put: (keys: SavedKey[]) => void }) {
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -100,7 +100,7 @@ function KeyRow({
     const key = String(new FormData(form).get("key") ?? "");
     setProblem(null);
     try {
-      accountKeys.set(
+      put(
         (
           await call<{ keys: SavedKey[] }>("/api/account/keys", {
             method: "PUT",
@@ -115,7 +115,7 @@ function KeyRow({
     }
   }
   async function remove() {
-    accountKeys.set(
+    put(
       (await call<{ keys: SavedKey[] }>(`/api/account/keys?provider=${provider}`, { method: "DELETE" })).keys,
     );
   }
@@ -166,7 +166,11 @@ function KeyRow({
 const still = () => () => {};
 
 function Keys({ saved }: { saved: SavedKey[] }) {
-  const keys = useStore(accountKeys) ?? saved;
+  const [keys, setKeys] = useState(saved);
+  const put = (next: SavedKey[]) => {
+    setKeys(next);
+    accountKeys.set(next);
+  };
   const [moved, setMoved] = useState(false);
   const stored = useSyncExternalStore(
     still,
@@ -175,7 +179,7 @@ function Keys({ saved }: { saved: SavedKey[] }) {
   );
   const legacy = moved ? null : stored;
   async function move() {
-    accountKeys.set(
+    put(
       (
         await call<{ keys: SavedKey[] }>("/api/account/keys", {
           method: "PUT",
@@ -210,6 +214,7 @@ function Keys({ saved }: { saved: SavedKey[] }) {
             key={entry.provider}
             {...entry}
             saved={keys.find((key) => key.provider === entry.provider)}
+            put={put}
           />
         ))}
       </ul>
