@@ -50,6 +50,7 @@ export const auth = betterAuth({
     cimd({ fetchClientMetadataResource, metadataProfile: "mcp-2026-07-28" }),
     apiKey({
       defaultPrefix: "fc_",
+      maximumNameLength: 60,
       rateLimit: { enabled: false },
       permissions: { defaultPermissions: { fieldcut: [...SCOPES] } },
     }),
