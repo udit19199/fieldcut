@@ -9,7 +9,7 @@ import { mcp } from "@better-auth/mcp";
 import { betterAuth } from "better-auth";
 import { jwt } from "better-auth/plugins";
 
-import { HttpError } from "./http";
+import { HttpError, SITE } from "./http";
 
 const dbPath =
   process.env.AUTH_DB_PATH?.trim() ||
@@ -17,7 +17,7 @@ const dbPath =
 
 mkdirSync(dirname(dbPath), { recursive: true });
 
-export const SITE = (process.env.BETTER_AUTH_URL?.trim() || "http://localhost:3210").replace(/\/$/, "");
+export { SITE };
 export const RESOURCE = `${SITE}/mcp`;
 export const SCOPES = ["fieldcut:read", "fieldcut:edit", "fieldcut:spend"] as const;
 export type Scope = (typeof SCOPES)[number];
@@ -28,11 +28,20 @@ export const auth = betterAuth({
   baseURL: SITE,
   database: authDb,
   emailAndPassword: { enabled: true },
-  disabledPaths: ["/token"],
+  disabledPaths: [
+    "/token",
+    "/api-key/create",
+    "/api-key/get",
+    "/api-key/list",
+    "/api-key/update",
+    "/api-key/delete",
+  ],
   logger: { level: "error" },
-  advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
+  advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
   rateLimit: {
+    storage: "database",
     customRules: {
+      "/sign-up/email": { window: 86_400, max: 10 },
       "/oauth2/register": { window: 86_400, max: 20 },
       "/oauth2/authorize": { window: 60, max: 30 },
     },
