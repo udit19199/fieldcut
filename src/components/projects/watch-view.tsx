@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useState, useSyncExternalStore } from "react";
 
 import { FAILED, HIDDEN } from "@/lib/activity";
 import type { JsonObject } from "@/lib/contract";
+import { createStore } from "@/lib/store";
 
 import { button } from "../ui";
 import { FullPicture } from "../ui/picture";
@@ -23,22 +24,34 @@ const time = (value: string) =>
 const EDGE = "pointer-events-none absolute inset-0 rounded-lg ring-1 ring-white/10 ring-inset";
 
 export function WatchView({ project, name, initial }: { project: string; name: string; initial: Event[] }) {
-  const [events, setEvents] = useState(initial);
-  const [frame, setFrame] = useState(initial.findLast((event) => event.tool === "render_frame")?.seq ?? 0);
-  const [stream, setStream] = useState<"waiting" | "open" | "error">("waiting");
-  useEffect(() => {
-    const source = new EventSource(`/api/projects/${project}/events?after=${initial.at(-1)?.seq ?? 0}`);
-    source.onopen = () => setStream("open");
-    source.onerror = () => setStream("error");
-    source.onmessage = (message) => {
-      const event = JSON.parse(message.data) as Event;
-      setEvents((list) => (list.some((seen) => seen.seq === event.seq) ? list : [...list, event]));
-      if (event.tool === "render_frame") {
-        setFrame(event.seq);
-      }
-    };
-    return () => source.close();
-  }, [project, initial]);
+  const [feed] = useState(() =>
+    createStore({ events: initial, stream: "waiting" as "waiting" | "open" | "error" }),
+  );
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      const source = new EventSource(
+        `/api/projects/${project}/events?after=${feed.initial.events.at(-1)?.seq ?? 0}`,
+      );
+      source.onopen = () => feed.set((value) => ({ ...value, stream: "open" }));
+      source.onerror = () => feed.set((value) => ({ ...value, stream: "error" }));
+      source.onmessage = (message) => {
+        const event = JSON.parse(message.data) as Event;
+        feed.set((value) =>
+          value.events.some((seen) => seen.seq === event.seq)
+            ? value
+            : { ...value, events: [...value.events, event] },
+        );
+      };
+      const stop = feed.subscribe(notify);
+      return () => {
+        stop();
+        source.close();
+      };
+    },
+    [feed, project],
+  );
+  const { events, stream } = useSyncExternalStore(subscribe, feed.get, () => feed.initial);
+  const frame = events.findLast((event) => event.tool === "render_frame")?.seq ?? 0;
   const exported = events.findLast((event) => event.tool === "export")?.args.video_url;
   const shown = events.filter((event) => !HIDDEN.has(event.tool) || event.summary.startsWith(FAILED));
   const failed = shown.at(-1)?.summary.startsWith(FAILED) ?? false;
