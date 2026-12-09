@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -18,6 +19,8 @@ export async function saveFrame(project: string, base64: string): Promise<void> 
   await mkdir(join(dataDir(), "frames"), { recursive: true });
   await writeFile(framePath(project), Buffer.from(base64, "base64"));
 }
+
+export const hasFrame = (project: string): boolean => existsSync(framePath(project));
 
 export const readFrame = async (project: string): Promise<Buffer | null> =>
   await readFile(framePath(project)).catch(() => null);
@@ -49,7 +52,7 @@ export const bridge = (
       actor: "Fieldcut",
       tool: "export",
       args: { video_url },
-      summary: "Exported an MP4",
+      summary: "MP4 ready",
       revision: null,
     });
     return video_url;

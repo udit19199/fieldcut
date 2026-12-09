@@ -474,7 +474,11 @@ describe("headless studio, as an agent drives it", () => {
     const history = await ok(MCP, "project_history", { project });
     assert.deepEqual(
       history.structuredContent.events.map((event) => event.tool),
-      ["sequence_inspect", "edit_grade", "edit_add_text", "render_frame"],
+      ["edit_grade", "edit_add_text", "render_frame"],
+    );
+    assert.deepEqual(
+      history.structuredContent.events.map((event) => event.summary),
+      ["Graded saturation 0", 'Added title "Replayed", top, 0–1 s', "Checked the frame at 0:00"],
     );
     assert.equal(history.structuredContent.events[0].actor, "Studio test");
     const projects = await ok(MCP, "list_projects");

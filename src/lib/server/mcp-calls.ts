@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
+import { activity, failure } from "@/lib/activity";
 import type { GalleryItem, JsonObject } from "@/lib/contract";
 import type { McpCall, ServerArgs, ServerCall, TabCall } from "@/lib/mcp-tools";
 import { MODELS, maxPriceUsd } from "@/lib/models";
@@ -48,7 +49,7 @@ const DAILY_CREATES = 30;
 const PAID_PER_MINUTE = 10;
 const DEFAULT_SECONDS = 20;
 const IMPORT_LIMITS = { maxBytes: 200_000_000, types: MEDIA_TYPES, timeoutMs: 120_000 };
-const QUIET = new Set(["jobs_wait", "editor_status"]);
+const QUIET = new Set(["jobs_wait", "editor_status", "sequence_inspect"]);
 export const LIMITS = {
   calls_per_minute: 120,
   paid_jobs_per_minute: PAID_PER_MINUTE,
@@ -323,11 +324,10 @@ const outcomeOf = (outcome: Awaited<ReturnType<typeof studio.call>>): CallToolRe
 };
 
 const summaryOf = (tool: string, args: JsonObject, result: CallToolResult): string => {
-  if (result.isError) {
-    return `${tool} failed: ${result.content.at(-1)?.type === "text" ? (result.content.at(-1) as { text: string }).text : ""}`;
-  }
-  const revision = result.structuredContent?.revision;
-  return `${tool} ${JSON.stringify(args).slice(0, 160)}${typeof revision === "number" ? ` → revision ${revision}` : ""}`;
+  const last = result.content.at(-1);
+  return result.isError
+    ? failure(tool, last?.type === "text" ? last.text.slice(0, 300) : "")
+    : activity(tool, args);
 };
 
 async function callProject(
