@@ -115,7 +115,7 @@ curl -s -o video.mp4 <video_url>
 
 `project_url` is an editor link like a tab's and a bearer credential: every tool on it works (`sequence_inspect`, `edit_*`, `command_batch`, `undo`, `render_frame`, `export_video`, `jobs_wait`), except `cut_hooks`, which fails on generated projects. Each `export_video` returns a new `video_url`; earlier URLs keep serving their file. A `video_url` is safe to share: it gives no access to the project. While a project is being made or exported, other calls on it get a busy error. The fal.ai key stays in server memory while its project is open and is never written to disk or logs.
 
-The server holds at most 2 generated projects open. It closes one after an hour idle, or the oldest idle one when a third is created; when both are busy, `create_video` asks you to try again in a few minutes. A restart closes them all; exported MP4s stay on disk. 50 `create_video` calls per fal.ai key and 100 per server per UTC day.
+The server holds at most 2 generated projects open. It closes one after an hour idle, or the oldest idle one when a third is created; when both are busy, `create_video` asks you to try again in a few minutes. A restart closes them all; exported MP4s stay on disk. 50 `create_video` calls per fal.ai key and 20 per IP address per UTC day.
 
 ## Results
 

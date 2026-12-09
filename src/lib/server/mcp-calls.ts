@@ -5,7 +5,7 @@ import type { McpCall, ServerArgs, ServerCall } from "@/lib/mcp-tools";
 
 import { falKey } from "./fal";
 import { HttpError } from "./http";
-import { takeDaily } from "./rate-limit";
+import { takeDaily, visitorIp } from "./rate-limit";
 import { relay } from "./relay";
 import { makeStory } from "./story";
 import { saveExport, studio } from "./studio";
@@ -20,7 +20,7 @@ export interface CallToolResult {
 
 const DAILY_CALLS = 600;
 const DAILY_CREATES = 50;
-const DAILY_CREATES_SERVER = 100;
+const DAILY_CREATES_PER_IP = 20;
 const DEFAULT_SECONDS = 20;
 
 const done = (result: JsonObject): CallToolResult => ({
@@ -66,7 +66,7 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
     }
     if (
       !takeDaily("create", hash(key), DAILY_CREATES) ||
-      !takeDaily("create:server", "all", DAILY_CREATES_SERVER)
+      !takeDaily("create:ip", visitorIp(req), DAILY_CREATES_PER_IP)
     ) {
       return failed("Fieldcut reached its daily limit of new videos. Try again tomorrow.");
     }

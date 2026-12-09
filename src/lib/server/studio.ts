@@ -96,7 +96,7 @@ function studioPages(): Studio {
     const now = Date.now();
     const byAge = [...pages].sort(([, a], [, b]) => a.touchedAt - b.touchedAt);
     for (const [token, { page, touchedAt }] of byAge) {
-      if (page && (now - touchedAt > IDLE_MS || (pages.size >= MAX_OPEN && (await idle(page))))) {
+      if (page && (now - touchedAt > IDLE_MS || pages.size >= MAX_OPEN) && (await idle(page))) {
         await close(token);
       }
     }
@@ -114,9 +114,9 @@ function studioPages(): Studio {
       }
       const entry: Entry = { page: null, touchedAt: Date.now() };
       pages.set(token, entry);
-      return await open(entry, bridge).catch(async (error: Error) => {
+      return await open(entry, bridge).catch(async () => {
         await close(token);
-        throw new Error(`the headless editor did not start (${error.message})`);
+        throw new Error("the editor did not start in time. Try again in a minute.");
       });
     },
 
@@ -126,8 +126,9 @@ function studioPages(): Studio {
         return { ok: false, error: GONE };
       }
       found.touchedAt = Date.now();
+      let timer: NodeJS.Timeout | undefined;
       const timeout = new Promise<RelayOutcome>((resolve) => {
-        setTimeout(() => {
+        timer = setTimeout(() => {
           resolve({
             ok: false,
             error: `The project did not answer within ${Math.round(timeoutMs / 1000)} s.`,
@@ -137,7 +138,9 @@ function studioPages(): Studio {
       const answer = found.page
         .evaluate(async (json) => await window.fieldcutStudio.run(JSON.parse(json)), JSON.stringify(command))
         .catch((): RelayOutcome => ({ ok: false, error: GONE }));
-      return await Promise.race([answer, timeout]);
+      return await Promise.race([answer, timeout]).finally(() => {
+        clearTimeout(timer);
+      });
     },
   };
 }

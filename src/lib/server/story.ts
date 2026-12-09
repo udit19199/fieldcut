@@ -77,7 +77,11 @@ async function planStory(idea: string, seconds: number, session: string): Promis
 }
 
 async function download(url: string, signal: AbortSignal): Promise<Media> {
-  const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_MS)]) });
+  const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_MS)]) }).catch(
+    () => {
+      throw new UpstreamError(502, "Could not download generated media from fal.ai.");
+    },
+  );
   if (!res.ok) {
     throw new UpstreamError(502, `Could not download generated media (${res.status}).`);
   }
