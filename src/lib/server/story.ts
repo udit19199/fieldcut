@@ -1,8 +1,9 @@
 import type { JsonObject, JsonValue } from "@/lib/contract";
+import { isObject } from "@/lib/filmcraft/args";
 import type { Media, Shot, StoryMedia, StoryPlan } from "@/lib/studio";
 import { STORY_SIZE } from "@/lib/studio";
 
-import { falRun } from "./fal";
+import { falRun, type ImageOutput, type VideoOutput } from "./fal";
 import { parseJson, UpstreamError } from "./http";
 import { complete } from "./llm";
 import { siteAvailable, spendSiteDaily } from "./rate-limit";
@@ -26,16 +27,14 @@ const budgetUsd = () => Number(process.env.FAL_DAILY_BUDGET_USD || 5);
 export const budgetMessage = () =>
   `Fieldcut reached today's video budget of $${budgetUsd()}. Try again tomorrow.`;
 
-const MAX_PLAN_USD =
-  (1 + MAX_SHOTS) * PRICES.imageUsd +
-  HOOK_S * PRICES.hookUsdPerS +
-  (MAX_VOICE_CHARS / 1000) * PRICES.voiceUsdPer1kChars;
+const planUsd = (shots: number, chars: number) =>
+  (1 + shots) * PRICES.imageUsd + HOOK_S * PRICES.hookUsdPerS + (chars / 1000) * PRICES.voiceUsdPer1kChars;
+
+const MAX_PLAN_USD = planUsd(MAX_SHOTS, MAX_VOICE_CHARS);
 
 export const budgetLeft = (): boolean =>
   siteAvailable(SPEND, Math.round((budgetUsd() - MAX_PLAN_USD) * USD_UNITS));
 
-type ImageOutput = { images: { url: string }[] };
-type VideoOutput = { video: { url: string } };
 type AudioOutput = { audio: { url: string } };
 
 const plannerPrompt = (seconds: number) =>
@@ -52,8 +51,7 @@ const plannerPrompt = (seconds: number) =>
 const isText = (value: JsonValue | undefined): value is string =>
   typeof value === "string" && value.trim() !== "";
 
-const objectOf = (value: JsonValue | undefined): JsonObject =>
-  typeof value === "object" && value !== null && !Array.isArray(value) ? value : {};
+const objectOf = (value: JsonValue | undefined): JsonObject => (isObject(value) ? value : {});
 
 const shotOf = (value: JsonValue | undefined): Shot | null => {
   const { picture, caption, seconds } = objectOf(value);
@@ -111,13 +109,15 @@ async function download(url: string, signal: AbortSignal): Promise<Media> {
   };
 }
 
-async function image(prompt: string, key: string, signal: AbortSignal): Promise<string> {
-  const { images } = await falRun<ImageOutput>(
-    IMAGE,
-    { prompt, image_size: STORY_SIZE, num_inference_steps: 4, num_images: 1 },
-    key,
-    signal,
-  );
+type Run = <T>(endpoint: string, input: JsonObject) => Promise<T>;
+
+async function image(prompt: string, run: Run): Promise<string> {
+  const { images } = await run<ImageOutput>(IMAGE, {
+    prompt,
+    image_size: STORY_SIZE,
+    num_inference_steps: 4,
+    num_images: 1,
+  });
   const [first] = images;
   if (!first) {
     throw new UpstreamError(502, "fal.ai finished without an image.");
@@ -127,30 +127,25 @@ async function image(prompt: string, key: string, signal: AbortSignal): Promise<
 
 async function hookClip(
   { picture, motion }: StoryPlan["hook"],
-  key: string,
+  run: Run,
   signal: AbortSignal,
 ): Promise<Media> {
-  const { video } = await falRun<VideoOutput>(
-    HOOK,
-    { prompt: motion, image_url: await image(picture, key, signal), resolution: "540p", duration: HOOK_S },
-    key,
-    signal,
-  );
+  const { video } = await run<VideoOutput>(HOOK, {
+    prompt: motion,
+    image_url: await image(picture, run),
+    resolution: "540p",
+    duration: HOOK_S,
+  });
   return await download(video.url, signal);
 }
 
-async function voiceover(text: string, key: string, signal: AbortSignal): Promise<Media> {
-  const { audio } = await falRun<AudioOutput>(VOICE, { prompt: text, voice: "af_heart" }, key, signal);
+async function voiceover(text: string, run: Run, signal: AbortSignal): Promise<Media> {
+  const { audio } = await run<AudioOutput>(VOICE, { prompt: text, voice: "af_heart" });
   return await download(audio.url, signal);
 }
 
 const falCostUsd = (plan: StoryPlan): number =>
-  Math.round(
-    ((1 + plan.shots.length) * PRICES.imageUsd +
-      HOOK_S * PRICES.hookUsdPerS +
-      (plan.voiceover.length / 1000) * PRICES.voiceUsdPer1kChars) *
-      10_000,
-  ) / 10_000;
+  Math.round(planUsd(plan.shots.length, plan.voiceover.length) * USD_UNITS) / USD_UNITS;
 
 export async function makeStory(
   idea: string,
@@ -164,16 +159,17 @@ export async function makeStory(
     throw new UpstreamError(429, budgetMessage());
   }
   const stop = new AbortController();
+  const run: Run = (endpoint, input) => falRun(endpoint, input, key, stop.signal);
   const [hook, shots, voice] = await Promise.all([
-    hookClip(plan.hook, key, stop.signal),
+    hookClip(plan.hook, run, stop.signal),
     Promise.all(
       plan.shots.map(async ({ picture, caption, seconds }) => ({
         caption,
         seconds,
-        media: await download(await image(picture, key, stop.signal), stop.signal),
+        media: await download(await image(picture, run), stop.signal),
       })),
     ),
-    voiceover(plan.voiceover, key, stop.signal),
+    voiceover(plan.voiceover, run, stop.signal),
   ]).catch((error: Error) => {
     stop.abort();
     throw error;

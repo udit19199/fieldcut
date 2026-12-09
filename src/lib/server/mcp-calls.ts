@@ -32,13 +32,9 @@ const hash = (text: string) => createHash("sha256").update(text).digest("hex");
 const connectHelp = (origin: string) =>
   `Open ${origin}/edit, click Connect an agent, and add the server with the command shown there (claude mcp add --transport http fieldcut ${origin}/mcp/<session>). Each editor tab has its own link.`;
 
-type ServerTool<K extends keyof ServerArgs> = (
-  args: ServerArgs[K],
-  origin: string,
-  req: Request,
-) => Promise<CallToolResult>;
-
-const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
+const onServer: {
+  [K in keyof ServerArgs]: (args: ServerArgs[K], origin: string, req: Request) => Promise<CallToolResult>;
+} = {
   open_editor: async (args, origin) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(args)) {
@@ -67,7 +63,7 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
     return await studio
       .create(token, {
         prepare: async () => await makeStory(args.idea, args.seconds ?? DEFAULT_SECONDS, key, token),
-        save: async (video) => `${origin}/api/studio/${await saveExport(video)}`,
+        save: async (base64) => `${origin}/api/studio/${await saveExport(base64)}`,
       })
       .then(
         (job_id) =>

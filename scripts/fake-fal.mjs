@@ -33,7 +33,7 @@ export async function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } =
     }
     return { video: { url: `${media}/${n}` } };
   };
-  const server = http.createServer((req, res) => {
+  const server = http.createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://fake").pathname;
     const json = (body) =>
       res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(body));
@@ -50,15 +50,10 @@ export async function startFakeFal({ port = 8790, clipDir = "tests/fixtures" } =
     if (req.method === "POST") {
       const id = `00000000-0000-4000-8000-${String(endpoints.length).padStart(12, "0")}`;
       endpoints.push(url.slice(1));
-      const chunks = [];
-      req.on("data", (chunk) => chunks.push(chunk));
-      req.on("end", () => {
-        if (Buffer.concat(chunks).includes("fake-fail")) {
-          failing.add(id);
-        }
-        json({ request_id: id });
-      });
-      return;
+      if (Buffer.concat(await req.toArray()).includes("fake-fail")) {
+        failing.add(id);
+      }
+      return json({ request_id: id });
     }
     const id = url.split("/requests/")[1]?.split("/")[0] ?? "";
     if (url.endsWith("/status")) {
