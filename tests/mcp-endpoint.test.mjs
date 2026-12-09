@@ -9,6 +9,7 @@ import { build } from "esbuild";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-mcp-rate-")), "rate.db");
+process.env.APP_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-mcp-app-")), "app.db");
 
 await build({
   entryPoints: { mcp: `${root}src/lib/server/mcp-endpoint.ts` },
@@ -22,6 +23,14 @@ await build({
 
 const { handleMcp } = await import(pathToFileURL(`${root}tests/.out/mcp.js`).href);
 
+const AGENT = {
+  agent: {
+    userId: "user-1",
+    scopes: new Set(["fieldcut:read", "fieldcut:edit", "fieldcut:spend"]),
+    client: "test",
+  },
+};
+
 const rpc = async (body, headers = {}) => {
   const res = await handleMcp(
     new Request("http://fieldcut.test/mcp", {
@@ -29,7 +38,7 @@ const rpc = async (body, headers = {}) => {
       headers: { "content-type": "application/json", ...headers },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
-    null,
+    AGENT,
   );
   return { status: res.status, headers: res.headers, body: await res.text() };
 };

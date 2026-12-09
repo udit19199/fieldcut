@@ -20,7 +20,6 @@ export interface Job {
   error?: string;
 }
 
-export const FAL_KEY = "fieldcut.falKey";
 const POLL_MS = 2000;
 const DEADLINE_MS = 10 * 60 * 1000;
 const SAVED = "job:";
@@ -98,8 +97,6 @@ function fileName(prompt: string, mime: string): string {
 async function run(job: Job) {
   const abort = new AbortController();
   controls.set(job.id, abort);
-  const falKey = localStorage.getItem(FAL_KEY) ?? "";
-  const headers: Record<string, string> = falKey ? { "x-fal-key": falKey } : {};
   const { request } = job;
   try {
     let { requestId } = job;
@@ -107,7 +104,6 @@ async function run(job: Job) {
       const submit = await fetch("/api/fal", {
         method: "POST",
         headers: {
-          ...headers,
           "content-type": "application/json",
           "idempotency-key": job.submitKey ?? job.id,
         },
@@ -125,7 +121,7 @@ async function run(job: Job) {
     for (;;) {
       await wait(POLL_MS, abort.signal);
       abort.signal.throwIfAborted();
-      const response = await fetch(`/api/fal?${query}`, { headers, signal: abort.signal });
+      const response = await fetch(`/api/fal?${query}`, { signal: abort.signal });
       if (!response.ok) {
         throw new Error(await errorText(response));
       }
@@ -225,10 +221,7 @@ export function dismissJob(id: string) {
   const job = jobs.get().find((entry) => entry.id === id);
   if (job?.requestId && isActive(job)) {
     const query = new URLSearchParams({ modelId: job.request.modelId, requestId: job.requestId });
-    fetch(`/api/fal?${query}`, {
-      method: "PUT",
-      headers: { "x-fal-key": localStorage.getItem(FAL_KEY) ?? "" },
-    }).catch(() => {});
+    fetch(`/api/fal?${query}`, { method: "PUT" }).catch(() => {});
   }
   controls.get(id)?.abort();
   drop(id);

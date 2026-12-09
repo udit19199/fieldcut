@@ -12,6 +12,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-byok-auth-")), "auth.db");
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-byok-test-secret-0123456789abcdef";
+process.env.BETTER_AUTH_URL = "http://localhost";
 
 const seen = [];
 let server;

@@ -3,10 +3,10 @@
 import { useEffect } from "react";
 
 import { IntentLink } from "@/components/shell/intent-link";
-import { useHydrated, useStore } from "@/lib/store";
+import { useFalKey } from "@/lib/account-keys";
+import { useStore } from "@/lib/store";
 
 import { Feed } from "../media/feed";
-import { useFalKey } from "./composer";
 import { Dock } from "./dock";
 import { settings, syncUrl } from "./settings";
 import { isActive, jobs } from "./use-generation";
@@ -18,9 +18,7 @@ const STARTERS = [
 ];
 
 function Empty() {
-  const hydrated = useHydrated();
-  const falKey = useFalKey();
-  const keyless = hydrated && !falKey;
+  const keyless = useFalKey() === false;
   return (
     <div className="flex min-h-[calc(100dvh-280px)] flex-col items-center justify-center gap-5 py-12 text-center">
       <h2 className="text-h2">Describe a shot</h2>

@@ -1,10 +1,10 @@
 import type { JsonObject, JsonValue } from "@/lib/contract";
 import { checkArgs, isObject } from "@/lib/filmcraft/args";
 import type { McpCall, McpTool } from "@/lib/mcp-tools";
-import { EDITOR_TOOLS, MCP_TOOLS } from "@/lib/mcp-tools";
+import { ACCOUNT_TOOLS, EDITOR_TOOLS, SESSION_TOOLS, scopeOf } from "@/lib/mcp-tools";
 
 import { foreignOrigin, HttpError, parseJson, publicOrigin, readText } from "./http";
-import type { CallToolResult } from "./mcp-calls";
+import type { CallToolResult, Target } from "./mcp-calls";
 import { callTool } from "./mcp-calls";
 import { relay, SESSION_PATTERN } from "./relay";
 
@@ -18,9 +18,9 @@ const NO_STORE = { "cache-control": "no-store" };
 const SERVER_INFO = { name: "fieldcut", title: "Fieldcut", version: "0.1.0" };
 const SERVER_META = { "io.modelcontextprotocol/serverInfo": SERVER_INFO };
 
-const INSTRUCTIONS = `Fieldcut edits a video in the person's open FilmCraft editor tab; every call shows live in the tab's Chat list.
-Without a tab: call create_video on /mcp with an idea; it returns a project_url that works like an editor link.
-Loop: editor_status, then sequence_inspect, then edit_* or command_batch, then render_frame to look at the result, then undo if it is wrong.
+const INSTRUCTIONS = `Fieldcut makes and edits short videos for the signed-in account. Start with account_status: it says whether a fal.ai key is saved and how much of today's spend cap is left. Keys are only ever entered on the Fieldcut site.
+create_video turns an idea into a video and returns a project id; every editing tool takes that project.
+Loop: sequence_inspect, then edit_* or command_batch, then render_frame to look at the result, then undo if it is wrong.
 Clip ids change after a split, so read ids from the latest result. Long work (export_video, cut_hooks) returns a job_id: call jobs_wait until all_terminal.`;
 
 type Id = string | number | null;
@@ -90,6 +90,7 @@ class RpcError extends Error {
     message: string,
     readonly status = 200,
     readonly data?: JsonObject,
+    readonly headers: Record<string, string> = {},
   ) {
     super(message);
   }
@@ -103,11 +104,35 @@ const complete = <T extends object>(
   _meta: SERVER_META,
 });
 
-const rpcError = (id: Id, code: number, message: string, status = 200, data?: JsonObject) =>
+const rpcError = (
+  id: Id,
+  code: number,
+  message: string,
+  status = 200,
+  data?: JsonObject,
+  headers: Record<string, string> = {},
+) =>
   Response.json(
     { jsonrpc: "2.0", id, error: { code, message, ...(data ? { data } : {}) } },
-    { status, headers: NO_STORE },
+    { status, headers: { ...NO_STORE, ...headers } },
   );
+
+const toolsFor = (target: Target) => ("agent" in target ? ACCOUNT_TOOLS : SESSION_TOOLS);
+
+function checkScope(target: Target, tool: McpTool, origin: string): void {
+  const scope = scopeOf(tool);
+  if ("agent" in target && !target.agent.scopes.has(scope)) {
+    throw new RpcError(
+      -32_001,
+      `This connection lacks the ${scope} permission. Reconnect Fieldcut and allow it.`,
+      403,
+      undefined,
+      {
+        "www-authenticate": `Bearer error="insufficient_scope", scope="${scope}", resource_metadata="${origin}/.well-known/oauth-protected-resource/mcp"`,
+      },
+    );
+  }
+}
 
 const objectOf = (value: unknown): JsonObject | null =>
   isObject(value as JsonValue) ? (value as JsonObject) : null;
@@ -177,7 +202,7 @@ function checkVersion(request: RpcRequest, req: Request): void {
 
 async function dispatch(
   request: RpcRequest,
-  session: string | null,
+  target: Target,
   origin: string,
   req: Request,
 ): Promise<RpcResult> {
@@ -198,8 +223,8 @@ async function dispatch(
         );
       }
       const info = params.clientInfo as JsonObject;
-      if (session) {
-        relay.hello(session, String(info.name).slice(0, 40));
+      if ("session" in target) {
+        relay.hello(target.session, String(info.name).slice(0, 40));
       }
       return complete({
         protocolVersion: (LEGACY as readonly string[]).includes(params.protocolVersion)
@@ -224,7 +249,7 @@ async function dispatch(
     }
     case "tools/list": {
       return complete({
-        tools: MCP_TOOLS.map(({ where, timeoutS, ...tool }) => tool),
+        tools: toolsFor(target).map(({ where, timeoutS, ...tool }) => tool),
         ttlMs: 60_000,
         cacheScope: "public",
       });
@@ -240,19 +265,21 @@ async function dispatch(
       }
       const name = params.name;
       const args = objectOf(params.arguments) ?? {};
-      const tool = MCP_TOOLS.find((entry) => entry.name === name);
+      const tools = toolsFor(target);
+      const tool = tools.find((entry) => entry.name === name);
       if (!tool) {
         throw new RpcError(
           -32_602,
-          `Unknown tool ${name}. Tools: ${MCP_TOOLS.map((entry) => entry.name).join(", ")}`,
+          `Unknown tool ${name}. Tools: ${tools.map((entry) => entry.name).join(", ")}`,
         );
       }
+      checkScope(target, tool, origin);
       const problem = callProblem(tool, args);
       if (problem) {
         return complete({ content: [{ type: "text", text: problem }], isError: true });
       }
       return complete(
-        await callTool(session, origin, { tool: tool.name, args } as McpCall, tool.timeoutS, req),
+        await callTool(target, origin, { tool: tool.name, args } as McpCall, tool.timeoutS, req),
       );
     }
     default: {
@@ -261,7 +288,7 @@ async function dispatch(
   }
 }
 
-export async function handleMcp(req: Request, session: string | null): Promise<Response> {
+export async function handleMcp(req: Request, target: Target): Promise<Response> {
   const origin = publicOrigin(req);
   if (foreignOrigin(req)) {
     return rpcError(null, -32_600, "Origin not allowed", 403);
@@ -269,7 +296,7 @@ export async function handleMcp(req: Request, session: string | null): Promise<R
   if (!req.headers.get("content-type")?.startsWith("application/json")) {
     return rpcError(null, -32_600, "Send the request as application/json", 415);
   }
-  if (session !== null && !SESSION_PATTERN.test(session)) {
+  if ("session" in target && !SESSION_PATTERN.test(target.session)) {
     return rpcError(null, -32_600, "This is not a Fieldcut editor link.", 404);
   }
   let text: string;
@@ -316,12 +343,12 @@ export async function handleMcp(req: Request, session: string | null): Promise<R
   return await (async () => {
     checkHeaders(typed, req);
     checkVersion(typed, req);
-    return await dispatch(typed, session, origin, req);
+    return await dispatch(typed, target, origin, req);
   })()
     .then((result) => Response.json({ jsonrpc: "2.0", id, result }, { headers: NO_STORE }))
     .catch((error: Error) => {
       if (error instanceof RpcError) {
-        return rpcError(id, error.code, error.message, error.status, error.data);
+        return rpcError(id, error.code, error.message, error.status, error.data, error.headers);
       }
       return rpcError(id, -32_603, "Internal error");
     });

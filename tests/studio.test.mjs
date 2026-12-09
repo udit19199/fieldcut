@@ -40,8 +40,7 @@ Object.assign(process.env, {
   FAL_BASE_URL: `http://127.0.0.1:${PORTS.fal}`,
   OPENCODE_BASE_URL: `http://127.0.0.1:${PORTS.llm}`,
   OPENCODE_API_KEY: "fake-opencode-key",
-  FAL_KEY: "fake-fal-key",
-  FAL_DAILY_BUDGET_USD: "0.55",
+  FIELDCUT_KEYS: `k1:${Buffer.alloc(32, 3).toString("base64")}`,
   STUDIO_URL: `http://127.0.0.1:${PORTS.page}/`,
   BROWSER_PATH: browserOptions.executablePath,
 });
@@ -50,6 +49,12 @@ const servers = [];
 let fal;
 let handleMcp;
 let getVideo;
+let account;
+const SCOPES = new Set(["fieldcut:read", "fieldcut:edit", "fieldcut:spend"]);
+const AGENTS = {
+  mcp: { agent: { userId: "studio-user", scopes: SCOPES, client: "Studio test" } },
+  other: { agent: { userId: "other-user", scopes: SCOPES, client: "Other test" } },
+};
 
 const listen = async (port, handler) =>
   await new Promise((resolve) => {
@@ -73,6 +78,7 @@ const send = async (res, response) => {
 };
 
 const MCP = `http://127.0.0.1:${PORTS.mcp}/mcp`;
+const OTHER = `http://127.0.0.1:${PORTS.mcp}/other`;
 
 const call = async (url, name, args = {}, headers = {}) => {
   const res = await fetch(url, {
@@ -91,17 +97,17 @@ const ok = async (url, name, args, headers) => {
   return result;
 };
 
-const settle = async (url, job) => {
+const settle = async (project, job) => {
   for (;;) {
-    const { structuredContent } = await ok(url, "jobs_wait", { jobs: [job] });
+    const { structuredContent } = await ok(MCP, "jobs_wait", { project, jobs: [job] });
     if (structuredContent.all_terminal) {
       return structuredContent.jobs[0];
     }
   }
 };
 
-const waitJob = async (url, job) => {
-  const view = await settle(url, job);
+const waitJob = async (project, job) => {
+  const view = await settle(project, job);
   assert.equal(view.status, "completed", JSON.stringify(view));
   return view.result;
 };
@@ -148,6 +154,19 @@ before(async () => {
   await build({
     stdin: {
       contents:
+        'export { saveKey } from "./src/lib/server/vault"; export { setCap } from "./src/lib/server/spend";',
+      resolveDir: root,
+      loader: "ts",
+    },
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    outfile: path.join(outDir, "studio-account.js"),
+    logLevel: "silent",
+  });
+  await build({
+    stdin: {
+      contents:
         'export { fitShots } from "./src/lib/filmcraft/story"; export { parsePlan } from "./src/lib/server/story";',
       resolveDir: root,
       loader: "ts",
@@ -170,6 +189,7 @@ before(async () => {
   });
   ({ handleMcp } = await import(pathToFileURL(path.join(outDir, "studio-server.js")).href));
   ({ GET: getVideo } = await import(pathToFileURL(path.join(outDir, "studio-route.js")).href));
+  account = await import(pathToFileURL(path.join(outDir, "studio-account.js")).href);
   fal = await startFakeFal({ port: PORTS.fal });
   servers.push(fal);
   await listen(PORTS.llm, async (req, res) => {
@@ -218,7 +238,7 @@ before(async () => {
       await send(res, await getVideo(request, { params: Promise.resolve({ video }) }));
       return;
     }
-    await send(res, await handleMcp(request, url.pathname.split("/")[2] ?? null));
+    await send(res, await handleMcp(request, AGENTS[area]));
   });
 });
 
@@ -260,21 +280,25 @@ describe("headless studio, as an agent drives it", () => {
   it("creates a video from an idea with no tab, then edits and re-exports it", {
     timeout: 900_000,
   }, async () => {
-    delete process.env.FAL_KEY;
     const unset = await call(MCP, "create_video", { idea: "morning light" });
-    process.env.FAL_KEY = "fake-fal-key";
     assert.equal(unset.isError, true);
-    assert.match(unset.content[0].text, /not set up/);
+    assert.match(unset.content[0].text, /Add your fal\.ai key in Fieldcut settings/);
+    account.saveKey("studio-user", "fal", "fake-fal-key");
+    account.setCap("studio-user", 0.55);
 
     const created = await ok(MCP, "create_video", { idea: "A post about catching morning light" });
-    const { project_url, job_id } = created.structuredContent;
-    assert.match(project_url, /^http:\/\/127\.0\.0\.1:8795\/mcp\/[A-Za-z0-9_-]{43}$/);
+    const { project, job_id } = created.structuredContent;
+    assert.match(project, /^[A-Za-z0-9_-]{43}$/);
 
-    const early = await call(project_url, "edit_grade", { saturation: 0 });
+    const foreign = await call(OTHER, "sequence_inspect", { project });
+    assert.equal(foreign.isError, true);
+    assert.match(foreign.content[0].text, /No open project with that id/);
+
+    const early = await call(MCP, "edit_grade", { project, saturation: 0 });
     assert.equal(early.isError, true);
     assert.match(early.content[0].text, /busy/);
 
-    const made = await waitJob(project_url, job_id);
+    const made = await waitJob(project, job_id);
     console.log(`create_video result: ${JSON.stringify(made)}`);
     assert.deepEqual([...fal.endpoints].sort(), [
       "fal-ai/flux/schnell",
@@ -300,24 +324,25 @@ describe("headless studio, as an agent drives it", () => {
     assert.equal(created1.video.height, 1280);
     assert.ok(Math.abs(created1.seconds - 4.5) < 0.2, `duration ${created1.seconds}`);
 
-    const status = await ok(project_url, "editor_status");
+    const status = await ok(MCP, "editor_status", { project });
     assert.equal(status.structuredContent.connected, true);
     assert.equal(status.structuredContent.clip, PLAN.title);
 
-    const inspected = await ok(project_url, "sequence_inspect");
+    const inspected = await ok(MCP, "sequence_inspect", { project });
     const { timeline, revision } = inspected.structuredContent;
     assert.equal(timeline.video.length, 3);
     assert.equal(timeline.titles.length, 3);
     assert.equal(timeline.audio.length, 1);
     assert.equal(timeline.effects.filter((effect) => effect.zoomAnimated).length, 2);
 
-    const stale = await call(project_url, "edit_grade", { saturation: 0, expected_revision: revision + 5 });
+    const stale = await call(MCP, "edit_grade", { project, saturation: 0, expected_revision: revision + 5 });
     assert.equal(stale.isError, true);
     assert.match(stale.content[0].text, /conflict/);
 
-    const graded = await ok(project_url, "edit_grade", { saturation: 0, expected_revision: revision });
+    const graded = await ok(MCP, "edit_grade", { project, saturation: 0, expected_revision: revision });
     assert.equal(graded.structuredContent.revision, revision + 1);
-    const titled = await ok(project_url, "edit_add_text", {
+    const titled = await ok(MCP, "edit_add_text", {
+      project,
       text: "Made by an agent",
       start_s: 0,
       end_s: 1.5,
@@ -325,14 +350,14 @@ describe("headless studio, as an agent drives it", () => {
     });
     assert.equal(titled.structuredContent.timeline.titles.length, 4);
 
-    const frame = await ok(project_url, "render_frame", { seconds: 1 });
+    const frame = await ok(MCP, "render_frame", { project, seconds: 1 });
     assert.equal(frame.content[0].type, "image");
     assert.equal(frame.content[0].mimeType, "image/jpeg");
 
-    const exported = await ok(project_url, "export_video");
-    const again = await waitJob(project_url, exported.structuredContent.job_id);
+    const exported = await ok(MCP, "export_video", { project });
+    const again = await waitJob(project, exported.structuredContent.job_id);
     assert.notEqual(again.video_url, made.video_url);
-    assert.notEqual(new URL(again.video_url).pathname.split("/")[3], project_url.split("/").at(-1));
+    assert.notEqual(new URL(again.video_url).pathname.split("/")[3], project);
     const second = await download(again.video_url, "studio-edited.mp4");
     assert.equal(md5(await download(made.video_url, "studio-created-again.mp4")), md5(first));
     const edited = probe(second);
@@ -344,8 +369,8 @@ describe("headless studio, as an agent drives it", () => {
 
   it("reports a fal.ai failure as a failed job in plain words, and unknown videos as 404", async () => {
     const created = await ok(MCP, "create_video", { idea: "fake-fail" });
-    const { project_url, job_id } = created.structuredContent;
-    const view = await settle(project_url, job_id);
+    const { project, job_id } = created.structuredContent;
+    const view = await settle(project, job_id);
     assert.equal(view.status, "failed");
     assert.match(view.error, /fal\.ai fal-ai\/kokoro\/american-english failed: fake failure/);
     const missing = await fetch(`http://127.0.0.1:${PORTS.mcp}/api/studio/${"x".repeat(43)}`);
@@ -354,9 +379,18 @@ describe("headless studio, as an agent drives it", () => {
     assert.equal(traversal.status, 404);
   });
 
-  it("refuses new videos once the daily fal.ai budget cannot cover one", async () => {
+  it("records every video in the ledger and refuses one the daily cap cannot cover", async () => {
+    const { structuredContent } = await ok(MCP, "spend_ledger", {});
+    assert.deepEqual(
+      structuredContent.entries.map((entry) => [entry.kind, entry.status]),
+      [
+        ["create_video", "settled"],
+        ["create_video", "settled"],
+      ],
+    );
+    assert.ok(structuredContent.total_usd > 0.3 && structuredContent.total_usd < 0.55);
     const refused = await call(MCP, "create_video", { idea: "one more morning" });
     assert.equal(refused.isError, true);
-    assert.match(refused.content[0].text, /today's video budget of \$0\.55/);
+    assert.match(refused.content[0].text, /would pass your daily spend cap of \$0\.55/);
   });
 });

@@ -1,0 +1,101 @@
+"use client";
+
+import { useState } from "react";
+
+import { button } from "../ui";
+
+type Props =
+  | { expired: true }
+  | {
+      expired?: false;
+      account: string;
+      client: string;
+      clientHost: string | null;
+      redirectHost: string;
+      scopes: string[];
+      oauthQuery: string;
+    };
+
+export function ConsentView(props: Props) {
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (props.expired) {
+    return (
+      <div className="flex min-h-[calc(100dvh-var(--nav))] items-center justify-center px-4 py-12">
+        <p className="text-meta text-muted max-w-[380px] text-center">
+          This sign-in request expired or was changed. Start again from your agent.
+        </p>
+      </div>
+    );
+  }
+  async function answer(accept: boolean) {
+    if (props.expired) {
+      return;
+    }
+    setPending(true);
+    setError(null);
+    const res = await fetch("/api/auth/oauth2/consent", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ accept, oauth_query: props.oauthQuery }),
+    });
+    const body = (await res.json()) as { url?: string; message?: string; error_description?: string };
+    if (res.ok && body.url) {
+      window.location.assign(body.url);
+      return;
+    }
+    setError(body.error_description ?? body.message ?? "That did not work. Start again from your agent.");
+    setPending(false);
+  }
+  return (
+    <div className="flex min-h-[calc(100dvh-var(--nav))] items-center justify-center px-4 py-12">
+      <div className="w-full max-w-[420px]">
+        <header className="mb-7 text-center">
+          <h1 className="text-h1">Connect {props.client}</h1>
+          <p className="text-meta text-muted mt-2">
+            It will act for {props.account}. The name is what the client says about itself.
+          </p>
+        </header>
+        <div className="card flex flex-col gap-4 rounded-lg p-5">
+          <ul className="flex flex-col gap-2">
+            {props.scopes.map((scope) => (
+              <li key={scope} className="text-meta text-soft flex items-start gap-2">
+                <span aria-hidden="true" className="bg-accent mt-1.5 size-1.5 flex-none rounded-full" />
+                {scope}
+              </li>
+            ))}
+          </ul>
+          <p className="text-tag text-muted">
+            Sends you back to {props.redirectHost}
+            {props.clientHost ? ` · client from ${props.clientHost}` : ""}. Your API keys are never shared.
+          </p>
+          {error ? (
+            <p role="alert" className="text-meta text-danger">
+              {error}
+            </p>
+          ) : null}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              data-action="consent.deny"
+              disabled={pending}
+              className={`${button("secondary")} flex-1`}
+              onClick={() => answer(false)}
+            >
+              Deny
+            </button>
+            <button
+              type="button"
+              data-action="consent.allow"
+              disabled={pending}
+              className={`${button("primary")} flex-1`}
+              onClick={() => answer(true)}
+            >
+              Allow
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

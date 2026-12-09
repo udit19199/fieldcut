@@ -11,6 +11,7 @@ import type {
 import { falInput, MODELS } from "@/lib/models";
 
 import { fetchJson, HttpError, UpstreamError } from "./http";
+import { readKey } from "./vault";
 
 interface QueueSubmit {
   request_id: string;
@@ -34,7 +35,6 @@ interface ImageOutput {
 }
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const KEY = /^[\x21-\x7e]{1,512}$/;
 const TIMEOUT_MS = 30_000;
 const POLL_MS = 1000;
 const RUN_MS = 600_000;
@@ -49,13 +49,10 @@ function findModel(modelId: string): GenModel {
   return model;
 }
 
-export function falKey(req: Request): string {
-  const key = req.headers.get("x-fal-key");
+export function accountFalKey(userId: string): string {
+  const key = readKey(userId, "fal");
   if (!key) {
-    throw new HttpError(401, "Paste your fal.ai key to generate. It is sent in the x-fal-key header.");
-  }
-  if (!KEY.test(key)) {
-    throw new HttpError(400, "The fal.ai key is not valid.");
+    throw new HttpError(402, "Add your fal.ai key in Settings to generate.");
   }
   return key;
 }

@@ -19,12 +19,15 @@ interface Entry {
 const LINK =
   "press flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-1.5 font-mono sm:px-2 text-meta lowercase select-none";
 
-function entries(path: string): Entry[] {
+function entries(path: string, signedIn: boolean): Entry[] {
   return [
     { key: "explore", href: "/explore", label: "explore", current: path === "/explore" },
     { key: "create", href: "/create", label: "create", current: path === "/create" },
     { key: "edit", href: "/edit", label: "edit", current: path === "/edit" },
     { key: "library", href: "/library", label: "library", current: path === "/library" },
+    ...(signedIn
+      ? [{ key: "settings", href: "/settings", label: "settings", current: path === "/settings" }]
+      : []),
   ];
 }
 
@@ -58,7 +61,7 @@ export function TopNav({ signedIn }: { signedIn: boolean }) {
           Fieldcut
         </IntentLink>
         <div className="no-scrollbar ml-auto flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1">
-          {entries(pathname).map((entry) => (
+          {entries(pathname, signedIn).map((entry) => (
             <IntentLink
               key={entry.key}
               href={entry.href}

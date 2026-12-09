@@ -1,54 +1,55 @@
 # Make and edit a video with Fieldcut (for agents)
 
-Fieldcut is an MCP server over plain HTTP. No browser, cookie or MCP session is needed: every call is one JSON-RPC `POST`.
+Fieldcut is an MCP server at one URL, `https://fieldcut.uditagarwal.me/mcp`, that acts for one Fieldcut account.
+
+## Connect once
+
+The person runs one of these, then signs in once in the browser window it opens (MCP OAuth 2.1):
 
 ```bash
-mcp() { curl -s "$1" -H 'content-type: application/json' \
-  -d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$2\",\"arguments\":$3}}"; }
+claude mcp add --transport http fieldcut https://fieldcut.uditagarwal.me/mcp
+codex mcp add fieldcut --url https://fieldcut.uditagarwal.me/mcp && codex mcp login fieldcut
 ```
 
-Read results from `result.structuredContent`. A failed call has `result.isError: true` and a sentence in `result.content[0].text`.
-
-## 1. Create
+A client without OAuth uses a personal token made in Fieldcut **Settings → API tokens**, sent as `Authorization: Bearer fc_…`:
 
 ```bash
-mcp https://fieldcut.uditagarwal.me/mcp create_video '{"idea":"<idea, or the full text of a post>","seconds":20}'
+claude mcp add --transport http fieldcut https://fieldcut.uditagarwal.me/mcp --header "Authorization: Bearer $FIELDCUT_TOKEN"
 ```
 
-Returns `{project_url, job_id}`. `seconds` is 15–30. Keep `project_url` private: it is the edit password for this video.
-
-## 2. Wait for the video
-
-```bash
-mcp "$PROJECT_URL" jobs_wait '{"jobs":["<job_id>"]}'
+```toml
+# ~/.codex/config.toml
+[mcp_servers.fieldcut]
+url = "https://fieldcut.uditagarwal.me/mcp"
+bearer_token_env_var = "FIELDCUT_TOKEN"
 ```
 
-Each call waits up to 15 s. Repeat until `all_terminal` is true (a few minutes). The job's `result` has `video_url`, `duration_s`, `title`, `voiceover`, `shots` (caption, start_s, end_s) and `fal_cost_usd`. If `status` is `failed`, `error` says why.
+Fieldcut pays fal.ai with the person's own key, saved in **Settings → Keys**. Never ask the person for a key in chat: no tool takes one, and keys are entered on the site only.
 
-```bash
-curl -s -o video.mp4 "$VIDEO_URL"
-```
+## 1. Check the account
 
-`video_url` is safe to share; it gives no access to the project.
+`account_status` `{}` says whether a fal.ai key is saved (last 4 characters only), the daily spend cap and what is left today. If no key is saved, send the person to `/settings`.
 
-## 3. Edit
+## 2. Create
 
-All on `$PROJECT_URL`:
+`create_video` `{"idea":"<idea, or the full text of a post>","seconds":20}` returns `{project, job_id}`. `seconds` is 15–30. A video costs about $0.20 and is reserved against the daily cap before it starts.
 
-1. `sequence_inspect` `{}`: clips with ids and times, titles, effects, and `revision`.
-2. Any `edit_*` tool or `command_batch` (several edits as one step), passing `expected_revision` from the last result. Examples: `edit_trim_clip`, `edit_delete_clip`, `edit_move_clip`, `edit_add_text`, `edit_grade`, `edit_zoom`, `edit_fade`, `edit_set_volume`.
-3. `render_frame` `{"seconds":2}`: returns a JPEG to check the change. `undo` `{}` reverts the last edit.
+## 3. Wait
 
-Clip ids change after a split; use the ids from the latest result. `tools/list` gives every tool's schema.
+`jobs_wait` `{"project":"<project>","jobs":["<job_id>"]}` waits up to 15 s; repeat until `all_terminal`. The job `result` has `video_url`, `duration_s`, `title`, `voiceover`, `shots` and `fal_cost_usd`. `video_url` is safe to share.
 
-## 4. Export
+## 4. Edit
 
-```bash
-mcp "$PROJECT_URL" export_video '{}'
-```
+Every editing tool takes `project`:
 
-Then `jobs_wait` on its `job_id`. The result has a new `video_url`; earlier ones keep their file.
+1. `sequence_inspect`: clips with ids and times, titles, effects, and `revision`.
+2. Any `edit_*` tool or `command_batch`, passing `expected_revision` from the last result.
+3. `render_frame` `{"project":"…","seconds":2}` returns a JPEG; `undo` reverts the last edit.
 
-## Limits
+## 5. Export
 
-A project stays open for an hour after the last call, and a server restart closes it, so finish edits in one sitting. 20 new videos per IP per day, within the server's daily fal.ai budget. When a limit is hit, the error says so in plain words. Full reference: [mcp-api.md](mcp-api.md).
+`export_video` `{"project":"…"}`, then `jobs_wait` on its `job_id`; the result has a new `video_url`.
+
+## Spending and limits
+
+`spend_ledger` `{"days":7}` lists every paid call. A call that would pass the daily cap fails with the cap, what was used and when it resets; only the person can raise the cap. Per account: 120 calls a minute, 10 paid jobs a minute, 30 videos a day. A project stays open an hour after its last call. Full reference: [mcp-api.md](mcp-api.md).

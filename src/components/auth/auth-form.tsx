@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { FormEvent } from "react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import { safeNext } from "@/lib/safe-next";
@@ -13,6 +13,15 @@ import { button, field } from "../ui";
 const value = (data: FormData, name: string) => String(data.get(name) ?? "");
 
 const nextPath = () => safeNext(new URLSearchParams(window.location.search).get("next"));
+
+const continueUrl = (data: unknown): string | null =>
+  typeof data === "object" &&
+  data !== null &&
+  "url" in data &&
+  "redirect" in data &&
+  typeof data.url === "string"
+    ? data.url
+    : null;
 
 const COPY = {
   signup: {
@@ -40,6 +49,10 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    setSearch(new URLSearchParams(window.location.search).has("sig") ? window.location.search : "");
+  }, []);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -60,9 +73,12 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
             email: value(data, "email"),
             password: value(data, "password"),
           });
+    const oauthTarget = continueUrl(result.data);
     if (result.error) {
       setError(result.error.message ?? (mode === "signup" ? "Could not sign up." : "Could not sign in."));
       setPending(false);
+    } else if (oauthTarget) {
+      window.location.assign(oauthTarget);
     } else {
       router.push(mode === "signin" ? nextPath() : "/");
       router.refresh();
@@ -115,7 +131,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
         <p className="text-meta text-muted mt-6 text-center">
           {copy.footer}{" "}
           <Link
-            href={copy.href}
+            href={`${copy.href}${search}`}
             className="text-text decoration-line-strong hover:decoration-text underline underline-offset-4"
           >
             {copy.link}

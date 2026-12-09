@@ -14,22 +14,24 @@ This is the public machine API. The HTTP endpoints under `/api/llm`, `/api/fal` 
 
 | URL | Use |
 |---|---|
-| `POST /mcp` | Discovery without an editor link: `server/discover`, `tools/list`, `open_editor`, `create_video`. |
-| `POST /mcp/<session>` | Tools for one open editor tab or generated project. `<session>` is the link token. |
+| `POST /mcp` | The account's server: every tool, authenticated with an OAuth access token or a personal API token. Editing tools take `project`. |
+| `POST /mcp/<session>` | Tools for one open editor tab, through the tab's link token. |
+| `GET /.well-known/oauth-protected-resource[/mcp]` | RFC 9728 protected resource metadata. |
+| `GET /.well-known/oauth-authorization-server/api/auth` | RFC 8414 authorization server metadata (issuer `<origin>/api/auth`). |
 | `GET /api/studio/<video>` | An MP4 exported from a generated project; each export gets its own URL. |
 
 Send `content-type: application/json`. A request body is at most 256,000 bytes. A notification (no `id`) returns `202 Accepted` with an empty body.
 
 ## Authentication
 
-`<session>` is a 43-character, 256-bit base64url token minted in the editor tab. It is a bearer credential:
+`POST /mcp` needs `Authorization: Bearer <token>`. Without a valid one it returns `401` with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp", scope="fieldcut:read fieldcut:edit fieldcut:spend"`, which starts the client's sign-in.
 
-- Treat the full URL as a password. Anyone with it can read frames, edit the open project and start an export.
-- It is scoped to one editor tab, not to a person or account.
-- Close the tab or use **Connect an agent → reset** to rotate it. The old link stops routing to the tab and its in-memory entry idles out within an hour.
-- The server does not set cookies or OAuth for MCP. Do not send the web session cookie.
+- **OAuth 2.1** (MCP authorization, 2026-07-28): authorization code with PKCE `S256` only, RFC 8707 `resource=<origin>/mcp`, client registration by Client ID Metadata Document or dynamic registration (RFC 7591, public clients). Access tokens are JWTs for one hour, audience-bound to `<origin>/mcp`; `offline_access` adds rotating refresh tokens. The person signs in and approves on `/consent`.
+- **Personal API token**: made in Settings → API tokens with chosen scopes and expiry, shown once, stored as a SHA-256 hash, sent as `Bearer fc_…`.
+- **Scopes**: `fieldcut:read` (read tools, `render_frame`, ledger), `fieldcut:edit` (edits, undo, export, `apply_hook`), `fieldcut:spend` (`create_video`, `cut_hooks`). A tool outside the granted scopes returns `403` with `error="insufficient_scope"` and the missing scope.
+- **Revocation**: Settings → Connected agents and API tokens. A revoked connection or token fails on its next call.
 
-Browser-based MCP clients are not supported: the server rejects a foreign `Origin`, and it does not send CORS headers. Use a server-side client or a local CLI.
+`<session>` on `/mcp/<session>` is a 43-character token minted in an editor tab. It is a bearer credential for that tab only; reset it from **Connect an agent**.
 
 ## Discovery
 
@@ -75,7 +77,9 @@ Call `tools/list` for the exact JSON Schemas; its result is cacheable for 60 s (
 |---|---|---|
 | `editor_status` | none | Call first. Tells you whether a tab is connected. |
 | `open_editor` | `instruction?`, `sample?: "car-fragrance"` | Works without a link. Returns the URL to open. The instruction pre-fills the assistant; the person sends it. |
-| `create_video` | `idea`, `seconds?` (15–30, default 20) | Works without a link. Returns `project_url` and a `job_id` for `jobs_wait` on that URL. See [Generated projects](#generated-projects). |
+| `create_video` | `idea`, `seconds?` (15–30, default 20) | On `/mcp` only, scope `fieldcut:spend`. Returns `project` and a `job_id` for `jobs_wait`. See [Generated projects](#generated-projects). |
+| `account_status` | none | On `/mcp`. Saved keys (last 4 only), daily cap, spent today, permissions, limits. |
+| `spend_ledger` | `days?` (1–30, default 1) | On `/mcp`. Every paid call with reserved and actual USD, and the total. |
 | `sequence_inspect` | none | Timeline, clip ids, effects, transitions, revision. |
 | `edit_split_at` | `seconds`, `expected_revision?` | Splits every clip at a time. |
 | `edit_trim_clip` | `clip`, `source_in_s?`, `source_out_s?`, `expected_revision?` | Trims inside the source media. |
@@ -100,22 +104,11 @@ Every edit tool also accepts `expected_revision`. When you pass the revision you
 
 ## Generated projects
 
-`create_video` makes a 15–30 s vertical video with no tab open. The server plans a title, voiceover and shots with the site's chat model, generates them on fal.ai with the server's `FAL_KEY` (one FLUX schnell still per shot, a 5 s PixVerse v6 540p clip of the first still, a Kokoro voiceover), builds a 720×1280 FilmCraft timeline (clip, stills with slow push-ins, voiceover, one caption per shot), and exports it. A video costs about $0.20 on fal.ai; the job result reports the estimate as `fal_cost_usd`, and the server stops making videos for the day once `FAL_DAILY_BUDGET_USD` (default $5) could be exceeded.
+`create_video` makes a 15–30 s vertical video with no tab open. The server plans a title, voiceover and shots with the site's chat model (or the account's own OpenCode Go key when saved), generates them on fal.ai with the account's saved fal.ai key (one FLUX schnell still per shot, a 5 s PixVerse v6 540p clip of the first still, a Kokoro voiceover), builds a 720×1280 FilmCraft timeline, and exports it. It returns `{project, job_id}`; every editing tool then takes that `project`.
 
-```bash
-curl -s https://<host>/mcp -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_video","arguments":{"idea":"<idea or post>"}}}'
-# -> structuredContent: {project_url, job_id}
-curl -s <project_url> -H 'content-type: application/json' \
-  -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"jobs_wait","arguments":{"jobs":["<job_id>"]}}}'
-# repeat until all_terminal; the job result is
-# {video_url, size_bytes, duration_s, revision, title, voiceover, shots: [{caption, start_s, end_s}], fal_cost_usd}
-curl -s -o video.mp4 <video_url>
-```
+Before it starts, the worst-case price ($0.217) is reserved against the account's daily spend cap; the reservation settles to the actual price (`fal_cost_usd`, about $0.20) and is refunded if planning fails. `account_status` and `spend_ledger` read the cap and the ledger. A `video_url` is safe to share. A project belongs to the account that made it: another account gets "no open project".
 
-`project_url` is an editor link like a tab's and a bearer credential: every tool on it works (`sequence_inspect`, `edit_*`, `command_batch`, `undo`, `render_frame`, `export_video`, `jobs_wait`), except `cut_hooks`, which fails on generated projects. Each `export_video` returns a new `video_url`; earlier URLs keep serving their file. A `video_url` is safe to share: it gives no access to the project. While a project is being made or exported, other calls on it get a busy error.
-
-The server holds at most 2 generated projects open. It closes one after an hour idle, or the oldest idle one when a third is created; when both are busy, `create_video` asks you to try again in a few minutes. A restart closes them all; exported MP4s stay on disk. 20 `create_video` calls per IP address per UTC day, within the daily fal.ai budget. [agents.md](agents.md) is the short version for an agent.
+The server holds at most 2 generated projects open, closes one after an hour idle, and asks you to retry when both are busy. A restart closes them; exported MP4s stay on disk. [agents.md](agents.md) is the short version for an agent.
 
 ## Results
 
@@ -148,13 +141,16 @@ Invalid tool arguments are tool execution errors, so the model can correct them:
 | `-32020` | Transport header does not match the body; HTTP 400. |
 | `-32022` | Unsupported protocol version; `data.supported` lists the revisions. |
 | `-32603` | Internal error. |
-| `403` | Foreign `Origin`. |
+| `401` | Missing, invalid, expired or revoked token on `/mcp`. |
+| `403` | Foreign `Origin`, or a tool outside the token's scopes (`insufficient_scope`). |
+| `429` | More than 120 calls a minute on one account. |
 | `404` | Unknown method or malformed editor link. |
 | `413` | Body over 256,000 bytes. |
 | `415` | Missing `application/json`. |
 
 ## Limits
 
+- Per account on `/mcp`: 120 calls a minute, 10 paid jobs a minute, 30 `create_video` a UTC day, and the account's own daily spend cap (default $2).
 - 600 editor tool calls per connected link per UTC day. Calls made while no tab is connected return help and are not counted; `open_editor`, `server/discover` and `tools/list` are not counted.
 - 8 open links per account; the oldest idle link is replaced. An account can create 100 new links per UTC day.
 - 256,000-byte request body.
