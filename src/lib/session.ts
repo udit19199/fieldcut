@@ -1,7 +1,6 @@
 "use client";
 
-import { createLocalStorage } from "@ui-sdk/core";
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { AgentEvent } from "./agent";
 import { frameDataUrl, runAgent } from "./agent";
 import type { ChatItem, Clip, Editor, HookVariant, JsonValue, ModelId, TimelineState } from "./contract";
@@ -28,8 +27,6 @@ export interface EditSession {
   error: string | null;
   model: ModelId;
   setModel(model: ModelId): void;
-  userKey: string;
-  setUserKey(key: string): void;
   send(text: string): Promise<void>;
   stop(): void;
   undo(): void;
@@ -56,9 +53,9 @@ interface SampleFacts {
   shots: { start: number; end: number; description: string }[];
 }
 
-const keyStore = createLocalStorage("fieldcut.opencode-key");
-
-const readKey = () => keyStore.get() ?? "";
+if (typeof window !== "undefined") {
+  window.localStorage.removeItem("fieldcut.opencode-key");
+}
 
 const REFERENCE_EDGE = 1280;
 
@@ -83,7 +80,6 @@ export function useEditSession(): EditSession {
   const [items, setItems] = useState<ChatItem[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [model, setModel] = useState<ModelId>("deepseek-v4.1-flash");
-  const userKey = useSyncExternalStore(keyStore.subscribe, readKey, () => "");
   const [brief, setBriefState] = useState("");
   const briefRef = useRef("");
   const [variants, setVariants] = useState<HookVariant[]>([]);
@@ -291,7 +287,6 @@ export function useEditSession(): EditSession {
           instruction: text,
           model,
           session: sessionRef.current,
-          userKey,
           context: shotsRef.current ? `Shots in the source video:\n${shotsRef.current}` : "",
           maxTurns: 14,
           signal,
@@ -305,7 +300,7 @@ export function useEditSession(): EditSession {
         });
       });
     },
-    [model, userKey, onEvent, push, work, lineage],
+    [model, onEvent, push, work, lineage],
   );
 
   const lab = useCallback(
@@ -327,7 +322,6 @@ export function useEditSession(): EditSession {
         editor,
         model,
         session: sessionRef.current,
-        userKey,
         brief: labBrief,
         shots: shotsRef.current,
         signal,
@@ -346,7 +340,7 @@ export function useEditSession(): EditSession {
       }
       return result;
     },
-    [model, userKey],
+    [model],
   );
 
   const cutHooks = useCallback(
@@ -412,8 +406,6 @@ export function useEditSession(): EditSession {
     error,
     model,
     setModel,
-    userKey,
-    setUserKey: keyStore.set,
     send,
     stop: () => abortRef.current?.abort(),
     undo: async () =>

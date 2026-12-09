@@ -105,12 +105,12 @@ async function callModel(req: LlmRequest, model: ModelId, key: string): Promise<
   };
 }
 
-export async function complete(req: LlmRequest): Promise<LlmResponse> {
-  const key = req.userKey ?? process.env.OPENCODE_API_KEY;
+export async function complete(req: LlmRequest, userKey: string | null = null): Promise<LlmResponse> {
+  const key = userKey ?? process.env.OPENCODE_API_KEY;
   if (!key) {
     throw new HttpError(503, "The model service is not configured.");
   }
-  if (req.userKey) {
+  if (userKey) {
     return await callModel(req, req.model, key).catch((error: Error) => {
       if (error instanceof HttpError) {
         throw error;

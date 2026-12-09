@@ -20,12 +20,12 @@ const PERMISSIONS = [
   { scope: "fieldcut:edit", label: "Edit and export" },
   { scope: "fieldcut:spend", label: "Spend on generation" },
 ];
-const PROVIDERS: { provider: SavedKey["provider"]; label: string; note: string }[] = [
+export const PROVIDERS: { provider: SavedKey["provider"]; label: string; note: string }[] = [
   { provider: "fal", label: "fal.ai", note: "Pays for images, clips and voice. Required to generate." },
   {
     provider: "opencode",
     label: "OpenCode Go",
-    note: "Optional. Lets the video planner use your own OpenCode Go key.",
+    note: "Optional. The editor and the video planner use it instead of the free models.",
   },
 ];
 
@@ -84,7 +84,7 @@ function Confirm({ action, label, run }: { action: string; label: string; run: (
   );
 }
 
-function KeyRow({
+export function KeyRow({
   provider,
   label,
   note,

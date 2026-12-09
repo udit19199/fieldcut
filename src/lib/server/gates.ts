@@ -5,6 +5,7 @@ import { HttpError } from "./http";
 import { complete, editorRequest } from "./llm";
 import { dailyAvailable, retryAfterSeconds, siteAvailable, takeDaily, takeSiteDaily } from "./rate-limit";
 import { checkHookRequest, checkLlmRequest } from "./validate";
+import { readKey } from "./vault";
 
 const USER_DAILY = 150;
 const SITE_DAILY = 3000;
@@ -17,7 +18,8 @@ const tooMany = (message: string): never => {
 
 export async function llmGate(userId: string, input: unknown) {
   const body = checkLlmRequest(input);
-  if (body.userKey) {
+  const userKey = readKey(userId, "opencode");
+  if (userKey) {
     if (body.model.trim() === "") {
       throw new HttpError(400, "Unknown model.");
     }
@@ -27,7 +29,7 @@ export async function llmGate(userId: string, input: unknown) {
   if (!editorRequest(body)) {
     throw new HttpError(400, "This endpoint only runs the Fieldcut editor agent.");
   }
-  if (!body.userKey && body.tools.length === 0) {
+  if (!userKey && body.tools.length === 0) {
     const first = body.messages[0];
     const framed =
       first?.role === "user" &&
@@ -37,10 +39,10 @@ export async function llmGate(userId: string, input: unknown) {
       throw new HttpError(400, "Without tools, this endpoint only describes video frames.");
     }
   }
-  if (!body.userKey) {
+  if (!userKey) {
     takeFreeModel(userId);
   }
-  return await complete(body);
+  return await complete(body, userKey);
 }
 
 export function takeFreeModel(userId: string): void {

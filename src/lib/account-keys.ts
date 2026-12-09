@@ -23,7 +23,10 @@ function subscribe(listener: () => void) {
   return accountKeys.subscribe(listener);
 }
 
+export const useAccountKeys = (): SavedKey[] | null =>
+  useSyncExternalStore(subscribe, accountKeys.get, () => null);
+
 export function useFalKey(): boolean | null {
-  const keys = useSyncExternalStore(subscribe, accountKeys.get, () => null);
+  const keys = useAccountKeys();
   return keys === null ? null : keys.some((key) => key.provider === "fal");
 }

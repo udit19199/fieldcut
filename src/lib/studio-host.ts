@@ -61,7 +61,6 @@ export async function startStudio(frame: HTMLIFrameElement): Promise<void> {
           editor: live,
           model: "deepseek-v4.1-flash",
           session: "studio",
-          userKey: "",
           brief,
           shots: null,
           signal,

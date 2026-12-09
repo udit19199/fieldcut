@@ -162,14 +162,10 @@ const chatMessage = (value: unknown, path: string): ChatMessage => {
 
 export const checkLlmRequest = (value: unknown): LlmRequest => {
   const body = object(value, "body");
-  exact(body, ["model", "session", "messages", "tools", "userKey"], "body");
+  exact(body, ["model", "session", "messages", "tools"], "body");
   const session = string(body.session, "body.session", 1, 80);
   if (!/^[A-Za-z0-9_-]+$/.test(session)) {
     fail("body.session may contain only letters, numbers, underscores and hyphens.");
-  }
-  const userKey = optionalString(body.userKey, "body.userKey", 1, 512);
-  if (userKey && [...userKey].some((char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) {
-    fail("body.userKey contains a control character.");
   }
   return {
     model: string(body.model, "body.model", 1, 128),
@@ -178,7 +174,6 @@ export const checkLlmRequest = (value: unknown): LlmRequest => {
       chatMessage(message, `body.messages[${index}]`),
     ),
     tools: array(body.tools, "body.tools", 0, 64) as ToolSpec[],
-    userKey,
   };
 };
 

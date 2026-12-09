@@ -16,7 +16,6 @@ export interface LabRun {
   editor: Editor;
   model: ModelId;
   session: string;
-  userKey: string;
   brief: string;
   shots: string | null;
   signal: AbortSignal;
@@ -82,7 +81,6 @@ export async function describeFootage(
       session: run.session,
       messages: [{ role: "user", content: parts }],
       tools: [],
-      userKey: run.userKey || undefined,
     },
     run.signal,
   );
@@ -150,7 +148,6 @@ async function cutAndRank(run: LabRun, base: Uint8Array): Promise<LabResult> {
       editor,
       model: run.model,
       session: `${run.session}-${variant.id}`,
-      userKey: run.userKey,
       context: `${footage}\nThe advert brief: ${run.brief}`,
       instruction: `Re-cut this advert so that its first ${HOOK_SECONDS} seconds become this opening: ${variant.idea}\nUse only the footage that exists: move the best-matching shot to the start, trim it, punch in, and add the on-screen text. Keep every other shot after it and keep the total length at or under the original. Then describe the opening you actually made.`,
       maxTurns: 22,

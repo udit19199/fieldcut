@@ -5,14 +5,16 @@ import { memo, useCallback, useRef, useState } from "react";
 
 import { Hint } from "@/components/ui/hint";
 import { IconKey, IconSend, IconStop } from "@/components/ui/icons";
-import { KeyField } from "@/components/ui/key-field";
 import { Modal } from "@/components/ui/modal";
 import { FullPicture } from "@/components/ui/picture";
 import { Segmented } from "@/components/ui/segmented";
+import type { SavedKey } from "@/lib/account-keys";
+import { accountKeys, useAccountKeys } from "@/lib/account-keys";
 import { CHAT_MODELS, DEFAULT_CHAT_MODEL } from "@/lib/chat-models";
 import type { EditSession } from "@/lib/session";
 
 import { ChipPopover } from "../create/chip-group";
+import { KeyRow, PROVIDERS } from "../settings/settings-view";
 import { button, chip } from "../ui";
 import { ChatLog } from "./chat-log";
 
@@ -54,15 +56,8 @@ function ModelName({ model, session }: { model: EditSession["model"]; session: R
 }
 
 const ModelTools = memo(
-  ({
-    model,
-    userKey,
-    session,
-  }: {
-    model: EditSession["model"];
-    userKey: string;
-    session: RefObject<EditSession>;
-  }) => {
+  ({ model, session }: { model: EditSession["model"]; session: RefObject<EditSession> }) => {
+    const saved = useAccountKeys()?.find((key) => key.provider === "opencode");
     const setModel = useCallback(
       (next: string) => {
         const choice = CHAT_MODELS.find((entry) => entry.id === next);
@@ -72,10 +67,13 @@ const ModelTools = memo(
       },
       [session],
     );
-    const setUserKey = useCallback(
-      (next: string) => {
-        session.current.setUserKey(next);
-        if (!next && !CHAT_MODELS.some((entry) => entry.id === session.current.model)) {
+    const put = useCallback(
+      (next: SavedKey[]) => {
+        accountKeys.set(next);
+        if (
+          !next.some((key) => key.provider === "opencode") &&
+          !CHAT_MODELS.some((entry) => entry.id === session.current.model)
+        ) {
           session.current.setModel(DEFAULT_CHAT_MODEL);
         }
       },
@@ -83,25 +81,23 @@ const ModelTools = memo(
     );
     return (
       <>
-        {userKey ? (
+        {saved ? (
           <ModelName model={model} session={session} />
         ) : (
           <Segmented label="Model" value={model} options={MODEL_OPTIONS} onChange={setModel} />
         )}
         <ChipPopover
           align="end"
-          label={userKey ? "Own model key saved" : "Use your own model key"}
+          label={saved ? "Own model key saved" : "Use your own model key"}
           title="OpenCode Go key"
-          triggerClass={`${chip(userKey !== "")} w-8 justify-center px-0`}
+          triggerClass={`${chip(saved !== undefined)} w-8 justify-center px-0`}
           trigger={<IconKey />}
         >
-          <KeyField
-            label="Your OpenCode Go key"
-            placeholder="Optional"
-            description="Saved in this browser."
-            value={userKey}
-            onChange={setUserKey}
-          />
+          <ul className="w-80">
+            {PROVIDERS.filter((entry) => entry.provider === "opencode").map((entry) => (
+              <KeyRow key={entry.provider} {...entry} saved={saved} put={put} />
+            ))}
+          </ul>
         </ChipPopover>
       </>
     );
@@ -164,7 +160,7 @@ function Composer({
           className="text-field placeholder:text-faint md:text-body field-sizing-content max-h-40 min-h-10 w-full resize-none bg-transparent px-2 pt-1.5 outline-none disabled:opacity-60"
         />
         <div className="flex items-center gap-1">
-          <ModelTools model={session.model} userKey={session.userKey} session={latest} />
+          <ModelTools model={session.model} session={latest} />
           {busy ? (
             <Hint label="Stop">
               <button

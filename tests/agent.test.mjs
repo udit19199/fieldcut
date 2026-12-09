@@ -109,7 +109,6 @@ test("the agent loop edits the real editor from scripted model replies", async (
       instruction: "Cut at 3 seconds and add the title FRESH DRIVE for the first 3 seconds",
       model: "deepseek-v4.1-flash",
       session: "test",
-      userKey: "",
       context: "",
       maxTurns: 8,
       signal: new AbortController().signal,
