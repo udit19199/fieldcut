@@ -10,6 +10,7 @@ process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-api-auth-")
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-api-test-secret-0123456789abcdef";
 process.env.BETTER_AUTH_URL = "http://localhost";
+process.env.APP_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-api-app-")), "app.db");
 
 const seen = { opencode: [] };
 const upstream = { opencode: null };
@@ -17,6 +18,9 @@ let server;
 let llm;
 let auth;
 let tools;
+let store;
+let watch;
+let userId;
 let cookie = "";
 let ipCounter = 0;
 
@@ -42,6 +46,8 @@ before(async () => {
   const agent = await bundle("agent", `${root}src/lib/agent/index.ts`);
   const editorTools = await bundle("editor-tools", `${root}src/lib/filmcraft/tools.ts`);
   tools = agent.agentTools(editorTools.toolSpecs);
+  watch = await bundle("events", `${root}src/app/api/projects/[project]/events/route.ts`);
+  store = await bundle("projects", `${root}src/lib/server/projects.ts`);
   const signedUp = await auth.POST(
     new Request("http://localhost/api/auth/sign-up/email", {
       method: "POST",
@@ -57,6 +63,7 @@ before(async () => {
     .getSetCookie()
     .find((value) => value.startsWith("better-auth.session_token="))
     .split(";")[0];
+  userId = (await signedUp.json()).user.id;
 });
 
 after(() => server.close());
@@ -70,6 +77,62 @@ function post(handler, path, body, headers = {}) {
     }),
   );
 }
+
+function feed(res) {
+  const body = res.body.getReader();
+  const decoder = new TextDecoder();
+  let text = "";
+  return {
+    text: () => text,
+    async until(pattern) {
+      while (!pattern.test(text)) {
+        const { value, done } = await body.read();
+        assert.ok(!done, "stream ended early");
+        text += decoder.decode(value, { stream: true });
+      }
+      return text;
+    },
+    cancel: () => body.cancel(),
+  };
+}
+
+const watchGet = (project, query = "", signal) =>
+  watch.GET(
+    new Request(`http://localhost/api/projects/${project}/events${query}`, { headers: { cookie }, signal }),
+    { params: Promise.resolve({ project }) },
+  );
+
+const event = (summary) => ({ actor: "test", tool: "render_frame", args: {}, summary, revision: null });
+
+test("watch: pushes recorded events, replays after=, and caps streams per user", async () => {
+  const project = store.addProject(userId, "Watch", { kind: "pending" });
+  store.recordEvent(project, event("first"));
+  store.recordEvent(project, event("second"));
+
+  const backlog = feed(await watchGet(project, "?after=1"));
+  assert.match(await backlog.until(/second/), /id: 2/);
+  assert.ok(!backlog.text().includes("first"));
+
+  const live = feed(await watchGet(project, "?after=2"));
+  store.recordEvent(project, event("third"));
+  assert.match(await live.until(/third/), /id: 3/);
+
+  const extra = await watchGet(project);
+  const aborting = new AbortController();
+  assert.equal((await watchGet(project, "", aborting.signal)).status, 200);
+  const capped = await watchGet(project);
+  assert.equal(capped.status, 429);
+  assert.equal(await capped.text(), "Too many watch streams are open. Close one and try again.");
+  aborting.abort();
+  const reopened = await watchGet(project);
+  assert.equal(reopened.status, 200);
+  assert.equal((await watchGet(project)).status, 429);
+  await backlog.cancel();
+  assert.equal((await watchGet(project)).status, 200);
+  await live.cancel();
+  await extra.body.cancel();
+  await reopened.body.cancel();
+});
 
 const IMAGE = "data:image/png;base64,iVBORw0KGgo=";
 

@@ -31,6 +31,13 @@ export type ProjectEvent = {
 
 type Row = { id: string; name: string; created_at: string; source: string };
 
+declare global {
+  var projectWatchers: Map<string, Set<() => void>> | undefined;
+}
+
+globalThis.projectWatchers ??= new Map();
+const watchers = globalThis.projectWatchers;
+
 const REPLAYABLE = /^(edit_.+|command_batch|undo|apply_hook)$/;
 
 const insert = db.prepare(
@@ -109,6 +116,17 @@ export function recordEvent(project: string, event: Omit<ProjectEvent, "seq" | "
     event.revision,
     new Date().toISOString(),
   );
+  for (const listener of watchers.get(project) ?? []) listener();
+}
+
+export function watchProject(project: string, listener: () => void): () => void {
+  const set = watchers.get(project) ?? new Set<() => void>();
+  set.add(listener);
+  watchers.set(project, set);
+  return () => {
+    set.delete(listener);
+    if (set.size === 0) watchers.delete(project);
+  };
 }
 
 export const projectEvents = (project: string, after = 0): ProjectEvent[] =>

@@ -30,24 +30,24 @@ globalThis.fetch = async () =>
     },
   });
 
-const call = (body) =>
+const call = (body, ip = "203.0.113.9") =>
   POST(
     new Request("http://localhost/api/hooks", {
       method: "POST",
-      headers: { "content-type": "application/json", "x-forwarded-for": "203.0.113.9" },
+      headers: { "content-type": "application/json", "x-forwarded-for": ip },
       body: JSON.stringify(body),
     }),
   );
 
 const valid = { tool: "write_hooks", brief: "A car", count: 3, language: "english" };
 
-test("hooks: validates the body and caps the account and visitor", async () => {
+test("hooks: validates the body and caps the account across visitors", async () => {
   assert.equal((await call({ ...valid, count: 4 })).status, 400);
   for (let index = 0; index < 20; index++) {
-    assert.equal((await call(valid)).status, 200);
+    assert.equal((await call(valid, `203.0.113.${index + 10}`)).status, 200);
   }
-  const limited = await call(valid);
+  const limited = await call(valid, "198.51.100.1");
   assert.equal(limited.status, 429);
   assert.ok(limited.headers.get("retry-after"));
-  assert.equal((await call({ ...valid, count: 4 })).status, 400);
+  assert.equal((await call({ ...valid, count: 4 }, "192.0.2.77")).status, 400);
 });
