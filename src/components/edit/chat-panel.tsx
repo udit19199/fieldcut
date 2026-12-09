@@ -138,7 +138,7 @@ function Composer({
 
   return (
     <form onSubmit={submit} className="shrink-0 p-3 pt-0">
-      <div className="border-line bg-surface hover:border-line-strong has-[textarea:focus-visible]:outline-accent flex flex-col gap-1 rounded-lg border p-1.5 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2">
+      <div className="border-line bg-surface hover:border-line-strong has-[textarea:focus-visible]:outline-accent flex flex-col gap-1 rounded-md border p-1.5 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2">
         <textarea
           ref={box}
           aria-label="Instruction"
@@ -245,7 +245,7 @@ export function ChatPanel({
           <FullPicture
             src={zoom}
             alt="Frame the model checked"
-            className="border-line h-auto max-h-[84dvh] w-auto max-w-[92vw] rounded-lg border"
+            className="border-line h-auto max-h-[84dvh] w-auto max-w-[92vw] rounded-md border"
           />
         )}
       </Modal>

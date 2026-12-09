@@ -85,7 +85,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   return (
     <form
       aria-label="Generate"
-      className="glass has-[textarea:focus-visible]:outline-accent grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-lg p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2"
+      className="glass has-[textarea:focus-visible]:outline-accent grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 rounded-md p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2"
       onSubmit={(event) => {
         event.preventDefault();
         submit();

@@ -90,7 +90,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
           <h1 className="text-h1">{copy.title}</h1>
           <p className="text-meta text-muted mt-2">{copy.lead}</p>
         </header>
-        <form method="post" onSubmit={submit} className="card flex flex-col gap-4 rounded-lg p-5">
+        <form method="post" onSubmit={submit} className="card flex flex-col gap-4 rounded-md p-5">
           {mode === "signup" && (
             <label className="flex flex-col gap-1.5">
               <span className="text-meta text-soft">Name</span>

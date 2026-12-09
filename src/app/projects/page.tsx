@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { Still } from "@/components/landing/scene";
 import { button } from "@/components/ui";
 import { FullPicture } from "@/components/ui/picture";
 import { requirePageUser } from "@/lib/server/page-auth";
@@ -55,6 +56,7 @@ export default async function ProjectsPage() {
         </ul>
       ) : (
         <div className="flex flex-col items-start gap-3">
+          <Still take={0} />
           <p className="text-meta text-muted">No projects yet.</p>
           <Link href="/settings/agents" className={button("primary", "sm")}>
             Connect an agent

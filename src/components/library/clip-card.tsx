@@ -34,7 +34,7 @@ export function ClipCard({
             <CardGridItem
               value={`${clip.id}:open`}
               type="button"
-              className="absolute inset-0 cursor-zoom-in rounded-lg outline-offset-[-2px]"
+              className="absolute inset-0 cursor-zoom-in rounded-md outline-offset-[-2px]"
               onClick={() => {
                 onView(clip);
               }}
@@ -45,7 +45,7 @@ export function ClipCard({
             <CardGridItem
               value={`${clip.id}:open`}
               render={<IntentLink href={`/edit?clip=${clip.id}`} />}
-              className="absolute inset-0 rounded-lg outline-offset-[-2px]"
+              className="absolute inset-0 rounded-md outline-offset-[-2px]"
             >
               <span className="sr-only">Open {clip.name} in the editor</span>
             </CardGridItem>

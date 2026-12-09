@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { Still } from "@/components/landing/scene";
 import { IntentLink } from "@/components/shell/intent-link";
 import { DropBox, Files, PageDrop, PickFiles } from "@/components/ui/drop-zone";
 import { clipFromFile, saveClip } from "@/lib/library";
@@ -66,8 +67,9 @@ export default function LibraryPage() {
         empty={
           <DropBox
             label="Choose a video or an image"
-            className="card hover:border-line-strong group-data-dragging/files:border-line-strong group-data-dragging/files:bg-raised flex min-h-[min(560px,calc(100dvh-var(--nav)-180px))] flex-col items-center justify-center gap-5 rounded-lg px-6 text-center"
+            className="card hover:border-line-strong group-data-dragging/files:border-line-strong group-data-dragging/files:bg-raised flex min-h-[min(560px,calc(100dvh-var(--nav)-180px))] flex-col items-center justify-center gap-5 rounded-md px-6 text-center"
           >
+            <Still take={1} />
             <span className="text-h2 pointer-coarse:hidden">Drop a video here</span>
             <span className="text-h2 hidden pointer-coarse:inline">No clips yet</span>
             <span className="flex flex-col items-center gap-2 sm:flex-row">

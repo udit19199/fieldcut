@@ -6,7 +6,7 @@ import { Picture } from "@/components/ui/picture";
 import { Segmented } from "@/components/ui/segmented";
 import type { Preview } from "@/lib/session";
 
-const BOX = "media-frame relative aspect-video w-full overflow-hidden rounded-lg bg-black";
+const BOX = "media-frame relative aspect-video w-full overflow-hidden rounded-md bg-black";
 
 export function PhonePreview({ originalUrl, preview }: { originalUrl: string; preview: Preview | null }) {
   const [showOriginal, setShowOriginal] = useState(false);

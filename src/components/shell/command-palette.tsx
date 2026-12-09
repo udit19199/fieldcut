@@ -81,7 +81,7 @@ export default function CommandPalette({
         className="text-text fixed inset-x-0 top-[12dvh] mx-auto w-[min(92vw,560px)] outline-none"
       >
         <DialogTitle className="sr-only">Command menu</DialogTitle>
-        <Command onAction={run} className="float flex flex-col overflow-hidden rounded-lg">
+        <Command onAction={run} className="float flex flex-col overflow-hidden rounded-md">
           <div className="border-line text-muted flex h-12 items-center gap-2.5 border-b px-4">
             <IconSearch />
             <CommandInput

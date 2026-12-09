@@ -24,7 +24,7 @@ function ImageView({ viewing, onClose }: { viewing: Viewing | null; onClose(): v
         <FullPicture
           src={viewing.url}
           alt={viewing.clip.prompt ?? viewing.clip.name}
-          className="border-line h-auto max-h-[88dvh] w-auto max-w-[92vw] rounded-lg border"
+          className="border-line h-auto max-h-[88dvh] w-auto max-w-[92vw] rounded-md border"
         />
       )}
     </Modal>

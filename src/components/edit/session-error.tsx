@@ -7,7 +7,7 @@ export function SessionError({ text }: { text: string | null }) {
   return (
     <p
       role="alert"
-      className="enter border-danger/40 text-meta text-danger flex gap-2 rounded-lg border px-3 py-2.5 break-words"
+      className="enter border-danger/40 text-meta text-danger flex gap-2 rounded-md border px-3 py-2.5 break-words"
     >
       <span className="mt-px">
         <IconX />

@@ -34,7 +34,7 @@ export function toggleState(shown: boolean): string {
 }
 
 const TILE =
-  "press-soft media-frame relative overflow-hidden rounded-lg bg-raised group-hover:border-line-strong";
+  "press-soft media-frame relative overflow-hidden rounded-md bg-raised group-hover:border-line-strong";
 
 const BeforeToggle = island<BeforeToggleProps>(
   async () => await import("./before-toggle"),
@@ -185,7 +185,7 @@ function GallerySkeleton() {
     <div aria-hidden="true" className="columns-2 gap-4 md:columns-3 xl:columns-4">
       {SKELETON.map((ratio, index) => (
         <div key={`${ratio}-${String(index)}`} className="mb-6 break-inside-avoid">
-          <div className="shimmer rounded-lg" style={{ aspectRatio: ratio }} />
+          <div className="shimmer rounded-md" style={{ aspectRatio: ratio }} />
           <div className="flex flex-col gap-2 pt-3">
             <div className="bg-raised h-3 w-4/5 rounded-sm" />
             <div className="bg-raised h-7 w-28 rounded-md" />

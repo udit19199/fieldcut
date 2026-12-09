@@ -18,8 +18,6 @@ import { PlayIcon } from "@phosphor-icons/react/dist/ssr/Play";
 import { PlugIcon } from "@phosphor-icons/react/dist/ssr/Plug";
 import { ScissorsIcon } from "@phosphor-icons/react/dist/ssr/Scissors";
 import { SidebarSimpleIcon } from "@phosphor-icons/react/dist/ssr/SidebarSimple";
-import { SignInIcon } from "@phosphor-icons/react/dist/ssr/SignIn";
-import { SignOutIcon } from "@phosphor-icons/react/dist/ssr/SignOut";
 import { SparkleIcon } from "@phosphor-icons/react/dist/ssr/Sparkle";
 import { SquaresFourIcon } from "@phosphor-icons/react/dist/ssr/SquaresFour";
 import { StopIcon } from "@phosphor-icons/react/dist/ssr/Stop";
@@ -39,8 +37,6 @@ function make(Glyph: Icon) {
 }
 
 export const IconCompass = make(CompassIcon);
-export const IconSignIn = make(SignInIcon);
-export const IconSignOut = make(SignOutIcon);
 export const IconSpark = make(SparkleIcon);
 export const IconScissors = make(ScissorsIcon);
 export const IconStack = make(SquaresFourIcon);
@@ -66,3 +62,12 @@ export const IconCamera = make(VideoCameraIcon);
 export const IconInfo = make(InfoIcon);
 export const IconPlug = make(PlugIcon);
 export const IconSpinner = make(CircleNotchIcon);
+
+export function Logo({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={className}>
+      <rect width="64" height="64" rx="16" fill="#fff" />
+      <path fill="#000" d="M19 14h9v36h-9zM28 14h19v9H28zM28 28h13v9H28z" />
+    </svg>
+  );
+}

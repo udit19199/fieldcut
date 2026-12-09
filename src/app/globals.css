@@ -18,7 +18,7 @@
 }
 
 @theme {
-  --color-bg: #0a0908;
+  --color-bg: #000;
   --color-surface: #111010;
   --color-raised: #171615;
   --color-hover: #1f1e1c;
@@ -26,12 +26,12 @@
   --color-line: #2d2b28;
   --color-line-soft: #211f1d;
   --color-line-strong: #4a4642;
-  --color-text: #f5f3ef;
+  --color-text: #fff;
   --color-soft: #c9c5be;
   --color-muted: #9b968e;
   --color-faint: #6f6a62;
   --color-accent: #d1fe17;
-  --color-accent-ink: #0a0908;
+  --color-accent-ink: #000;
   --color-danger: #f5f3ef;
   --color-success: #d1fe17;
   --font-sans:
@@ -49,17 +49,16 @@
   --text-h2: 20px;
   --text-h2--line-height: 28px;
   --text-h2--font-weight: 500;
-  --text-h1: 28px;
-  --text-h1--line-height: 34px;
-  --text-h1--letter-spacing: -0.02em;
+  --text-h1: 32px;
+  --text-h1--line-height: 36px;
+  --text-h1--letter-spacing: -0.035em;
   --text-h1--font-weight: 500;
   --text-field: 16px;
   --text-field--line-height: 22px;
 
   --radius-*: initial;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-sm: 2px;
+  --radius-md: 4px;
 }
 
 :root {
@@ -73,7 +72,7 @@
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --shadow-float: 0 12px 32px -8px rgb(0 0 0 / 0.8);
-  --nav: 52px;
+  --nav: 48px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -131,13 +130,6 @@
   ::selection {
     background: var(--color-text);
     color: var(--color-bg);
-  }
-  html:has(.landing) {
-    background: #000;
-  }
-
-  html:has(.landing) body {
-    background: #000;
   }
 }
 

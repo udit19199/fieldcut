@@ -364,7 +364,7 @@ function Tokens({ initial }: { initial: TokenView[] }) {
                 <IconChevron />
               </span>
             </SelectTrigger>
-            <SelectContent className="pop float text-text m-0 flex flex-col rounded-lg p-1">
+            <SelectContent className="pop float text-text m-0 flex flex-col rounded-md p-1">
               {EXPIRIES.map((expiry) => (
                 <SelectItem
                   key={expiry.value}

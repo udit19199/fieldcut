@@ -11,7 +11,7 @@ import { FullPicture } from "../ui/picture";
 
 const time = (value: string) =>
   new Date(value).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-const EDGE = "pointer-events-none absolute inset-0 rounded-lg ring-1 ring-white/10 ring-inset";
+const EDGE = "pointer-events-none absolute inset-0 rounded-md ring-1 ring-white/10 ring-inset";
 
 export function WatchView({
   project,
@@ -76,7 +76,7 @@ export function WatchView({
             {status}
           </span>
         </header>
-        <div className="bg-raised relative aspect-video w-full overflow-hidden rounded-lg">
+        <div className="bg-raised relative aspect-video w-full overflow-hidden rounded-md">
           {typeof exported === "string" ? (
             <video key={exported} src={exported} controls muted playsInline className="size-full" />
           ) : frame > 0 ? (

@@ -1,5 +1,6 @@
 import { IntentLink } from "@/components/shell/intent-link";
 import { SignOut } from "@/components/shell/sign-out";
+import { Logo } from "@/components/ui/icons";
 
 import { Demo } from "./demo";
 
@@ -12,10 +13,7 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
         nav={
           <nav className={styles.nav} aria-label="Main">
             <a href="/" className={styles.logo}>
-              <svg viewBox="0 0 64 64" aria-hidden="true">
-                <rect width="64" height="64" rx="16" fill="#fff" />
-                <path fill="#000" d="M19 14h9v36h-9zM28 14h19v9H28zM28 28h13v9H28z" />
-              </svg>
+              <Logo />
               Fieldcut
             </a>
             <div className={styles.links}>

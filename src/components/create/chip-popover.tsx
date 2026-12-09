@@ -26,7 +26,7 @@ export default function ChipPopoverView({
         align={align}
         sideOffset={8}
         collisionPadding={12}
-        className="pop float rounded-lg p-3"
+        className="pop float rounded-md p-3"
       >
         {children}
       </PopoverContent>

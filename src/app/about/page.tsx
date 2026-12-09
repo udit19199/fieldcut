@@ -47,7 +47,7 @@ export default function AboutPage() {
         <h2 id="try" className="text-h2">
           How to test it
         </h2>
-        <ol className="card divide-line-soft divide-y rounded-lg">
+        <ol className="card divide-line-soft divide-y rounded-md">
           {TRY.map(([step, href, label, rest]) => (
             <li key={step} className="text-meta text-soft flex gap-4 px-4 py-2.5">
               <span className="text-muted tnum font-mono">{step}</span>
@@ -68,7 +68,7 @@ export default function AboutPage() {
         <h2 id="keys" className="text-h2">
           Keyboard
         </h2>
-        <dl className="card divide-line-soft divide-y rounded-lg">
+        <dl className="card divide-line-soft divide-y rounded-md">
           {SHORTCUTS.map(([keys, action]) => (
             <div key={keys} className="flex items-center justify-between gap-4 px-4 py-2.5">
               <dt className="text-meta text-soft">{action}</dt>

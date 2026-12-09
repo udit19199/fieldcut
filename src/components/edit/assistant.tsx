@@ -19,8 +19,8 @@ const PANEL = "flex min-h-0 flex-1 flex-col outline-offset-[-2px]";
 function Pending() {
   return (
     <div aria-hidden="true" className="flex flex-col gap-2 p-3">
-      <div className="shimmer h-24 rounded-lg" />
-      <div className="shimmer h-24 rounded-lg" />
+      <div className="shimmer h-24 rounded-md" />
+      <div className="shimmer h-24 rounded-md" />
     </div>
   );
 }
