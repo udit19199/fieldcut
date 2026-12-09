@@ -1,5 +1,7 @@
 import { memo } from "react";
 
+import { FRAME } from "@/components/ui";
+
 const HORIZON = 262;
 type Take = 0 | 1 | 2;
 const TAKES = [
@@ -130,3 +132,11 @@ export const Scene = memo(({ take, edit = 0, view = "0 0 800 450" }: SceneProps)
     </svg>
   );
 });
+
+export function Still({ take }: { take: Take }) {
+  return (
+    <span className={`${FRAME} max-w-80 [&>svg]:size-full`}>
+      <Scene take={take} />
+    </span>
+  );
+}

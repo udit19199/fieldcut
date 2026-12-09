@@ -62,7 +62,10 @@ export function Stage({
       : "Loading the editor in the background…";
 
   return (
-    <div ref={trackChrome} className="relative lg:min-h-0 lg:flex-1 lg:overflow-hidden">
+    <div
+      ref={trackChrome}
+      className="lg:border-line-soft relative lg:m-4 lg:min-h-0 lg:flex-1 lg:overflow-hidden lg:rounded-lg lg:border"
+    >
       <iframe
         ref={session.frameRef}
         title="FilmCraft editor"

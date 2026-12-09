@@ -1,11 +1,13 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
-import { IconSignIn, IconSignOut } from "@/components/ui/icons";
+import { IconArrowUpRight, Logo } from "@/components/ui/icons";
 import { useStore } from "@/lib/store";
-
+import { ChipPopover } from "../create/chip-group";
 import { isActive, jobs } from "../create/use-generation";
+import { button } from "../ui";
 import { IntentLink } from "./intent-link";
 import { SignOut } from "./sign-out";
 
@@ -17,18 +19,18 @@ interface Entry {
 }
 
 const LINK =
-  "press flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-1.5 font-mono sm:px-2 text-meta lowercase select-none";
+  "press flex min-h-11 shrink-0 items-center gap-0.5 whitespace-nowrap px-0.5 text-[14px] select-none hover:text-white";
 
 function entries(path: string, signedIn: boolean): Entry[] {
   return [
-    { key: "explore", href: "/explore", label: "explore", current: path === "/explore" },
-    { key: "create", href: "/create", label: "create", current: path === "/create" },
-    { key: "edit", href: "/edit", label: "edit", current: path === "/edit" },
-    { key: "library", href: "/library", label: "library", current: path === "/library" },
+    { key: "explore", href: "/explore", label: "Explore", current: path === "/explore" },
+    { key: "create", href: "/create", label: "Create", current: path === "/create" },
+    { key: "edit", href: "/edit", label: "Edit", current: path === "/edit" },
+    { key: "library", href: "/library", label: "Library", current: path === "/library" },
     ...(signedIn
       ? [
-          { key: "projects", href: "/projects", label: "projects", current: path.startsWith("/projects") },
-          { key: "settings", href: "/settings", label: "settings", current: path.startsWith("/settings") },
+          { key: "projects", href: "/projects", label: "Projects", current: path.startsWith("/projects") },
+          { key: "settings", href: "/settings", label: "Settings", current: path.startsWith("/settings") },
         ]
       : []),
   ];
@@ -42,58 +44,105 @@ function Pending() {
   return <span className="text-tag text-accent tnum font-mono">{count}</span>;
 }
 
-const IDLE = "text-muted hover:bg-hover hover:text-text";
+function AppLinks({
+  path,
+  signedIn,
+  className,
+  onPick,
+}: {
+  path: string;
+  signedIn: boolean;
+  className: string;
+  onPick?(): void;
+}) {
+  return (
+    <>
+      {entries(path, signedIn).map((entry) => (
+        <IntentLink
+          key={entry.key}
+          href={entry.href}
+          aria-current={entry.current ? "page" : undefined}
+          onClick={onPick}
+          className={`${LINK} ${entry.current ? "text-white" : ""} ${className}`}
+        >
+          {entry.label}
+          {entry.key === "create" && <Pending />}
+        </IntentLink>
+      ))}
+      {signedIn ? (
+        <SignOut
+          className={`${LINK} ${className} cursor-pointer data-disabled:opacity-60 data-pending:opacity-60`}
+        >
+          Sign out
+        </SignOut>
+      ) : null}
+    </>
+  );
+}
+
+function PhoneMenu({ path }: { path: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <ChipPopover
+      label="Menu"
+      title="Menu"
+      side="bottom"
+      align="end"
+      open={open}
+      onOpenChange={setOpen}
+      triggerClass={button("ghost", "sm")}
+      trigger="Menu"
+    >
+      <div className="text-nav flex w-44 flex-col">
+        <AppLinks path={path} signedIn className="w-full" onPick={() => setOpen(false)} />
+      </div>
+    </ChipPopover>
+  );
+}
 
 export function TopNav({ signedIn }: { signedIn: boolean }) {
   const pathname = usePathname();
   if (pathname === "/") {
     return null;
   }
-  const onAuthPage = pathname === "/signin" || pathname === "/signup";
   return (
-    <nav
-      aria-label="Main"
-      className="border-line bg-bg/90 sticky top-0 z-40 h-(--nav) border-b backdrop-blur-sm"
-    >
-      <div className="mx-auto flex h-full max-w-[1280px] items-center gap-4 px-4 md:gap-6 md:px-6">
+    <nav aria-label="Main" className="bg-bg sticky top-0 z-40 h-(--nav)">
+      <div className="mx-auto flex h-full max-w-[1440px] items-center gap-4 px-3 sm:px-6">
         <IntentLink
           href="/"
           aria-label="Fieldcut home"
-          className="press text-body text-text flex h-9 shrink-0 items-center rounded-sm font-semibold tracking-tight"
+          className="press text-text flex min-h-11 shrink-0 items-center gap-2.5 text-[18px] font-semibold tracking-[-0.02em]"
         >
+          <Logo className="size-[22px]" />
           Fieldcut
         </IntentLink>
         {pathname === "/consent" ? null : (
-          <div className="no-scrollbar ml-auto flex min-w-0 items-center gap-0.5 overflow-x-auto sm:gap-1">
-            {entries(pathname, signedIn).map((entry) => (
-              <IntentLink
-                key={entry.key}
-                href={entry.href}
-                aria-current={entry.current ? "page" : undefined}
-                className={`${LINK} ${entry.current ? "text-text" : IDLE}`}
-              >
-                {entry.current && <span aria-hidden="true" className="bg-accent size-1 rounded-full" />}
-                {entry.label}
-                {entry.key === "create" && <Pending />}
-              </IntentLink>
-            ))}
+          <div className="no-scrollbar fade-x text-nav ml-auto flex min-w-0 items-center gap-[clamp(14px,2vw,28px)] overflow-x-auto">
+            <AppLinks path={pathname} signedIn={signedIn} className="max-sm:hidden" />
             {signedIn ? (
-              <SignOut
-                className={`${LINK} ${IDLE} cursor-pointer data-disabled:opacity-60 data-pending:opacity-60`}
-              >
-                <span className="sm:hidden">
-                  <IconSignOut />
-                </span>
-                <span className="max-sm:sr-only">sign out</span>
-              </SignOut>
-            ) : null}
-            {!(signedIn || onAuthPage) && (
-              <IntentLink href="/signin" className={`${LINK} ${IDLE}`}>
-                <span className="sm:hidden">
-                  <IconSignIn />
-                </span>
-                <span className="max-sm:sr-only">sign in</span>
-              </IntentLink>
+              <span className="sm:hidden">
+                <PhoneMenu path={pathname} />
+              </span>
+            ) : (
+              <>
+                <a
+                  href="https://github.com/udit19199/fieldcut"
+                  target="_blank"
+                  rel="noreferrer"
+                  className={LINK}
+                >
+                  Docs
+                  <span className="[&>svg]:size-3">
+                    <IconArrowUpRight />
+                  </span>
+                </a>
+                <IntentLink href="/signin" className={LINK}>
+                  Sign in
+                </IntentLink>
+                <IntentLink href="/signup" className={`${LINK} text-white`}>
+                  Sign up
+                </IntentLink>
+              </>
             )}
           </div>
         )}

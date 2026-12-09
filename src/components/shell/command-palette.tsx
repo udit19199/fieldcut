@@ -87,7 +87,7 @@ export default function CommandPalette({
             <CommandInput
               aria-label="Search pages and actions"
               placeholder="Search pages and actions…"
-              className="text-field text-text placeholder:text-faint md:text-body h-full min-w-0 flex-1 bg-transparent outline-none"
+              className="text-field text-text placeholder:text-placeholder md:text-body h-full min-w-0 flex-1 bg-transparent outline-none"
             />
             <span className={kbd}>esc</span>
           </div>

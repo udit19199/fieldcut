@@ -51,7 +51,9 @@ export function ConsentView(props: Props) {
     <div className="flex min-h-[calc(100dvh-var(--nav))] items-center justify-center px-4 py-12">
       <div className="w-full max-w-[420px]">
         <header className="mb-7 text-center">
-          <h1 className="text-h1 break-words">Connect {props.client}</h1>
+          <h1 className="text-h1 break-words">
+            Connect {props.clientHost ? props.client : props.redirectHost}
+          </h1>
           <p className="text-meta text-muted mt-2 break-words">It will act for {props.account}.</p>
         </header>
         <div className="card flex flex-col gap-4 rounded-lg p-5">
@@ -69,7 +71,7 @@ export function ConsentView(props: Props) {
           <p className="text-tag text-muted break-words">
             {props.clientHost
               ? `Client from ${props.clientHost}.`
-              : "Unverified client: the name is what it says about itself."}{" "}
+              : `Unverified client. It calls itself ${props.client}.`}{" "}
             Your API keys are never shared.
           </p>
           <div className="flex gap-2">
@@ -77,7 +79,7 @@ export function ConsentView(props: Props) {
               type="button"
               data-action="consent.deny"
               disabled={pending !== false}
-              className={`${button("secondary")} flex-1`}
+              className={`${button("secondary", "sm")} flex-1`}
               onClick={() => answer(false)}
             >
               Deny
@@ -86,7 +88,7 @@ export function ConsentView(props: Props) {
               type="button"
               data-action="consent.allow"
               disabled={pending !== false}
-              className={`${button("primary")} flex-1`}
+              className={`${button("primary", "sm")} flex-1`}
               onClick={() => answer(true)}
             >
               {pending === "allow" && <span className="spinner size-3.5" />}

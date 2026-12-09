@@ -22,7 +22,7 @@ import { ContextBar } from "./context-bar";
 import { useBoot } from "./editor-boot";
 import { Stage } from "./stage";
 import type { Tab } from "./tabs";
-import { TABS } from "./tabs";
+import { TAB, TABS } from "./tabs";
 import { useParamLoader } from "./use-param-loader";
 
 const ASSISTANT = "assistant";
@@ -52,12 +52,9 @@ const Assistant = island<ComponentProps<typeof AssistantView>>(
   async () => await import("./assistant").then((module) => ({ default: module.Assistant })),
   ({ tab }) => (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-line flex h-10 shrink-0 items-center gap-0.5 border-b px-2">
+      <div className="border-line flex h-10 shrink-0 items-center gap-1 border-b px-2">
         {TABS.map((item) => (
-          <span
-            key={item.id}
-            className={`text-meta flex h-7 items-center rounded-md border px-2.5 ${item.id === tab ? "border-line bg-raised text-text" : "text-muted border-transparent"}`}
-          >
+          <span key={item.id} data-selected={item.id === tab ? "" : undefined} className={TAB}>
             {item.label}
           </span>
         ))}

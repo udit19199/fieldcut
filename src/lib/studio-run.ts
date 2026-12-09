@@ -61,7 +61,7 @@ function edited(book: RunBook, timeline: TimelineState): StudioOutcome & { ok: t
   return { ok: true, result: { ok: true, revision: book.revision, timeline, verified: verified(book) } };
 }
 
-const fail = (error: string): StudioOutcome => ({ ok: false, error: asMcp(error) });
+const fail = (error: string): StudioOutcome & { ok: false } => ({ ok: false, error: asMcp(error) });
 
 const ok = (result: JsonObject): RunOutcome => ({ outcome: { ok: true, result } });
 
@@ -128,10 +128,14 @@ export async function runCommand(
     return { outcome: fail("The editor in the tab has not started yet. Wait a few seconds.") };
   }
   if (!ANYTIME.has(command.tool) && link.busy()) {
+    const exporting = session.status === "exporting";
     return {
-      outcome: fail(
-        `The editor tab is busy (${session.status === "exporting" ? "exporting" : "working"}). Wait, or call jobs_wait for your job, then retry.`,
-      ),
+      outcome: {
+        ...fail(
+          `The editor tab is busy (${exporting ? "exporting" : "working"}). Wait, or call jobs_wait for your job, then retry.`,
+        ),
+        say: `${exporting ? "Export is" : "The editor is"} still running. Try again when it finishes.`,
+      },
     };
   }
   if (!ANYTIME.has(command.tool) && !session.clip) {
