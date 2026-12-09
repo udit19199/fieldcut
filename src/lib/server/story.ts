@@ -21,7 +21,7 @@ const USD_UNITS = 10_000;
 
 const PRICES = { imageUsd: 0.003, hookUsdPerS: 0.035, voiceUsdPer1kChars: 0.02 };
 
-const budgetUsd = () => Number(process.env.FAL_DAILY_BUDGET_USD ?? 5);
+const budgetUsd = () => Number(process.env.FAL_DAILY_BUDGET_USD || 5);
 
 export const budgetMessage = () =>
   `Fieldcut reached today's video budget of $${budgetUsd()}. Try again tomorrow.`;

@@ -19,8 +19,15 @@ await build({
   logLevel: "silent",
 });
 
-const { visitorIp, dailyAvailable, takeDaily, takeSiteDaily, siteAvailable, retryAfterSeconds } =
-  await import(pathToFileURL(`${root}tests/.out/rate.js`).href);
+const {
+  visitorIp,
+  dailyAvailable,
+  takeDaily,
+  takeSiteDaily,
+  siteAvailable,
+  spendSiteDaily,
+  retryAfterSeconds,
+} = await import(pathToFileURL(`${root}tests/.out/rate.js`).href);
 
 const request = (headers) => new Request("http://localhost/api/llm", { headers });
 
@@ -47,4 +54,12 @@ test("rate limit: counters are durable and independent", () => {
   assert.equal(takeSiteDaily("test", 2), false);
   const retry = retryAfterSeconds();
   assert.ok(retry >= 1 && retry <= 86_400);
+});
+
+test("rate limit: a daily spend never passes its cap, even for one large amount", () => {
+  assert.equal(spendSiteDaily("spend", 6000, 5000), false);
+  assert.equal(spendSiteDaily("spend", 3000, 5000), true);
+  assert.equal(spendSiteDaily("spend", 2500, 5000), false);
+  assert.equal(spendSiteDaily("spend", 2000, 5000), true);
+  assert.equal(siteAvailable("spend", 5000), false);
 });
