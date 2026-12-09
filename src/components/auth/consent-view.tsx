@@ -16,14 +16,16 @@ type Props =
       oauthQuery: string;
     };
 
+const EXPIRED = "This sign-in request expired or was changed. Start again from your agent.";
+
 export function ConsentView(props: Props) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  if (props.expired) {
+  const [pending, setPending] = useState<boolean | "allow">(false);
+  const [dead, setDead] = useState<string | null>(props.expired ? EXPIRED : null);
+  if (dead || props.expired) {
     return (
       <div className="flex min-h-[calc(100dvh-var(--nav))] items-center justify-center px-4 py-12">
-        <p className="text-meta text-muted max-w-[380px] text-center">
-          This sign-in request expired or was changed. Start again from your agent.
+        <p role="alert" className="text-meta text-muted max-w-[380px] text-center">
+          {dead ?? EXPIRED}
         </p>
       </div>
     );
@@ -32,8 +34,7 @@ export function ConsentView(props: Props) {
     if (props.expired) {
       return;
     }
-    setPending(true);
-    setError(null);
+    setPending(accept ? "allow" : true);
     const res = await fetch("/api/auth/oauth2/consent", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -44,8 +45,7 @@ export function ConsentView(props: Props) {
       window.location.assign(body.url);
       return;
     }
-    setError(body.error_description ?? body.message ?? "That did not work. Start again from your agent.");
-    setPending(false);
+    setDead(body.error_description ?? body.message ?? "That did not work. Start again from your agent.");
   }
   return (
     <div className="flex min-h-[calc(100dvh-var(--nav))] items-center justify-center px-4 py-12">
@@ -72,16 +72,11 @@ export function ConsentView(props: Props) {
               : "Unverified client: the name is what it says about itself."}{" "}
             Your API keys are never shared.
           </p>
-          {error ? (
-            <p role="alert" className="text-meta text-danger">
-              {error}
-            </p>
-          ) : null}
           <div className="flex gap-2">
             <button
               type="button"
               data-action="consent.deny"
-              disabled={pending}
+              disabled={pending !== false}
               className={`${button("secondary")} flex-1`}
               onClick={() => answer(false)}
             >
@@ -90,11 +85,12 @@ export function ConsentView(props: Props) {
             <button
               type="button"
               data-action="consent.allow"
-              disabled={pending}
+              disabled={pending !== false}
               className={`${button("primary")} flex-1`}
               onClick={() => answer(true)}
             >
-              Allow
+              {pending === "allow" && <span className="spinner size-3.5" />}
+              {pending === "allow" ? "Allowing…" : "Allow"}
             </button>
           </div>
         </div>

@@ -72,7 +72,6 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
       return;
     }
     if (model.kind === "image-to-video" && !image) {
-      setProblem("This model starts from an image. Choose one.");
       setPicking(true);
       return;
     }
@@ -112,7 +111,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
         }}
         placeholder={isImage ? "Describe the image…" : "Describe the shot…"}
         aria-invalid={problem !== null && !input.prompt}
-        className="text-field text-text placeholder:text-faint md:text-body col-span-2 row-start-1 field-sizing-content max-h-36 min-h-12 w-full resize-none bg-transparent px-2 pt-2 pb-1 outline-none"
+        className="text-field text-text placeholder:text-faint md:text-body col-span-2 row-start-1 field-sizing-content max-h-36 min-h-12 w-full resize-none bg-transparent px-2 pt-2 pb-1 outline-none [mask-image:linear-gradient(to_bottom,transparent,black_8px)]"
       />
       <p
         aria-live="polite"
@@ -132,7 +131,15 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           width="w-60"
         />
         {model.kind === "image-to-video" && (
-          <StartImage image={image} onChange={setImage} open={picking} setOpen={setPicking} />
+          <StartImage
+            image={image}
+            onChange={setImage}
+            open={picking}
+            setOpen={(open) => {
+              setProblem(null);
+              setPicking(open);
+            }}
+          />
         )}
         {!isImage && (
           <ChipMenu
@@ -187,12 +194,20 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           />
         )}
         {falKey === false && (
-          <Link href="/settings" data-action="settings.keys" className={chip(false)}>
+          <Link
+            href="/settings"
+            data-action="settings.keys"
+            className="press border-accent bg-raised text-accent text-meta inline-flex h-8 shrink-0 select-none items-center rounded-sm border px-2.5"
+          >
             Add fal.ai key
           </Link>
         )}
       </div>
-      <button type="submit" className={`${button("primary", "sm")} col-start-2 row-start-3 self-end`}>
+      <button
+        type="submit"
+        disabled={falKey === false}
+        className={`${button("primary", "sm")} col-start-2 row-start-3 self-end disabled:opacity-40`}
+      >
         {pending && <span className="spinner size-3.5" />}
         Generate
       </button>

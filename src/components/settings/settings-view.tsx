@@ -11,6 +11,7 @@ import { accountKeys, loadKeys } from "@/lib/account-keys";
 import { useStore } from "@/lib/store";
 
 import { button, field, heading } from "../ui";
+import { IconChevron } from "../ui/icons";
 
 type Token = {
   id: string;
@@ -84,10 +85,26 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Problem({ text }: { text: string | null }) {
   return text ? (
-    <p role="alert" className="text-meta text-danger">
+    <p role="alert" className="text-meta text-danger border-danger/40 flex gap-2 rounded-md border px-3 py-2">
+      <span aria-hidden="true">×</span>
       {text}
     </p>
   ) : null;
+}
+
+function Confirm({ action, label, run }: { action: string; label: string; run: () => void }) {
+  const [armed, setArmed] = useState(false);
+  return (
+    <button
+      type="button"
+      data-action={action}
+      className={armed ? button("secondary", "xs") : button("ghost", "xs")}
+      onBlur={() => setArmed(false)}
+      onClick={() => (armed ? run() : setArmed(true))}
+    >
+      {armed ? `Confirm ${label.toLowerCase()}` : label}
+    </button>
+  );
 }
 
 function Copy({ text, label }: { text: string; label: string }) {
@@ -183,14 +200,7 @@ function KeyRow({
             >
               Replace
             </button>
-            <button
-              type="button"
-              data-action="settings.key.remove"
-              className={button("ghost", "xs")}
-              onClick={remove}
-            >
-              Remove
-            </button>
+            <Confirm action="settings.key.remove" label="Remove" run={remove} />
           </>
         ) : null}
       </div>
@@ -206,7 +216,7 @@ function KeyRow({
             placeholder={`Paste your ${label} key`}
             className={field}
           />
-          <button type="submit" data-action="settings.key.save" className={button("primary")}>
+          <button type="submit" data-action="settings.key.save" className={button("secondary")}>
             Save
           </button>
         </form>
@@ -365,14 +375,7 @@ function Agents() {
                   {agent.scopes.join(", ")} · since {day(agent.connected_at)}
                 </p>
               </div>
-              <button
-                type="button"
-                data-action="settings.agent.revoke"
-                className={button("ghost", "xs")}
-                onClick={() => revoke(agent.client_id)}
-              >
-                Revoke
-              </button>
+              <Confirm action="settings.agent.revoke" label="Revoke" run={() => revoke(agent.client_id)} />
             </li>
           ))}
         </ul>
@@ -396,7 +399,8 @@ function Tokens() {
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem(null);
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     const expiry = String(data.get("expiry"));
     try {
       const reply = await call<{ token: string; tokens: Token[] }>("/api/account/tokens", {
@@ -409,6 +413,7 @@ function Tokens() {
       });
       setTokens(reply.tokens);
       setCreated(reply.token);
+      form.reset();
     } catch (error) {
       setProblem((error as Error).message);
     }
@@ -446,7 +451,7 @@ function Tokens() {
         <CheckboxGroup
           name="scope"
           aria-label="Permissions"
-          defaultValue={PERMISSIONS.map(({ scope }) => scope)}
+          defaultValue={["fieldcut:read", "fieldcut:edit"]}
           className="flex flex-wrap gap-4"
         >
           {PERMISSIONS.map(({ scope, label }) => (
@@ -463,8 +468,14 @@ function Tokens() {
         </CheckboxGroup>
         <div className="flex items-center gap-3">
           <Select name="expiry" items={EXPIRIES} defaultValue="90">
-            <SelectTrigger aria-label="Expires" className={`${field} max-w-40 text-left`}>
+            <SelectTrigger
+              aria-label="Expires"
+              className={`${field} flex max-w-40 items-center justify-between text-left`}
+            >
               <SelectValue />
+              <span className="text-muted [&_svg]:size-3">
+                <IconChevron />
+              </span>
             </SelectTrigger>
             <SelectContent className="pop float text-text m-0 flex flex-col rounded-lg p-1">
               {EXPIRIES.map((expiry) => (
@@ -481,7 +492,7 @@ function Tokens() {
           <button
             type="submit"
             data-action="settings.token.create"
-            className={`${button("secondary")} ml-auto`}
+            className={`${button("primary")} ml-auto`}
           >
             Create token
           </button>
@@ -501,14 +512,7 @@ function Tokens() {
                   {token.expires_at ? day(token.expires_at) : "never"}
                 </p>
               </div>
-              <button
-                type="button"
-                data-action="settings.token.revoke"
-                className={button("ghost", "xs")}
-                onClick={() => revoke(token.id)}
-              >
-                Revoke
-              </button>
+              <Confirm action="settings.token.revoke" label="Revoke" run={() => revoke(token.id)} />
             </li>
           ))}
         </ul>
