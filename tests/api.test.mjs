@@ -4,11 +4,8 @@ import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, readBody, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-api-auth-")), "auth.db");
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-api-test-secret-0123456789abcdef";
@@ -23,16 +20,6 @@ let cookie = "";
 let ipCounter = 0;
 
 const newIp = () => `10.0.0.${++ipCounter}`;
-
-async function readBody(req) {
-  return await new Promise((resolve) => {
-    const chunks = [];
-    req.on("data", (c) => chunks.push(c));
-    req.on("end", () => {
-      resolve(Buffer.concat(chunks).toString("utf-8"));
-    });
-  });
-}
 
 before(async () => {
   server = createServer(async (req, res) => {
@@ -49,29 +36,11 @@ before(async () => {
   const base = `http://127.0.0.1:${server.address().port}`;
   process.env.OPENCODE_BASE_URL = `${base}/opencode`;
   process.env.OPENCODE_API_KEY = "env-opencode";
-  await build({
-    entryPoints: {
-      llm: `${root}src/app/api/llm/route.ts`,
-      "auth-route": `${root}src/app/api/auth/[...all]/route.ts`,
-      agent: `${root}src/lib/agent/index.ts`,
-      "editor-tools": `${root}src/lib/filmcraft/tools.ts`,
-    },
-    bundle: true,
-    platform: "node",
-    format: "esm",
-    outdir: `${root}tests/.out`,
-    alias: { "@": `${root}src` },
-    logLevel: "silent",
-  });
-  const load = async (name) => await import(pathToFileURL(`${root}tests/.out/${name}.js`).href);
-  const loaded = [];
-  for (const name of ["llm", "auth-route", "agent", "editor-tools"]) {
-    loaded.push(await load(name));
-  }
-  llm = loaded[0];
-  auth = loaded[1];
-  const editorTools = loaded[3];
-  tools = loaded[2].agentTools(editorTools.toolSpecs);
+  llm = await bundle("llm", `${root}src/app/api/llm/route.ts`);
+  auth = await bundle("auth-route", `${root}src/app/api/auth/[...all]/route.ts`);
+  const agent = await bundle("agent", `${root}src/lib/agent/index.ts`);
+  const editorTools = await bundle("editor-tools", `${root}src/lib/filmcraft/tools.ts`);
+  tools = agent.agentTools(editorTools.toolSpecs);
   const signedUp = await auth.POST(
     new Request("http://localhost/api/auth/sign-up/email", {
       method: "POST",

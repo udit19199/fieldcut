@@ -1,24 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
-const out = `${root}tests/.out`;
-
-await build({
-  entryPoints: { validate: `${root}src/lib/server/validate.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: out,
-  alias: { "@": `${root}src` },
-  logLevel: "silent",
-});
-
-const { checkLlmRequest, checkFalSubmit, checkRegenerate, checkHookRequest, checkRelayResult } = await import(
-  pathToFileURL(`${out}/validate.js`).href
+const { checkLlmRequest, checkFalSubmit, checkRegenerate, checkHookRequest, checkRelayResult } = await bundle(
+  "validate",
+  `${root}src/lib/server/validate.ts`,
 );
 
 const problem = (run) => {

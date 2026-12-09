@@ -1,6 +1,7 @@
 import type { Clip, Editor, JsonObject, TimelineState, ToolResult } from "../contract";
 import { Engine, sleep } from "./engine";
 import { exportMp4, frame } from "./media";
+import { buildStory } from "./story";
 import { parseCall, runCall, toolSpecs } from "./tools";
 import type { FilmcraftApi } from "./types";
 import { tidyWorkspace } from "./workspace";
@@ -163,6 +164,13 @@ export const createEditor = async (host: HTMLIFrameElement): Promise<Editor> => 
           throw new Error(`FilmCraft could not import the clip: ${imported.errors.join("; ")}`);
         }
         await engine.call("file.newSequence", { fromItem: item });
+        steps.length = 0;
+        return await engine.state();
+      }),
+
+    loadStory: async (story) =>
+      await exclusive(async () => {
+        await buildStory(engine, win, story);
         steps.length = 0;
         return await engine.state();
       }),

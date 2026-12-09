@@ -3,27 +3,13 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
-
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
+import { bundle, root } from "./bundle.mjs";
 
 process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-auth-")), "auth.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-auth-test-secret-0123456789abcdef";
 process.env.BETTER_AUTH_URL = "http://localhost";
 
-await build({
-  entryPoints: { auth: `${root}src/app/api/auth/[...all]/route.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: `${root}tests/.out`,
-  alias: { "@": `${root}src` },
-  logLevel: "silent",
-});
-
-const { GET, POST } = await import(pathToFileURL(`${root}tests/.out/auth.js`).href);
+const { GET, POST } = await bundle("auth", `${root}src/app/api/auth/[...all]/route.ts`);
 
 const user = { name: "Ada Lovelace", email: "ada@example.com", password: "correct horse battery" };
 

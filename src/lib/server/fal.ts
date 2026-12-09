@@ -6,6 +6,7 @@ import type {
   FalSubmitResponse,
   GenInput,
   GenModel,
+  JsonObject,
 } from "@/lib/contract";
 import { falInput, MODELS } from "@/lib/models";
 
@@ -24,17 +25,19 @@ type QueueStatus =
   | { status: "IN_PROGRESS"; request_id: string; response_url: string }
   | { status: "COMPLETED"; request_id: string; response_url: string; error?: string; error_type?: string };
 
-interface VideoOutput {
+export interface VideoOutput {
   video: { url: string };
 }
 
-interface ImageOutput {
+export interface ImageOutput {
   images: { url: string; width: number; height: number; content_type: string }[];
 }
 
 const REQUEST_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const KEY = /^[\x21-\x7e]{1,512}$/;
 const TIMEOUT_MS = 30_000;
+const POLL_MS = 1000;
+const RUN_MS = 600_000;
 
 const baseUrl = () => process.env.FAL_BASE_URL ?? "https://queue.fal.run";
 
@@ -114,12 +117,42 @@ async function output(model: GenModel, url: string, init: RequestInit): Promise<
   return { status: "done", videoUrl: video.url };
 }
 
-function requestUrl(model: GenModel, requestId: string): string {
+function requestUrl(endpoint: string, requestId: string): string {
   if (!REQUEST_ID.test(requestId)) {
     throw new HttpError(400, "requestId must be a fal request UUID.");
   }
-  const app = model.endpoint.split("/").slice(0, 2).join("/");
+  const app = endpoint.split("/").slice(0, 2).join("/");
   return `${baseUrl()}/${app}/requests/${requestId}`;
+}
+
+export async function falRun<T>(
+  endpoint: string,
+  input: JsonObject,
+  key: string,
+  signal: AbortSignal,
+): Promise<T> {
+  const call = (init: RequestInit = {}) => ({
+    ...init,
+    headers: { ...init.headers, authorization: `Key ${key}` },
+    signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+  });
+  const { request_id } = await fetchJson<QueueSubmit>(
+    `${baseUrl()}/${endpoint}`,
+    call({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(input) }),
+  );
+  const url = requestUrl(endpoint, request_id);
+  const deadline = Date.now() + RUN_MS;
+  while (Date.now() < deadline) {
+    const queue = await fetchJson<QueueStatus>(`${url}/status`, call());
+    if (queue.status === "COMPLETED") {
+      if (queue.error) {
+        throw new UpstreamError(502, `fal.ai ${endpoint} failed: ${queue.error}`);
+      }
+      return await fetchJson<T>(url, call());
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+  throw new UpstreamError(504, `fal.ai ${endpoint} did not finish in ${RUN_MS / 60_000} minutes.`);
 }
 
 export async function falCancel(
@@ -127,7 +160,7 @@ export async function falCancel(
   requestId: string,
   key: string,
 ): Promise<{ status: string }> {
-  const url = `${requestUrl(findModel(modelId), requestId)}/cancel`;
+  const url = `${requestUrl(findModel(modelId).endpoint, requestId)}/cancel`;
   return await fetchJson<{ status: string }>(
     url,
     { method: "PUT", headers: { authorization: `Key ${key}` } },
@@ -137,7 +170,7 @@ export async function falCancel(
 
 export async function falStatus(modelId: string, requestId: string, key: string): Promise<FalStatusResponse> {
   const model = findModel(modelId);
-  const url = requestUrl(model, requestId);
+  const url = requestUrl(model.endpoint, requestId);
   const init = { headers: { authorization: `Key ${key}` } };
   const queue = await fetchJson<QueueStatus>(`${url}/status`, init, TIMEOUT_MS);
   if (queue.status === "IN_QUEUE") {

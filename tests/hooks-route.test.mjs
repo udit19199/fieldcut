@@ -3,11 +3,8 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 const out = `${root}tests/.out`;
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-hooks-rate-")), "rate.db");
 
@@ -15,17 +12,9 @@ const stub = `${out}/hooks-auth-stub.ts`;
 mkdirSync(out, { recursive: true });
 writeFileSync(stub, "export async function requireSession() { return { user: { id: 'user-1' } }; }\n");
 
-await build({
-  entryPoints: { hooks: `${root}src/app/api/hooks/route.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: out,
+const { POST } = await bundle("hooks", `${root}src/app/api/hooks/route.ts`, {
   alias: { "@": `${root}src`, "@/lib/server/auth": stub },
-  logLevel: "silent",
 });
-
-const { POST } = await import(pathToFileURL(`${out}/hooks.js`).href);
 
 globalThis.fetch = async () =>
   Response.json({

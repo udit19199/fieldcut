@@ -1,6 +1,6 @@
 # Fieldcut MCP API
 
-Fieldcut exposes its editor as a Model Context Protocol server. Every call runs in the person's open FilmCraft tab, so the agent sees the same timeline the person sees.
+Fieldcut exposes its editor as a Model Context Protocol server. Every call runs in a FilmCraft editor: the person's open tab, or a headless one the server opens for a video made with `create_video`.
 
 This is the public machine API. The HTTP endpoints under `/api/llm`, `/api/fal` and `/api/hooks` are internal, same-origin routes for the web app; they are not part of this contract.
 
@@ -14,8 +14,9 @@ This is the public machine API. The HTTP endpoints under `/api/llm`, `/api/fal` 
 
 | URL | Use |
 |---|---|
-| `POST /mcp` | Discovery without an editor link: `server/discover`, `tools/list`, `open_editor`. |
-| `POST /mcp/<session>` | Tools for one open editor tab. `<session>` is the link token. |
+| `POST /mcp` | Discovery without an editor link: `server/discover`, `tools/list`, `open_editor`, `create_video`. |
+| `POST /mcp/<session>` | Tools for one open editor tab or generated project. `<session>` is the link token. |
+| `GET /api/studio/<video>` | An MP4 exported from a generated project; each export gets its own URL. |
 
 Send `content-type: application/json`. A request body is at most 256,000 bytes. A notification (no `id`) returns `202 Accepted` with an empty body.
 
@@ -74,6 +75,7 @@ Call `tools/list` for the exact JSON Schemas; its result is cacheable for 60 s (
 |---|---|---|
 | `editor_status` | none | Call first. Tells you whether a tab is connected. |
 | `open_editor` | `instruction?`, `sample?: "car-fragrance"` | Works without a link. Returns the URL to open. The instruction pre-fills the assistant; the person sends it. |
+| `create_video` | `idea`, `seconds?` (15–30, default 20) | Works without a link. Returns `project_url` and a `job_id` for `jobs_wait` on that URL. See [Generated projects](#generated-projects). |
 | `sequence_inspect` | none | Timeline, clip ids, effects, transitions, revision. |
 | `edit_split_at` | `seconds`, `expected_revision?` | Splits every clip at a time. |
 | `edit_trim_clip` | `clip`, `source_in_s?`, `source_out_s?`, `expected_revision?` | Trims inside the source media. |
@@ -89,12 +91,22 @@ Call `tools/list` for the exact JSON Schemas; its result is cacheable for 60 s (
 | `undo` | `expected_revision?` | A whole `command_batch` is one undo. |
 | `command_batch` | `steps`, `stop_on_error?`, `expected_revision?` | 1–20 steps; each is `{tool, args}` with a raw editor tool name. |
 | `render_frame` | `seconds` | Returns a JPEG image block, at most 960 px wide. |
-| `export_video` | `start_s?`, `end_s?` | Starts a job; use `jobs_wait`. The MP4 stays in the tab. |
+| `export_video` | `start_s?`, `end_s?` | Starts a job; use `jobs_wait`. The MP4 stays in the tab; on a generated project the result has a new `video_url`. |
 | `jobs_wait` | `jobs`, `timeout_seconds?` | Wait up to 15 s; 0 for a snapshot. |
 | `cut_hooks` | `brief?` | Starts the Hook Lab job; uses the site's hook budget. |
 | `apply_hook` | `id: "hook-1"\|"hook-2"\|"hook-3"`, `expected_revision?` | Replaces the timeline with one opening. |
 
 Every edit tool also accepts `expected_revision`. When you pass the revision you last saw, a stale call fails before changing anything. Read ids from the latest result: they change after a split.
+
+## Generated projects
+
+`create_video` makes a 15–30 s vertical video with no tab open. The server plans a title, voiceover and shots with the site's chat model, generates them on fal.ai with the server's `FAL_KEY` (one FLUX schnell still per shot, a 5 s PixVerse v6 540p clip of the first still, a Kokoro voiceover), builds a 720×1280 FilmCraft timeline (clip, stills with slow push-ins, voiceover, one caption per shot), and exports it. A video costs about $0.20 on fal.ai; the job result reports the estimate as `fal_cost_usd`, and the server stops making videos for the day once `FAL_DAILY_BUDGET_USD` (default $5) could be exceeded.
+
+Calls go in the order `create_video`, then `jobs_wait` on `project_url`, then `export_video` for a new MP4; [agents.md](agents.md) has the walkthrough.
+
+`project_url` is an editor link like a tab's and a bearer credential: every tool on it works (`sequence_inspect`, `edit_*`, `command_batch`, `undo`, `render_frame`, `export_video`, `jobs_wait`), except `cut_hooks`, which fails on generated projects. Each `export_video` returns a new `video_url`; earlier URLs keep serving their file. A `video_url` is safe to share: it gives no access to the project. While a project is being made or exported, other calls on it get a busy error.
+
+The server holds at most 2 generated projects open. It closes one after an hour idle, or the oldest idle one when a third is created; when both are busy, `create_video` asks you to try again in a few minutes. A restart closes them all; exported MP4s stay on disk. 20 `create_video` calls per IP address per UTC day, within the daily fal.ai budget.
 
 ## Results
 
@@ -143,9 +155,9 @@ Invalid tool arguments are tool execution errors, so the model can correct them:
 
 ## Data
 
-- Commands and results pass through an in-memory relay. The server does not store the project, clips or frames.
+- Commands and results pass through an in-memory relay. The server does not store the project, clips or frames. For a generated project the server holds the project in a headless browser and stores each exported MP4 under `$DATA_DIR/studio/`.
 - `render_frame` sends a JPEG of the open video to the MCP client; the client's model vendor may receive it.
-- `export_video` writes the MP4 in the browser tab; it is not uploaded.
+- `export_video` writes the MP4 in the browser tab; it is not uploaded. On a generated project it is saved on the server.
 - The relay drops idle links after one hour.
 - The rate-limit database keeps the visitor IP or /64 prefix, the account id or a hash of the link token, and a daily count.
 

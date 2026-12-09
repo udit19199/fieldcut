@@ -1,10 +1,12 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import type { JsonObject } from "@/lib/contract";
 import type { McpCall, ServerArgs, ServerCall } from "@/lib/mcp-tools";
 
-import { takeDaily } from "./rate-limit";
+import { takeDaily, visitorIp } from "./rate-limit";
 import { relay } from "./relay";
+import { budgetLeft, budgetMessage, makeStory } from "./story";
+import { saveExport, studio } from "./studio";
 
 type ContentBlock = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
@@ -15,6 +17,8 @@ export interface CallToolResult {
 }
 
 const DAILY_CALLS = 600;
+const DAILY_CREATES_PER_IP = 20;
+const DEFAULT_SECONDS = 20;
 
 const done = (result: JsonObject): CallToolResult => ({
   content: [{ type: "text", text: JSON.stringify(result) }],
@@ -23,11 +27,15 @@ const done = (result: JsonObject): CallToolResult => ({
 
 const failed = (text: string): CallToolResult => ({ content: [{ type: "text", text }], isError: true });
 
+const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+
 const connectHelp = (origin: string) =>
   `Open ${origin}/edit, click Connect an agent, and add the server with the command shown there (claude mcp add --transport http fieldcut ${origin}/mcp/<session>). Each editor tab has its own link.`;
 
-const onServer: { [K in keyof ServerArgs]: (args: ServerArgs[K], origin: string) => CallToolResult } = {
-  open_editor: (args, origin) => {
+const onServer: {
+  [K in keyof ServerArgs]: (args: ServerArgs[K], origin: string, req: Request) => Promise<CallToolResult>;
+} = {
+  open_editor: async (args, origin) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(args)) {
       if (value) {
@@ -39,43 +47,71 @@ const onServer: { [K in keyof ServerArgs]: (args: ServerArgs[K], origin: string)
       next: "Ask the person to open the URL, click Connect an agent, and run the command shown. Then call editor_status.",
     });
   },
+  create_video: async (args, origin, req) => {
+    const key = process.env.FAL_KEY;
+    if (!key) {
+      return failed("Video generation is not set up on this Fieldcut server.");
+    }
+    if (!budgetLeft()) {
+      return failed(budgetMessage());
+    }
+    if (!takeDaily("create:ip", visitorIp(req), DAILY_CREATES_PER_IP)) {
+      return failed("Fieldcut reached its daily limit of new videos from this address. Try again tomorrow.");
+    }
+    const token = randomBytes(32).toString("base64url");
+    const project_url = `${origin}/mcp/${token}`;
+    return await studio
+      .create(token, {
+        prepare: async () => await makeStory(args.idea, args.seconds ?? DEFAULT_SECONDS, key, token),
+        save: async (base64) => `${origin}/api/studio/${await saveExport(base64)}`,
+      })
+      .then(
+        (job_id) =>
+          done({
+            project_url,
+            job_id,
+            next: "Call jobs_wait on project_url with this job_id until all_terminal; the result has video_url. Then edit on project_url (sequence_inspect, edit_*, render_frame) and call export_video for a new video_url.",
+          }),
+        (error: Error) => failed(`Fieldcut could not start the video: ${error.message}`),
+      );
+  },
 };
 
 const isServer = (call: McpCall): call is ServerCall => call.tool in onServer;
 
-const runServer = <K extends keyof ServerArgs>(call: { tool: K; args: ServerArgs[K] }, origin: string) =>
-  onServer[call.tool](call.args, origin);
+const runServer = async <K extends keyof ServerArgs>(
+  call: { tool: K; args: ServerArgs[K] },
+  origin: string,
+  req: Request,
+) => await onServer[call.tool](call.args, origin, req);
 
 export async function callTool(
   session: string | null,
   origin: string,
   call: McpCall,
   timeoutS: number,
-  signal: AbortSignal,
+  req: Request,
 ): Promise<CallToolResult> {
   if (isServer(call)) {
-    return runServer(call, origin);
+    return await runServer(call, origin, req);
   }
   if (!session) {
     return failed(`This Fieldcut MCP URL has no editor link. ${connectHelp(origin)}`);
   }
-  if (!relay.connected(session)) {
+  const generated = studio.has(session);
+  if (!generated && !relay.connected(session)) {
     if (call.tool === "editor_status") {
       return done({ connected: false, open_url: `${origin}/edit`, message: connectHelp(origin) });
     }
     return failed(`The Fieldcut editor tab for this link is not connected. ${connectHelp(origin)}`);
   }
-  const quota = createHash("sha256").update(session).digest("hex");
-  if (!takeDaily("mcp", quota, DAILY_CALLS)) {
+  if (!takeDaily("mcp", hash(session), DAILY_CALLS)) {
     return failed(`This link reached its limit of ${DAILY_CALLS} calls today. Try again tomorrow.`);
   }
-  const client = relay.client(session) ?? "MCP client";
-  const outcome = await relay.call(
-    session,
-    { ...call, id: crypto.randomUUID(), client },
-    timeoutS * 1000,
-    signal,
-  );
+  const command = { ...call, id: crypto.randomUUID(), client: relay.client(session) ?? "MCP client" };
+  const outcome = generated
+    ? await studio.call(session, command, timeoutS * 1000)
+    : await relay.call(session, command, timeoutS * 1000, req.signal);
   if (!outcome.ok) {
     return failed(outcome.error);
   }

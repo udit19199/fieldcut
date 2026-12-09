@@ -3,24 +3,19 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fileURLToPath, pathToFileURL } from "node:url";
+import { bundle, root } from "./bundle.mjs";
 
-import { build } from "esbuild";
-
-const root = fileURLToPath(new URL("..", import.meta.url));
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-test-")), "rate.db");
 
-await build({
-  entryPoints: { rate: `${root}src/lib/server/rate-limit.ts` },
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outdir: `${root}tests/.out`,
-  logLevel: "silent",
-});
-
-const { visitorIp, dailyAvailable, takeDaily, takeSiteDaily, siteAvailable, retryAfterSeconds } =
-  await import(pathToFileURL(`${root}tests/.out/rate.js`).href);
+const {
+  visitorIp,
+  dailyAvailable,
+  takeDaily,
+  takeSiteDaily,
+  siteAvailable,
+  spendSiteDaily,
+  retryAfterSeconds,
+} = await bundle("rate", `${root}src/lib/server/rate-limit.ts`);
 
 const request = (headers) => new Request("http://localhost/api/llm", { headers });
 
@@ -47,4 +42,12 @@ test("rate limit: counters are durable and independent", () => {
   assert.equal(takeSiteDaily("test", 2), false);
   const retry = retryAfterSeconds();
   assert.ok(retry >= 1 && retry <= 86_400);
+});
+
+test("rate limit: a daily spend never passes its cap, even for one large amount", () => {
+  assert.equal(spendSiteDaily("spend", 6000, 5000), false);
+  assert.equal(spendSiteDaily("spend", 3000, 5000), true);
+  assert.equal(spendSiteDaily("spend", 2500, 5000), false);
+  assert.equal(spendSiteDaily("spend", 2000, 5000), true);
+  assert.equal(siteAvailable("spend", 5000), false);
 });

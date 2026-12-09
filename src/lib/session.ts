@@ -12,6 +12,7 @@ import type {
   Clip,
   Editor,
   HookVariant,
+  JsonObject,
   JsonValue,
   ModelId,
   TimelineState,
@@ -31,7 +32,7 @@ export interface Preview {
   seconds: number;
 }
 
-interface SessionLink {
+export interface SessionLink {
   editor(): Editor | null;
   busy(): boolean;
   act<T>(busy: "busy" | "exporting", job: (editor: Editor, signal: AbortSignal) => Promise<T>): Promise<T>;
@@ -41,6 +42,7 @@ interface SessionLink {
   variant(id: string): Uint8Array | undefined;
   keepVariant(id: string, project: Uint8Array): void;
   exportRange(editor: Editor, range: Range, onProgress: (done: number) => void): Promise<Blob>;
+  deliver(video: Blob): Promise<JsonObject>;
 }
 
 export interface EditSession {
@@ -521,6 +523,10 @@ export function useEditSession(): EditSession {
       variant: (id) => projectsRef.current.get(id),
       keepVariant: (id, project) => projectsRef.current.set(id, project),
       exportRange,
+      deliver: async () => ({
+        where:
+          "The MP4 stays in the editor tab. The person downloads it from the Export panel; it is not uploaded anywhere.",
+      }),
     },
     agent,
   };

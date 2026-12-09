@@ -165,6 +165,7 @@ const link = {
     projects.set(id, project);
   },
   exportRange: () => Promise.reject(new Error("fixture")),
+  deliver: () => Promise.reject(new Error("fixture")),
 } as EditSession["link"];
 const linkState = { relay: "connecting", client: null, lastCallAt: null } as const;
 const agent: EditSession["agent"] = {

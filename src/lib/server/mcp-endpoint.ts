@@ -19,6 +19,7 @@ const SERVER_INFO = { name: "fieldcut", title: "Fieldcut", version: "0.1.0" };
 const SERVER_META = { "io.modelcontextprotocol/serverInfo": SERVER_INFO };
 
 const INSTRUCTIONS = `Fieldcut edits a video in the person's open FilmCraft editor tab; every call shows live in the tab's Chat list.
+Without a tab: call create_video on /mcp with an idea; it returns a project_url that works like an editor link.
 Loop: editor_status, then sequence_inspect, then edit_* or command_batch, then render_frame to look at the result, then undo if it is wrong.
 Clip ids change after a split, so read ids from the latest result. Long work (export_video, cut_hooks) returns a job_id: call jobs_wait until all_terminal.`;
 
@@ -251,7 +252,7 @@ async function dispatch(
         return complete({ content: [{ type: "text", text: problem }], isError: true });
       }
       return complete(
-        await callTool(session, origin, { tool: tool.name, args } as McpCall, tool.timeoutS, req.signal),
+        await callTool(session, origin, { tool: tool.name, args } as McpCall, tool.timeoutS, req),
       );
     }
     default: {

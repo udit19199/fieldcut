@@ -89,9 +89,18 @@ export type TimelineState = {
   transitions?: TimelineTransition[];
 };
 
+export type Story = {
+  name: string;
+  width: number;
+  height: number;
+  shots: { media: Blob; seconds: number; caption: string }[];
+  voice: Blob;
+};
+
 export interface Editor {
   tools: ToolSpec[];
   load(clip: Clip): Promise<TimelineState>;
+  loadStory(story: Story): Promise<TimelineState>;
   inspect(): Promise<TimelineState>;
   run(name: string, args: JsonObject): Promise<ToolResult>;
   frame(seconds: number): Promise<Blob>;
