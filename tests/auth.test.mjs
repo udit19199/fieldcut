@@ -57,3 +57,19 @@ test("auth: sign up, session cookie, sign in, sign out", async () => {
   assert.equal(signedOut.status, 200);
   assert.equal(await session(signInCookie), null);
 });
+
+test("auth: a signed-out page visit redirects to sign-in on the site origin whatever the Host", async () => {
+  const { NextRequest } = await import("next/server.js");
+  const { proxy } = await bundle("proxy", `${root}src/proxy.ts`, {
+    packages: "external",
+    alias: { "next/server": "next/server.js" },
+  });
+  const res = proxy(
+    new NextRequest("http://127.0.0.1:3300/settings?tab=keys", { headers: { host: "127.0.0.1:3300" } }),
+  );
+  assert.equal(res.status, 307);
+  assert.equal(
+    res.headers.get("location"),
+    `http://localhost/signin?next=${encodeURIComponent("/settings?tab=keys")}`,
+  );
+});

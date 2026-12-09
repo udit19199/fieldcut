@@ -6,8 +6,17 @@ import { test } from "node:test";
 import { bundle, root } from "./bundle.mjs";
 
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-mcp-rate-")), "rate.db");
+process.env.APP_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-mcp-app-")), "app.db");
 
 const { handleMcp } = await bundle("mcp", `${root}src/lib/server/mcp-endpoint.ts`);
+
+const AGENT = {
+  agent: {
+    userId: "user-1",
+    scopes: new Set(["fieldcut:read", "fieldcut:edit", "fieldcut:spend"]),
+    client: "test",
+  },
+};
 
 const rpc = async (body, headers = {}) => {
   const res = await handleMcp(
@@ -16,22 +25,21 @@ const rpc = async (body, headers = {}) => {
       headers: { "content-type": "application/json", ...headers },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
-    null,
+    AGENT,
   );
   return { status: res.status, headers: res.headers, body: await res.text() };
 };
 
 const request = (method, params, id = 1) => ({ jsonrpc: "2.0", id, method, params });
 
-test("mcp: discovery and legacy initialization advertise both revisions", async () => {
+test("mcp: discovery and initialization advertise only the 2026-07-28 revision", async () => {
   const discover = await rpc(request("server/discover", {}));
   const found = JSON.parse(discover.body);
   assert.equal(discover.status, 200);
   assert.equal(found.result.resultType, "complete");
   assert.equal(found.result.ttlMs, 3_600_000);
   assert.equal(found.result.cacheScope, "public");
-  assert.ok(found.result.supportedVersions.includes("2026-07-28"));
-  assert.ok(found.result.supportedVersions.includes("2025-11-25"));
+  assert.deepEqual(found.result.supportedVersions, ["2026-07-28"]);
   assert.equal(discover.headers.get("cache-control"), "no-store");
 
   const init = await rpc(
@@ -41,9 +49,9 @@ test("mcp: discovery and legacy initialization advertise both revisions", async 
       clientInfo: { name: "test", version: "1" },
     }),
   );
-  const legacy = JSON.parse(init.body);
-  assert.equal(legacy.result.protocolVersion, "2025-11-25");
-  assert.equal(legacy.result.resultType, "complete");
+  const initialized = JSON.parse(init.body);
+  assert.equal(initialized.result.protocolVersion, "2026-07-28");
+  assert.equal(initialized.result.resultType, "complete");
 });
 
 test("mcp: invalid envelopes and tool params are protocol errors", async () => {
@@ -78,7 +86,7 @@ test("mcp: unsupported versions return -32022 with the supported list", async ()
     ).body,
   );
   assert.equal(response.error.code, -32022);
-  assert.deepEqual(response.error.data.supported, ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26"]);
+  assert.deepEqual(response.error.data.supported, ["2026-07-28"]);
 });
 
 test("mcp: server tools work without an editor link", async () => {

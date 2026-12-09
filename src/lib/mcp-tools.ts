@@ -39,6 +39,8 @@ export type TabArgs = {
 export type ServerArgs = {
   open_editor: { instruction?: string; sample?: "car-fragrance" };
   create_video: { idea: string; seconds?: number };
+  account_status: None;
+  spend_ledger: { days?: number };
 };
 
 export type EditCall = { tool: `${typeof EDIT_PREFIX}${string}`; args: Revision & JsonObject };
@@ -49,13 +51,11 @@ export type ServerCall = { [K in keyof ServerArgs]: { tool: K; args: ServerArgs[
 
 export type McpCall = TabCall | ServerCall;
 
-export type RelayCommand = TabCall & { id: string; client: string };
+export type StudioCommand = TabCall & { id: string; client: string };
 
-export type RelayOutcome =
+export type StudioOutcome =
   | { ok: true; result: JsonObject; image?: { data: string; mimeType: string } }
   | { ok: false; error: string };
-
-export type RelayPoll = { command: RelayCommand | null; client: string | null };
 
 export type JobView = {
   job_id: string;
@@ -152,7 +152,7 @@ const editTools: McpTool[] = EDITOR_TOOLS.map((spec) =>
 export const MCP_TOOLS: McpTool[] = [
   tool(
     "editor_status",
-    "Call this first. Says whether a Fieldcut editor tab is connected to this link, and gives the open clip, its length, the timeline revision and whether the current revision was checked with a frame. When connected is false, give the person open_url.",
+    "Call this first. Says whether the project is open, and gives the open clip, its length, the timeline revision and whether the current revision was checked with a frame.",
     {},
     [],
     { read: true },
@@ -161,7 +161,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
   tool(
     "open_editor",
-    "Get the URL that opens the Fieldcut editor. Use it when no tab is connected. The person opens it, clicks Connect an agent and runs the command shown; each tab has its own link. instruction pre-fills the editor's assistant once the clip is open; the person sends it.",
+    "Get the URL that opens the Fieldcut editor, so the person can watch or take over a project. instruction pre-fills the editor's assistant once the clip is open; the person sends it.",
     {
       instruction: {
         type: "string",
@@ -176,7 +176,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
   tool(
     "create_video",
-    "Make a new 15–30 s vertical video from an idea or a post, with no editor tab needed. Returns {project_url, job_id}. Call jobs_wait on project_url until all_terminal: the result has video_url (the MP4), the plan and fal_cost_usd. project_url is a normal editor link for that video: edit it with sequence_inspect, edit_* and render_frame, then export_video for a new video_url. Treat project_url as a password.",
+    "Make a new 15–30 s vertical video from an idea or a post, paid with the account's own fal.ai key within its daily spend cap (about $0.20 a video). Returns {project, job_id, watch_url}. Call jobs_wait with that project until all_terminal: the result has video_url (the MP4), the plan and fal_cost_usd. Then edit the same project with sequence_inspect, edit_* and render_frame, and call export_video for a new video_url.",
     {
       idea: {
         type: "string",
@@ -190,6 +190,29 @@ export const MCP_TOOLS: McpTool[] = [
     { open: true },
     "server",
     120,
+  ),
+  tool(
+    "account_status",
+    "Read the account this connection acts for: which provider keys are saved (last 4 characters only), the daily spend cap, what was spent today, this connection's permissions and the rate limits.",
+    {},
+    [],
+    { read: true },
+    "server",
+  ),
+  tool(
+    "spend_ledger",
+    "Read the account's spend ledger: every paid call with its reserved and actual cost in US dollars, newest first, plus the total.",
+    {
+      days: {
+        type: "integer",
+        minimum: 1,
+        maximum: 30,
+        description: "How many days back, today included. Default 1.",
+      },
+    },
+    [],
+    { read: true },
+    "server",
   ),
   tool(
     "sequence_inspect",
@@ -283,3 +306,32 @@ export const MCP_TOOLS: McpTool[] = [
     {},
   ),
 ];
+
+const SPEND_TOOLS = new Set(["create_video"]);
+
+export const scopeOf = (tool: McpTool): "fieldcut:read" | "fieldcut:edit" | "fieldcut:spend" =>
+  SPEND_TOOLS.has(tool.name)
+    ? "fieldcut:spend"
+    : tool.annotations.readOnlyHint
+      ? "fieldcut:read"
+      : "fieldcut:edit";
+
+const PROJECT: JsonSchema = {
+  type: "string",
+  minLength: 1,
+  maxLength: 64,
+  description: "The project id from create_video.",
+};
+
+export const ACCOUNT_TOOLS = MCP_TOOLS.map((entry) =>
+  entry.where === "server"
+    ? entry
+    : {
+        ...entry,
+        inputSchema: {
+          ...entry.inputSchema,
+          properties: { project: PROJECT, ...entry.inputSchema.properties },
+          required: ["project", ...(entry.inputSchema.required ?? [])],
+        },
+      },
+);

@@ -10,7 +10,7 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
   }
-  const url = new URL("/signin", request.url);
+  const url = new URL("/signin", process.env.BETTER_AUTH_URL?.trim() || request.url);
   url.searchParams.set("next", `${pathname}${search}`);
   return NextResponse.redirect(url);
 }
@@ -21,9 +21,11 @@ export const config = {
     "/edit/:path*",
     "/library/:path*",
     "/shot-fixture/:path*",
+    "/settings/:path*",
+    "/consent/:path*",
+    "/api/account/:path*",
     "/api/llm/:path*",
     "/api/fal/:path*",
     "/api/hooks/:path*",
-    "/api/relay/:path*",
   ],
 };

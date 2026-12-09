@@ -132,3 +132,20 @@ export function falInput(model: GenModel, input: GenInput): FalInput {
     }
   }
 }
+
+const WAN_USD_PER_S = { "480p": 0.05, "720p": 0.1, "1080p": 0.2 };
+
+const USD_PER_S: Record<string, Record<string, number>> = {
+  "pixverse-v6-t2v": { "360p": 0.025, "540p": 0.035, "720p": 0.045, "1080p": 0.09 },
+  "wan-3-t2v": WAN_USD_PER_S,
+  "wan-3-i2v": WAN_USD_PER_S,
+  "kling-v3-t2v": { auto: 0.084 },
+  "kling-v3-i2v": { auto: 0.084 },
+};
+
+const IMAGE_USD = 0.024;
+
+export const maxPriceUsd = (model: GenModel, input: GenInput): number =>
+  model.kind === "text-to-image"
+    ? IMAGE_USD
+    : (USD_PER_S[model.id]?.[input.resolution] ?? 0.2) * input.durationS;

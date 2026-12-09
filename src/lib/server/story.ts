@@ -6,34 +6,24 @@ import { STORY_SIZE } from "@/lib/studio";
 import { falRun, type ImageOutput, type VideoOutput } from "./fal";
 import { parseJson, UpstreamError } from "./http";
 import { complete } from "./llm";
-import { siteAvailable, spendSiteDaily } from "./rate-limit";
+import { safeFetch } from "./net";
 
 const IMAGE = "fal-ai/flux/schnell";
 const HOOK = "pixverse/v6/image-to-video";
 const VOICE = "fal-ai/kokoro/american-english";
 const HOOK_S = 5;
 const WORDS_PER_S = 2.5;
-const DOWNLOAD_MS = 60_000;
+const MEDIA_LIMITS = { maxBytes: 100_000_000, types: /^(image|video|audio)\//, timeoutMs: 60_000 };
 
-const SPEND = "fal:usd";
 const MAX_SHOTS = 5;
 const MAX_VOICE_CHARS = 1200;
-const USD_UNITS = 10_000;
 
 const PRICES = { imageUsd: 0.003, hookUsdPerS: 0.035, voiceUsdPer1kChars: 0.02 };
-
-const budgetUsd = () => Number(process.env.FAL_DAILY_BUDGET_USD || 5);
-
-export const budgetMessage = () =>
-  `Fieldcut reached today's video budget of $${budgetUsd()}. Try again tomorrow.`;
 
 const planUsd = (shots: number, chars: number) =>
   (1 + shots) * PRICES.imageUsd + HOOK_S * PRICES.hookUsdPerS + (chars / 1000) * PRICES.voiceUsdPer1kChars;
 
-const MAX_PLAN_USD = planUsd(MAX_SHOTS, MAX_VOICE_CHARS);
-
-export const budgetLeft = (): boolean =>
-  siteAvailable(SPEND, Math.round((budgetUsd() - MAX_PLAN_USD) * USD_UNITS));
+export const MAX_STORY_USD = planUsd(MAX_SHOTS, MAX_VOICE_CHARS);
 
 type AudioOutput = { audio: { url: string } };
 
@@ -81,10 +71,16 @@ export function parsePlan(text: string): StoryPlan {
   return { title: plan.title, voiceover: plan.voiceover, hook: { ...hook, motion }, shots };
 }
 
-async function planStory(idea: string, seconds: number, session: string): Promise<StoryPlan> {
+export async function planStory(
+  idea: string,
+  seconds: number,
+  session: string,
+  llm: string | null,
+): Promise<StoryPlan> {
   const reply = await complete({
     model: "deepseek-v4.1-flash",
     session,
+    ...(llm ? { userKey: llm } : {}),
     tools: [],
     messages: [
       { role: "system", content: plannerPrompt(seconds) },
@@ -95,18 +91,8 @@ async function planStory(idea: string, seconds: number, session: string): Promis
 }
 
 async function download(url: string, signal: AbortSignal): Promise<Media> {
-  const res = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(DOWNLOAD_MS)]) }).catch(
-    () => {
-      throw new UpstreamError(502, "Could not download generated media from fal.ai.");
-    },
-  );
-  if (!res.ok) {
-    throw new UpstreamError(502, `Could not download generated media (${res.status}).`);
-  }
-  return {
-    base64: Buffer.from(await res.arrayBuffer()).toString("base64"),
-    type: res.headers.get("content-type") ?? "application/octet-stream",
-  };
+  const { bytes, type } = await safeFetch(url, MEDIA_LIMITS, signal);
+  return { base64: bytes.toString("base64"), type };
 }
 
 type Run = <T>(endpoint: string, input: JsonObject) => Promise<T>;
@@ -144,20 +130,10 @@ async function voiceover(text: string, run: Run, signal: AbortSignal): Promise<M
   return await download(audio.url, signal);
 }
 
-const falCostUsd = (plan: StoryPlan): number =>
-  Math.round(planUsd(plan.shots.length, plan.voiceover.length) * USD_UNITS) / USD_UNITS;
+export const storyCostUsd = (plan: StoryPlan): number =>
+  Math.round(planUsd(plan.shots.length, plan.voiceover.length) * 10_000) / 10_000;
 
-export async function makeStory(
-  idea: string,
-  seconds: number,
-  key: string,
-  session: string,
-): Promise<StoryMedia> {
-  const plan = await planStory(idea, seconds, session);
-  const cost = falCostUsd(plan);
-  if (!spendSiteDaily(SPEND, Math.round(cost * USD_UNITS), Math.round(budgetUsd() * USD_UNITS))) {
-    throw new UpstreamError(429, budgetMessage());
-  }
+export async function renderStory(plan: StoryPlan, key: string): Promise<StoryMedia> {
   const stop = new AbortController();
   const run: Run = (endpoint, input) => falRun(endpoint, input, key, stop.signal);
   const [hook, shots, voice] = await Promise.all([
@@ -179,6 +155,6 @@ export async function makeStory(
     voiceover: plan.voiceover,
     voice,
     shots: [{ caption: plan.hook.caption, seconds: plan.hook.seconds, media: hook }, ...shots],
-    falCostUsd: cost,
+    falCostUsd: storyCostUsd(plan),
   };
 }

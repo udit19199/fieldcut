@@ -14,7 +14,6 @@ import type {
   ToolSpec,
 } from "@/lib/contract";
 import { isObject } from "@/lib/filmcraft/args";
-import type { RelayOutcome } from "@/lib/mcp-tools";
 import { MODELS } from "@/lib/models";
 
 import { HttpError } from "./http";
@@ -292,36 +291,4 @@ export const checkHookRequest = (value: unknown): HookRequest => {
     };
   }
   return fail("body.tool must be write_hooks, rank_hooks or rank_openings.");
-};
-
-const relayOutcome = (value: unknown): RelayOutcome => {
-  const outcome = object(value, "body.outcome");
-  if (outcome.ok === true) {
-    exact(outcome, ["ok", "result", "image"], "body.outcome");
-    const image = outcome.image === undefined ? undefined : object(outcome.image, "body.outcome.image");
-    if (image) {
-      exact(image, ["data", "mimeType"], "body.outcome.image");
-      const mimeType = string(image.mimeType, "body.outcome.image.mimeType", 1, 100);
-      if (!mimeType.startsWith("image/")) {
-        fail("body.outcome.image.mimeType must be an image type.");
-      }
-      return {
-        ok: true,
-        result: object(outcome.result, "body.outcome.result"),
-        image: { data: string(image.data, "body.outcome.image.data", 1, 4_000_000), mimeType },
-      };
-    }
-    return { ok: true, result: object(outcome.result, "body.outcome.result") };
-  }
-  if (outcome.ok === false) {
-    exact(outcome, ["ok", "error"], "body.outcome");
-    return { ok: false, error: string(outcome.error, "body.outcome.error", 1, 2000) };
-  }
-  return fail("body.outcome.ok must be true or false.");
-};
-
-export const checkRelayResult = (value: unknown): { id: string; outcome: RelayOutcome } => {
-  const body = object(value, "body");
-  exact(body, ["id", "outcome"], "body");
-  return { id: string(body.id, "body.id", 1, 64), outcome: relayOutcome(body.outcome) };
 };

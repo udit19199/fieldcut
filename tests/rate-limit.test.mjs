@@ -7,15 +7,8 @@ import { bundle, root } from "./bundle.mjs";
 
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-test-")), "rate.db");
 
-const {
-  visitorIp,
-  dailyAvailable,
-  takeDaily,
-  takeSiteDaily,
-  siteAvailable,
-  spendSiteDaily,
-  retryAfterSeconds,
-} = await bundle("rate", `${root}src/lib/server/rate-limit.ts`);
+const { visitorIp, dailyAvailable, takeDaily, takeSiteDaily, siteAvailable, takeWindow, retryAfterSeconds } =
+  await bundle("rate", `${root}src/lib/server/rate-limit.ts`);
 
 const request = (headers) => new Request("http://localhost/api/llm", { headers });
 
@@ -44,10 +37,13 @@ test("rate limit: counters are durable and independent", () => {
   assert.ok(retry >= 1 && retry <= 86_400);
 });
 
-test("rate limit: a daily spend never passes its cap, even for one large amount", () => {
-  assert.equal(spendSiteDaily("spend", 6000, 5000), false);
-  assert.equal(spendSiteDaily("spend", 3000, 5000), true);
-  assert.equal(spendSiteDaily("spend", 2500, 5000), false);
-  assert.equal(spendSiteDaily("spend", 2000, 5000), true);
-  assert.equal(siteAvailable("spend", 5000), false);
+test("rate limit: a window counter resets in the next window", () => {
+  assert.equal(takeWindow("minute", "user-1", 2, 60_000), true);
+  assert.equal(takeWindow("minute", "user-1", 2, 60_000), true);
+  assert.equal(takeWindow("minute", "user-1", 2, 60_000), false);
+  assert.equal(takeWindow("minute", "user-2", 2, 60_000), true);
+  const start = Date.now();
+  assert.equal(takeWindow("tiny", "user-1", 1, 5), true);
+  while (Date.now() < start + 10) {}
+  assert.equal(takeWindow("tiny", "user-1", 1, 5), true);
 });

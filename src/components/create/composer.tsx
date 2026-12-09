@@ -1,23 +1,24 @@
 "use client";
 
+import Link from "next/link";
 import type { ComponentProps } from "react";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useRef, useState } from "react";
 
 import { island } from "@/components/ui/island";
-import { KeyField } from "@/components/ui/key-field";
+import { useFalKey } from "@/lib/account-keys";
 import type { Clip } from "@/lib/contract";
 import { imageDataUrl } from "@/lib/library";
 import { MODELS } from "@/lib/models";
 import { CAMERA_PRESETS, withPreset } from "@/lib/presets";
-import { createStore, useStore } from "@/lib/store";
+import { useStore } from "@/lib/store";
 
 import { button, chip } from "../ui";
 import type { Option } from "./chip-group";
-import { ChipMenu, ChipPopover } from "./chip-group";
+import { ChipMenu } from "./chip-group";
 import type { Settings } from "./settings";
 import { resolve, settings } from "./settings";
 import type { StartImage as StartImageView } from "./start-image";
-import { FAL_KEY, jobs, startJob } from "./use-generation";
+import { jobs, startJob } from "./use-generation";
 
 const StartImage = island<ComponentProps<typeof StartImageView>>(
   async () => await import("./start-image").then((module) => ({ default: module.StartImage })),
@@ -44,11 +45,6 @@ const MODEL_OPTIONS: Option<string>[] = [...MODELS]
     group: KIND_GROUP[model.kind],
   }));
 
-const keySaved = createStore(0);
-const readKey = () => localStorage.getItem(FAL_KEY) ?? "";
-
-export const useFalKey = () => useSyncExternalStore(keySaved.subscribe, readKey, () => "");
-
 export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   const value = useStore(settings);
   const pending = useStore(jobs).some((job) => job.phase === "submitting");
@@ -57,18 +53,11 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
   const [image, setImage] = useState<Clip | null>(null);
   const [picking, setPicking] = useState(false);
   const prompt = useRef<HTMLTextAreaElement>(null);
-  const [keyOpen, setKeyOpen] = useState(false);
   const { model, input } = resolve(value);
   const isImage = model.kind === "text-to-image";
 
   function update(change: Partial<Settings>) {
     settings.set((current) => ({ ...current, ...change }));
-    setProblem(null);
-  }
-
-  function changeKey(next: string) {
-    localStorage.setItem(FAL_KEY, next.trim());
-    keySaved.set((count) => count + 1);
     setProblem(null);
   }
 
@@ -78,13 +67,11 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
       prompt.current?.focus();
       return;
     }
-    if (!falKey) {
-      setProblem("Add your fal.ai key to generate.");
-      setKeyOpen(true);
+    if (falKey === false) {
+      setProblem("Add your fal.ai key in Settings to generate.");
       return;
     }
     if (model.kind === "image-to-video" && !image) {
-      setProblem("This model starts from an image. Choose one.");
       setPicking(true);
       return;
     }
@@ -124,7 +111,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
         }}
         placeholder={isImage ? "Describe the image…" : "Describe the shot…"}
         aria-invalid={problem !== null && !input.prompt}
-        className="text-field text-text placeholder:text-faint md:text-body col-span-2 row-start-1 field-sizing-content max-h-36 min-h-12 w-full resize-none bg-transparent px-2 pt-2 pb-1 outline-none"
+        className="text-field text-text placeholder:text-faint md:text-body col-span-2 row-start-1 field-sizing-content max-h-36 min-h-12 w-full resize-none bg-transparent px-2 pt-2 pb-1 outline-none [mask-image:linear-gradient(to_bottom,transparent,black_8px)]"
       />
       <p
         aria-live="polite"
@@ -144,7 +131,15 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           width="w-60"
         />
         {model.kind === "image-to-video" && (
-          <StartImage image={image} onChange={setImage} open={picking} setOpen={setPicking} />
+          <StartImage
+            image={image}
+            onChange={setImage}
+            open={picking}
+            setOpen={(open) => {
+              setProblem(null);
+              setPicking(open);
+            }}
+          />
         )}
         {!isImage && (
           <ChipMenu
@@ -198,32 +193,21 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
             }}
           />
         )}
-        <ChipPopover
-          open={keyOpen}
-          onOpenChange={setKeyOpen}
-          label={falKey ? "fal.ai key saved" : "Add your fal.ai key"}
-          title="fal.ai key"
-          triggerClass={`${chip(false)} relative`}
-          trigger={
-            <>
-              <span className="hidden sm:inline">fal key</span>
-              <span
-                aria-hidden="true"
-                className={`size-1.5 rounded-full ${falKey ? "bg-accent" : "bg-faint"}`}
-              />
-            </>
-          }
-        >
-          <KeyField
-            label="Your fal.ai key"
-            placeholder="Paste the key"
-            description="Kept in this browser."
-            value={falKey}
-            onChange={changeKey}
-          />
-        </ChipPopover>
+        {falKey === false && (
+          <Link
+            href="/settings"
+            data-action="settings.keys"
+            className="press border-accent bg-raised text-accent text-meta inline-flex h-8 shrink-0 select-none items-center rounded-sm border px-2.5"
+          >
+            Add fal.ai key
+          </Link>
+        )}
       </div>
-      <button type="submit" className={`${button("primary", "sm")} col-start-2 row-start-3 self-end`}>
+      <button
+        type="submit"
+        disabled={falKey === false}
+        className={`${button("primary", "sm")} col-start-2 row-start-3 self-end disabled:opacity-40`}
+      >
         {pending && <span className="spinner size-3.5" />}
         Generate
       </button>

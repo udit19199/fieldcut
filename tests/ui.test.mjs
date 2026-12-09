@@ -22,7 +22,6 @@ const hydrated = (page) =>
 
 async function open(kind, url, options = {}) {
   const context = await newContext(browser, BASE, { ...VIEWPORTS[kind], ...options });
-  await context.route("**/api/relay/**", (route) => route.fulfill({ json: { command: null, client: null } }));
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));

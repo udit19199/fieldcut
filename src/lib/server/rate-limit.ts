@@ -18,10 +18,8 @@ db.exec(
 const bump = db.prepare(
   "INSERT INTO daily (bucket, id, day, used) VALUES (?, ?, ?, 1) ON CONFLICT(bucket, id, day) DO UPDATE SET used = used + 1 RETURNING used",
 );
-const add = db.prepare(
-  "INSERT INTO daily (bucket, id, day, used) SELECT ?, 'site', ?, ? WHERE ? <= ? ON CONFLICT(bucket, id, day) DO UPDATE SET used = used + excluded.used WHERE used + excluded.used <= ? RETURNING used",
-);
 const clear = db.prepare("DELETE FROM daily WHERE day <> ?");
+const clearWindow = db.prepare("DELETE FROM daily WHERE bucket = ? AND id = ? AND day <> ?");
 const used = db.prepare("SELECT used FROM daily WHERE bucket = ? AND id = ? AND day = ?");
 const count = db.prepare("SELECT COUNT(*) AS n FROM daily");
 const MAX_ROWS = 200_000;
@@ -84,8 +82,7 @@ function today(): string {
   return day;
 }
 
-function take(bucket: string, id: string, limit: number): boolean {
-  const day = today();
+function take(bucket: string, id: string, limit: number, day = today()): boolean {
   const existing = used.get(bucket, id, day) as { used: number } | undefined;
   if (!existing && id !== "site") {
     const { n } = count.get() as { n: number };
@@ -99,6 +96,12 @@ function take(bucket: string, id: string, limit: number): boolean {
 
 export function takeDaily(bucket: string, id: string, limit: number): boolean {
   return take(bucket, id, limit);
+}
+
+export function takeWindow(bucket: string, id: string, limit: number, windowMs: number): boolean {
+  const slot = `w${Math.floor(Date.now() / windowMs)}`;
+  clearWindow.run(bucket, id, slot);
+  return take(bucket, id, limit, slot);
 }
 
 function available(bucket: string, id: string, limit: number): boolean {
@@ -116,8 +119,4 @@ export function siteAvailable(bucket: string, limit: number): boolean {
 
 export function takeSiteDaily(bucket: string, limit: number): boolean {
   return take(bucket, "site", limit);
-}
-
-export function spendSiteDaily(bucket: string, amount: number, limit: number): boolean {
-  return add.get(bucket, today(), amount, amount, limit, limit) !== undefined;
 }
