@@ -79,8 +79,9 @@ const say = (content) => [200, { choices: [{ message: { content } }] }];
 
 test("byok: the browser cannot hand the server a model key", async () => {
   seen.length = 0;
-  const res = await llmCall(llmBody("acme-ultra-chat-9000", { userKey: "visitor-key" }));
+  const res = await llmCall(llmBody("deepseek-v4.1-flash", { userKey: "visitor-key" }));
   assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /userKey is not allowed/);
   assert.equal(seen.length, 0);
 });
 
