@@ -75,7 +75,7 @@ Call `tools/list` for the exact JSON Schemas; its result is cacheable for 60 s (
 |---|---|---|
 | `editor_status` | none | Call first. Tells you whether a tab is connected. |
 | `open_editor` | `instruction?`, `sample?: "car-fragrance"` | Works without a link. Returns the URL to open. The instruction pre-fills the assistant; the person sends it. |
-| `create_video` | `idea`, `seconds?` (15–30, default 20) | Works without a link; needs the `x-fal-key` header. Returns `project_url` and a `job_id` for `jobs_wait` on that URL. See [Generated projects](#generated-projects). |
+| `create_video` | `idea`, `seconds?` (15–30, default 20) | Works without a link. Returns `project_url` and a `job_id` for `jobs_wait` on that URL. See [Generated projects](#generated-projects). |
 | `sequence_inspect` | none | Timeline, clip ids, effects, transitions, revision. |
 | `edit_split_at` | `seconds`, `expected_revision?` | Splits every clip at a time. |
 | `edit_trim_clip` | `clip`, `source_in_s?`, `source_out_s?`, `expected_revision?` | Trims inside the source media. |
@@ -100,10 +100,10 @@ Every edit tool also accepts `expected_revision`. When you pass the revision you
 
 ## Generated projects
 
-`create_video` makes a 15–30 s vertical video with no tab open. The server plans a title, voiceover and shots with the site's chat model, generates them on fal.ai with the caller's key (one FLUX schnell still per shot, a 5 s PixVerse v6 540p clip of the first still, a Kokoro voiceover), builds a 720×1280 FilmCraft timeline (clip, stills with slow push-ins, voiceover, one caption per shot), and exports it. fal.ai bills the key about $0.20 per video; the job result reports the estimate as `fal_cost_usd`.
+`create_video` makes a 15–30 s vertical video with no tab open. The server plans a title, voiceover and shots with the site's chat model, generates them on fal.ai with the server's `FAL_KEY` (one FLUX schnell still per shot, a 5 s PixVerse v6 540p clip of the first still, a Kokoro voiceover), builds a 720×1280 FilmCraft timeline (clip, stills with slow push-ins, voiceover, one caption per shot), and exports it. A video costs about $0.20 on fal.ai; the job result reports the estimate as `fal_cost_usd`, and the server stops making videos for the day once `FAL_DAILY_BUDGET_USD` (default $5) could be exceeded.
 
 ```bash
-curl -s https://<host>/mcp -H 'content-type: application/json' -H "x-fal-key: $FAL_KEY" \
+curl -s https://<host>/mcp -H 'content-type: application/json' \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"create_video","arguments":{"idea":"<idea or post>"}}}'
 # -> structuredContent: {project_url, job_id}
 curl -s <project_url> -H 'content-type: application/json' \
@@ -113,9 +113,9 @@ curl -s <project_url> -H 'content-type: application/json' \
 curl -s -o video.mp4 <video_url>
 ```
 
-`project_url` is an editor link like a tab's and a bearer credential: every tool on it works (`sequence_inspect`, `edit_*`, `command_batch`, `undo`, `render_frame`, `export_video`, `jobs_wait`), except `cut_hooks`, which fails on generated projects. Each `export_video` returns a new `video_url`; earlier URLs keep serving their file. A `video_url` is safe to share: it gives no access to the project. While a project is being made or exported, other calls on it get a busy error. The fal.ai key stays in server memory while its project is open and is never written to disk or logs.
+`project_url` is an editor link like a tab's and a bearer credential: every tool on it works (`sequence_inspect`, `edit_*`, `command_batch`, `undo`, `render_frame`, `export_video`, `jobs_wait`), except `cut_hooks`, which fails on generated projects. Each `export_video` returns a new `video_url`; earlier URLs keep serving their file. A `video_url` is safe to share: it gives no access to the project. While a project is being made or exported, other calls on it get a busy error.
 
-The server holds at most 2 generated projects open. It closes one after an hour idle, or the oldest idle one when a third is created; when both are busy, `create_video` asks you to try again in a few minutes. A restart closes them all; exported MP4s stay on disk. 50 `create_video` calls per fal.ai key and 20 per IP address per UTC day.
+The server holds at most 2 generated projects open. It closes one after an hour idle, or the oldest idle one when a third is created; when both are busy, `create_video` asks you to try again in a few minutes. A restart closes them all; exported MP4s stay on disk. 20 `create_video` calls per IP address per UTC day, within the daily fal.ai budget. [agents.md](agents.md) is the short version for an agent.
 
 ## Results
 

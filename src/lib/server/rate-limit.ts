@@ -18,6 +18,9 @@ db.exec(
 const bump = db.prepare(
   "INSERT INTO daily (bucket, id, day, used) VALUES (?, ?, ?, 1) ON CONFLICT(bucket, id, day) DO UPDATE SET used = used + 1 RETURNING used",
 );
+const add = db.prepare(
+  "INSERT INTO daily (bucket, id, day, used) SELECT ?, 'site', ?, ? WHERE ? <= ? ON CONFLICT(bucket, id, day) DO UPDATE SET used = used + excluded.used WHERE used + excluded.used <= ? RETURNING used",
+);
 const clear = db.prepare("DELETE FROM daily WHERE day <> ?");
 const used = db.prepare("SELECT used FROM daily WHERE bucket = ? AND id = ? AND day = ?");
 const count = db.prepare("SELECT COUNT(*) AS n FROM daily");
@@ -113,4 +116,8 @@ export function siteAvailable(bucket: string, limit: number): boolean {
 
 export function takeSiteDaily(bucket: string, limit: number): boolean {
   return take(bucket, "site", limit);
+}
+
+export function spendSiteDaily(bucket: string, amount: number, limit: number): boolean {
+  return add.get(bucket, today(), amount, amount, limit, limit) !== undefined;
 }

@@ -176,7 +176,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
   tool(
     "create_video",
-    "Make a new vertical video from an idea or a post, with no editor tab needed. Send your fal.ai key in the x-fal-key header; generation is billed to it (about $0.20 a video). Returns {project_url, job_id}. Call jobs_wait on project_url until all_terminal: the result has video_url (the MP4), the plan and fal_cost_usd. project_url is a normal editor link for that video: edit it with sequence_inspect, edit_* and render_frame, then export_video for a new video_url. Treat project_url as a password.",
+    "Make a new 15–30 s vertical video from an idea or a post, with no editor tab needed. Returns {project_url, job_id}. Call jobs_wait on project_url until all_terminal: the result has video_url (the MP4), the plan and fal_cost_usd. project_url is a normal editor link for that video: edit it with sequence_inspect, edit_* and render_frame, then export_video for a new video_url. Treat project_url as a password.",
     {
       idea: {
         type: "string",

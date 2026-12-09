@@ -16,7 +16,6 @@ import { browserOptions } from "./browser.mjs";
 const root = path.resolve(import.meta.dirname, "..");
 const outDir = path.join(root, "tests", ".out");
 const PORTS = { fal: 8792, llm: 8793, page: 8794, mcp: 8795 };
-const FAL_KEY = "fake-fal-key";
 const PLAN = {
   title: "Morning light",
   voiceover: "Every morning the light finds a new way in. Catch it before it is gone.",
@@ -41,6 +40,8 @@ Object.assign(process.env, {
   FAL_BASE_URL: `http://127.0.0.1:${PORTS.fal}`,
   OPENCODE_BASE_URL: `http://127.0.0.1:${PORTS.llm}`,
   OPENCODE_API_KEY: "fake-opencode-key",
+  FAL_KEY: "fake-fal-key",
+  FAL_DAILY_BUDGET_USD: "0.55",
   STUDIO_URL: `http://127.0.0.1:${PORTS.page}/`,
   BROWSER_PATH: browserOptions.executablePath,
 });
@@ -255,22 +256,17 @@ describe("plan and timing", () => {
   });
 });
 
-describe("headless studio, as Robin drives it", () => {
+describe("headless studio, as an agent drives it", () => {
   it("creates a video from an idea with no tab, then edits and re-exports it", {
     timeout: 900_000,
   }, async () => {
-    const missing = await call(MCP, "create_video", { idea: "morning light" });
-    assert.equal(missing.isError, true);
-    assert.match(missing.content[0].text, /fal\.ai key/);
+    delete process.env.FAL_KEY;
+    const unset = await call(MCP, "create_video", { idea: "morning light" });
+    process.env.FAL_KEY = "fake-fal-key";
+    assert.equal(unset.isError, true);
+    assert.match(unset.content[0].text, /not set up/);
 
-    const created = await ok(
-      MCP,
-      "create_video",
-      { idea: "A post about catching morning light" },
-      {
-        "x-fal-key": FAL_KEY,
-      },
-    );
+    const created = await ok(MCP, "create_video", { idea: "A post about catching morning light" });
     const { project_url, job_id } = created.structuredContent;
     assert.match(project_url, /^http:\/\/127\.0\.0\.1:8795\/mcp\/[A-Za-z0-9_-]{43}$/);
 
@@ -322,7 +318,7 @@ describe("headless studio, as Robin drives it", () => {
     const graded = await ok(project_url, "edit_grade", { saturation: 0, expected_revision: revision });
     assert.equal(graded.structuredContent.revision, revision + 1);
     const titled = await ok(project_url, "edit_add_text", {
-      text: "Made by Robin",
+      text: "Made by an agent",
       start_s: 0,
       end_s: 1.5,
       position: "top",
@@ -347,7 +343,7 @@ describe("headless studio, as Robin drives it", () => {
   });
 
   it("reports a fal.ai failure as a failed job in plain words, and unknown videos as 404", async () => {
-    const created = await ok(MCP, "create_video", { idea: "fake-fail" }, { "x-fal-key": FAL_KEY });
+    const created = await ok(MCP, "create_video", { idea: "fake-fail" });
     const { project_url, job_id } = created.structuredContent;
     const view = await settle(project_url, job_id);
     assert.equal(view.status, "failed");
@@ -356,5 +352,11 @@ describe("headless studio, as Robin drives it", () => {
     assert.equal(missing.status, 404);
     const traversal = await fetch(`http://127.0.0.1:${PORTS.mcp}/api/studio/..%2F..%2Frate.db`);
     assert.equal(traversal.status, 404);
+  });
+
+  it("refuses new videos once the daily fal.ai budget cannot cover one", async () => {
+    const refused = await call(MCP, "create_video", { idea: "one more morning" });
+    assert.equal(refused.isError, true);
+    assert.match(refused.content[0].text, /today's video budget of \$0\.55/);
   });
 });

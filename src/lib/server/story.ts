@@ -5,6 +5,7 @@ import { STORY_SIZE } from "@/lib/studio";
 import { falRun } from "./fal";
 import { parseJson, UpstreamError } from "./http";
 import { complete } from "./llm";
+import { siteAvailable, spendSiteDaily } from "./rate-limit";
 
 const IMAGE = "fal-ai/flux/schnell";
 const HOOK = "pixverse/v6/image-to-video";
@@ -13,7 +14,25 @@ const HOOK_S = 5;
 const WORDS_PER_S = 2.5;
 const DOWNLOAD_MS = 60_000;
 
-export const PRICES = { imageUsd: 0.003, hookUsdPerS: 0.035, voiceUsdPer1kChars: 0.02 };
+const SPEND = "fal:usd";
+const MAX_SHOTS = 5;
+const MAX_VOICE_CHARS = 1200;
+const USD_UNITS = 10_000;
+
+const PRICES = { imageUsd: 0.003, hookUsdPerS: 0.035, voiceUsdPer1kChars: 0.02 };
+
+const budgetUsd = () => Number(process.env.FAL_DAILY_BUDGET_USD ?? 5);
+
+export const budgetMessage = () =>
+  `Fieldcut reached today's video budget of $${budgetUsd()}. Try again tomorrow.`;
+
+const MAX_PLAN_USD =
+  (1 + MAX_SHOTS) * PRICES.imageUsd +
+  HOOK_S * PRICES.hookUsdPerS +
+  (MAX_VOICE_CHARS / 1000) * PRICES.voiceUsdPer1kChars;
+
+export const budgetLeft = (): boolean =>
+  siteAvailable(SPEND, Math.round((budgetUsd() - MAX_PLAN_USD) * USD_UNITS));
 
 type ImageOutput = { images: { url: string }[] };
 type VideoOutput = { video: { url: string } };
@@ -55,7 +74,8 @@ export function parsePlan(text: string): StoryPlan {
     !hook ||
     !isText(motion) ||
     shots.length < 2 ||
-    shots.length > 5 ||
+    plan.voiceover.length > MAX_VOICE_CHARS ||
+    shots.length > MAX_SHOTS ||
     shots.length !== raw.length
   ) {
     throw new UpstreamError(502, "The planner returned an unusable plan. Try again.");
@@ -124,7 +144,7 @@ async function voiceover(text: string, key: string, signal: AbortSignal): Promis
   return await download(audio.url, signal);
 }
 
-export const falCostUsd = (plan: StoryPlan): number =>
+const falCostUsd = (plan: StoryPlan): number =>
   Math.round(
     ((1 + plan.shots.length) * PRICES.imageUsd +
       HOOK_S * PRICES.hookUsdPerS +
@@ -139,6 +159,10 @@ export async function makeStory(
   session: string,
 ): Promise<StoryMedia> {
   const plan = await planStory(idea, seconds, session);
+  const cost = falCostUsd(plan);
+  if (!spendSiteDaily(SPEND, Math.round(cost * USD_UNITS), Math.round(budgetUsd() * USD_UNITS))) {
+    throw new UpstreamError(429, budgetMessage());
+  }
   const stop = new AbortController();
   const [hook, shots, voice] = await Promise.all([
     hookClip(plan.hook, key, stop.signal),
@@ -159,6 +183,6 @@ export async function makeStory(
     voiceover: plan.voiceover,
     voice,
     shots: [{ caption: plan.hook.caption, seconds: plan.hook.seconds, media: hook }, ...shots],
-    falCostUsd: falCostUsd(plan),
+    falCostUsd: cost,
   };
 }

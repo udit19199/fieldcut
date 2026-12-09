@@ -3,11 +3,9 @@ import { createHash, randomBytes } from "node:crypto";
 import type { JsonObject } from "@/lib/contract";
 import type { McpCall, ServerArgs, ServerCall } from "@/lib/mcp-tools";
 
-import { falKey } from "./fal";
-import { HttpError } from "./http";
 import { takeDaily, visitorIp } from "./rate-limit";
 import { relay } from "./relay";
-import { makeStory } from "./story";
+import { budgetLeft, budgetMessage, makeStory } from "./story";
 import { saveExport, studio } from "./studio";
 
 type ContentBlock = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
@@ -19,7 +17,6 @@ export interface CallToolResult {
 }
 
 const DAILY_CALLS = 600;
-const DAILY_CREATES = 50;
 const DAILY_CREATES_PER_IP = 20;
 const DEFAULT_SECONDS = 20;
 
@@ -55,20 +52,15 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
     });
   },
   create_video: async (args, origin, req) => {
-    let key: string;
-    try {
-      key = falKey(req);
-    } catch (error) {
-      if (error instanceof HttpError) {
-        return failed(error.message);
-      }
-      throw error;
+    const key = process.env.FAL_KEY;
+    if (!key) {
+      return failed("Video generation is not set up on this Fieldcut server.");
     }
-    if (
-      !takeDaily("create", hash(key), DAILY_CREATES) ||
-      !takeDaily("create:ip", visitorIp(req), DAILY_CREATES_PER_IP)
-    ) {
-      return failed("Fieldcut reached its daily limit of new videos. Try again tomorrow.");
+    if (!budgetLeft()) {
+      return failed(budgetMessage());
+    }
+    if (!takeDaily("create:ip", visitorIp(req), DAILY_CREATES_PER_IP)) {
+      return failed("Fieldcut reached its daily limit of new videos from this address. Try again tomorrow.");
     }
     const token = randomBytes(32).toString("base64url");
     const project_url = `${origin}/mcp/${token}`;
