@@ -1,6 +1,6 @@
 "use client";
 
-import type { FormEvent, RefObject } from "react";
+import type { RefObject, SyntheticEvent } from "react";
 import { memo, useCallback, useRef, useState } from "react";
 
 import { Hint } from "@/components/ui/hint";
@@ -121,7 +121,7 @@ function Composer({
   const exporting = session.status === "exporting";
   const ready = text.trim().length > 0 && !disabled && !exporting;
 
-  function submit(event?: FormEvent) {
+  function submit(event?: SyntheticEvent) {
     event?.preventDefault();
     const value = text.trim();
     if (!value || disabled || busy || exporting) {
@@ -133,7 +133,7 @@ function Composer({
   }
 
   return (
-    <form onSubmit={submit} className="shrink-0 p-3 pt-0">
+    <div className="shrink-0 p-3 pt-0">
       <div className="border-line bg-surface hover:border-line-strong has-[textarea:focus-visible]:outline-accent flex flex-col gap-1 rounded-lg border p-1.5 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2">
         <textarea
           ref={box}
@@ -175,8 +175,9 @@ function Composer({
           ) : (
             <Hint label="Send" shortcut="enter">
               <button
-                type="submit"
+                type="button"
                 aria-label="Send"
+                onClick={submit}
                 disabled={disabled || exporting}
                 className={`${button(ready ? "primary" : "secondary", "sm")} ml-auto w-8 px-0`}
               >
@@ -186,7 +187,7 @@ function Composer({
           )}
         </div>
       </div>
-    </form>
+    </div>
   );
 }
 
