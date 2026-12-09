@@ -10,6 +10,8 @@ process.env.AUTH_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-byok-auth-"
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-")), "rate.db");
 process.env.BETTER_AUTH_SECRET = "fieldcut-byok-test-secret-0123456789abcdef";
 process.env.BETTER_AUTH_URL = "http://localhost";
+process.env.APP_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-byok-app-")), "app.db");
+process.env.FIELDCUT_KEYS = `k1:${Buffer.alloc(32, 5).toString("base64")}`;
 
 const seen = [];
 let server;
@@ -17,6 +19,8 @@ let llm;
 let auth;
 let upstream;
 let cookie = "";
+let userId = "";
+let vault;
 
 before(async () => {
   server = createServer(async (req, res) => {
@@ -33,6 +37,7 @@ before(async () => {
   process.env.OPENCODE_API_KEY = "env-opencode";
   llm = await bundle("llm", `${root}src/app/api/llm/route.ts`);
   auth = await bundle("byok-auth-route", `${root}src/app/api/auth/[...all]/route.ts`);
+  vault = await bundle("byok-vault", `${root}src/lib/server/vault.ts`);
   const signedUp = await auth.POST(
     new Request("http://localhost/api/auth/sign-up/email", {
       method: "POST",
@@ -44,6 +49,7 @@ before(async () => {
       }),
     }),
   );
+  userId = (await signedUp.clone().json()).user.id;
   cookie = signedUp.headers
     .getSetCookie()
     .find((value) => value.startsWith("better-auth.session_token="))
@@ -71,10 +77,25 @@ const llmCall = (body) =>
 
 const say = (content) => [200, { choices: [{ message: { content } }] }];
 
-test("byok: a custom model passes validation and reaches upstream verbatim", async () => {
+test("byok: the browser cannot hand the server a model key", async () => {
+  seen.length = 0;
+  const res = await llmCall(llmBody("deepseek-v4.1-flash", { userKey: "visitor-key" }));
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /userKey is not allowed/);
+  assert.equal(seen.length, 0);
+});
+
+test("byok: without a saved key only the free models run", async () => {
+  const res = await llmCall(llmBody("acme-ultra-chat-9000"));
+  assert.equal(res.status, 400);
+  assert.match((await res.json()).error, /Unknown model/);
+});
+
+test("byok: a custom model runs on the account's saved key and reaches upstream verbatim", async () => {
+  vault.saveKey(userId, "opencode", "visitor-key");
   seen.length = 0;
   upstream = () => say("ok");
-  const res = await llmCall(llmBody("acme-ultra-chat-9000", { userKey: "visitor-key" }));
+  const res = await llmCall(llmBody("acme-ultra-chat-9000"));
   assert.equal(res.status, 200);
   assert.equal((await res.json()).model, "acme-ultra-chat-9000");
   assert.equal(seen.length, 1);
@@ -85,10 +106,10 @@ test("byok: a custom model passes validation and reaches upstream verbatim", asy
 
 test("byok: provider faults are not blamed on the visitor's key", async () => {
   upstream = () => [401, { error: "bad key" }];
-  const rejected = await llmCall(llmBody("acme-ultra-chat-9000", { userKey: "visitor-key" }));
+  const rejected = await llmCall(llmBody("acme-ultra-chat-9000"));
   assert.equal(rejected.status, 400);
 
   upstream = () => [500, { error: "provider down" }];
-  const failed = await llmCall(llmBody("acme-ultra-chat-9000", { userKey: "visitor-key" }));
+  const failed = await llmCall(llmBody("acme-ultra-chat-9000"));
   assert.equal(failed.status, 502);
 });

@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { bundle } from "./bundle.mjs";
+import { bundle, root } from "./bundle.mjs";
 
 const O = "http://localhost";
 Object.assign(process.env, {
@@ -90,5 +90,16 @@ test("trust: every page carries the transport and isolation headers", async () =
     "Permissions-Policy",
   ]) {
     assert.ok(names.has(name), name);
+  }
+});
+
+test("trust: CI runs third-party actions pinned to a commit", () => {
+  const dir = `${root}.github/workflows`;
+  const uses = readdirSync(dir).flatMap((file) =>
+    [...readFileSync(`${dir}/${file}`, "utf-8").matchAll(/uses:\s*(\S+)/g)].map(([, action]) => action),
+  );
+  assert.ok(uses.length > 0);
+  for (const action of uses) {
+    assert.match(action, /@[0-9a-f]{40}$/, action);
   }
 });

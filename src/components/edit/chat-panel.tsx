@@ -1,18 +1,20 @@
 "use client";
 
-import type { FormEvent, RefObject } from "react";
+import type { RefObject, SyntheticEvent } from "react";
 import { memo, useCallback, useRef, useState } from "react";
 
 import { Hint } from "@/components/ui/hint";
 import { IconKey, IconSend, IconStop } from "@/components/ui/icons";
-import { KeyField } from "@/components/ui/key-field";
 import { Modal } from "@/components/ui/modal";
 import { FullPicture } from "@/components/ui/picture";
 import { Segmented } from "@/components/ui/segmented";
+import type { SavedKey } from "@/lib/account-keys";
+import { accountKeys, useAccountKeys } from "@/lib/account-keys";
 import { CHAT_MODELS, DEFAULT_CHAT_MODEL } from "@/lib/chat-models";
 import type { EditSession } from "@/lib/session";
 
 import { ChipPopover } from "../create/chip-group";
+import { KeyRow, PROVIDERS } from "../settings/settings-view";
 import { button, chip } from "../ui";
 import { ChatLog } from "./chat-log";
 
@@ -45,7 +47,7 @@ function ModelName({ model, session }: { model: EditSession["model"]; session: R
       onChange={(event) => {
         change(event.target.value);
       }}
-      placeholder={DEFAULT_CHAT_MODEL}
+      placeholder="Model id"
       spellCheck={false}
       autoComplete="off"
       className="border-line bg-surface text-meta text-text placeholder:text-placeholder hover:border-line-strong focus-visible:outline-accent h-8 w-36 shrink-0 rounded-md border px-2.5 outline-none focus-visible:outline-2"
@@ -54,15 +56,8 @@ function ModelName({ model, session }: { model: EditSession["model"]; session: R
 }
 
 const ModelTools = memo(
-  ({
-    model,
-    userKey,
-    session,
-  }: {
-    model: EditSession["model"];
-    userKey: string;
-    session: RefObject<EditSession>;
-  }) => {
+  ({ model, session }: { model: EditSession["model"]; session: RefObject<EditSession> }) => {
+    const saved = useAccountKeys()?.find((key) => key.provider === "opencode");
     const setModel = useCallback(
       (next: string) => {
         const choice = CHAT_MODELS.find((entry) => entry.id === next);
@@ -72,10 +67,13 @@ const ModelTools = memo(
       },
       [session],
     );
-    const setUserKey = useCallback(
-      (next: string) => {
-        session.current.setUserKey(next);
-        if (!next && !CHAT_MODELS.some((entry) => entry.id === session.current.model)) {
+    const put = useCallback(
+      (next: SavedKey[]) => {
+        accountKeys.set(next);
+        if (
+          !next.some((key) => key.provider === "opencode") &&
+          !CHAT_MODELS.some((entry) => entry.id === session.current.model)
+        ) {
           session.current.setModel(DEFAULT_CHAT_MODEL);
         }
       },
@@ -83,25 +81,23 @@ const ModelTools = memo(
     );
     return (
       <>
-        {userKey ? (
+        {saved ? (
           <ModelName model={model} session={session} />
         ) : (
           <Segmented label="Model" value={model} options={MODEL_OPTIONS} onChange={setModel} />
         )}
         <ChipPopover
           align="end"
-          label={userKey ? "Own model key saved" : "Use your own model key"}
+          label={saved ? "Own model key saved" : "Use your own model key"}
           title="OpenCode Go key"
-          triggerClass={`${chip(userKey !== "")} w-8 justify-center px-0`}
+          triggerClass={`${chip(saved !== undefined)} w-8 justify-center px-0`}
           trigger={<IconKey />}
         >
-          <KeyField
-            label="Your OpenCode Go key"
-            placeholder="Optional"
-            description="Saved in this browser."
-            value={userKey}
-            onChange={setUserKey}
-          />
+          <ul className="w-[26rem] p-1">
+            {PROVIDERS.filter((entry) => entry.provider === "opencode").map((entry) => (
+              <KeyRow key={entry.provider} {...entry} saved={saved} put={put} className="" />
+            ))}
+          </ul>
         </ChipPopover>
       </>
     );
@@ -125,7 +121,7 @@ function Composer({
   const exporting = session.status === "exporting";
   const ready = text.trim().length > 0 && !disabled && !exporting;
 
-  function submit(event?: FormEvent) {
+  function submit(event?: SyntheticEvent) {
     event?.preventDefault();
     const value = text.trim();
     if (!value || disabled || busy || exporting) {
@@ -137,7 +133,7 @@ function Composer({
   }
 
   return (
-    <form onSubmit={submit} className="shrink-0 p-3 pt-0">
+    <div className="shrink-0 p-3 pt-0">
       <div className="border-line bg-surface hover:border-line-strong has-[textarea:focus-visible]:outline-line-strong flex flex-col gap-1 rounded-media border p-1.5 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2">
         <textarea
           ref={box}
@@ -164,7 +160,7 @@ function Composer({
           className="text-field placeholder:text-placeholder md:text-[14px] md:leading-[22px] field-sizing-content max-h-40 min-h-10 w-full resize-none bg-transparent px-2 pt-1.5 outline-none disabled:opacity-60"
         />
         <div className="flex items-center gap-1">
-          <ModelTools model={session.model} userKey={session.userKey} session={latest} />
+          <ModelTools model={session.model} session={latest} />
           {busy ? (
             <Hint label="Stop">
               <button
@@ -179,8 +175,9 @@ function Composer({
           ) : (
             <Hint label="Send" shortcut="enter">
               <button
-                type="submit"
+                type="button"
                 aria-label="Send"
+                onClick={submit}
                 disabled={disabled || exporting}
                 className={`${button(ready ? "primary" : "secondary", "sm")} ml-auto w-8 px-0`}
               >
@@ -190,7 +187,7 @@ function Composer({
           )}
         </div>
       </div>
-    </form>
+    </div>
   );
 }
 

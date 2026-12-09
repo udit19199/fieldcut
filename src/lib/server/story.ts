@@ -77,16 +77,18 @@ export async function planStory(
   session: string,
   llm: string | null,
 ): Promise<StoryPlan> {
-  const reply = await complete({
-    model: "deepseek-v4.1-flash",
-    session,
-    ...(llm ? { userKey: llm } : {}),
-    tools: [],
-    messages: [
-      { role: "system", content: plannerPrompt(seconds) },
-      { role: "user", content: idea },
-    ],
-  });
+  const reply = await complete(
+    {
+      model: "deepseek-v4.1-flash",
+      session,
+      tools: [],
+      messages: [
+        { role: "system", content: plannerPrompt(seconds) },
+        { role: "user", content: idea },
+      ],
+    },
+    llm,
+  );
   return parsePlan(reply.message.content ?? "");
 }
 

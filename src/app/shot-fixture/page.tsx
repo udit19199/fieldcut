@@ -185,8 +185,6 @@ function Fixture() {
     error: null,
     model: "deepseek-v4.1-flash",
     setModel() {},
-    userKey: "",
-    setUserKey() {},
     send: async () => {},
     stop() {},
     undo() {},

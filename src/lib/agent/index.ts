@@ -26,7 +26,6 @@ export interface AgentRun {
   instruction: string;
   model: ModelId;
   session: string;
-  userKey: string;
   context: string;
   maxTurns: number;
   signal: AbortSignal;
@@ -156,10 +155,7 @@ export async function runAgent<F extends Finish = Finish>(run: AgentRun): Promis
   let nudged = false;
 
   for (let turn = 1; turn <= run.maxTurns; turn++) {
-    const reply = await callModel(
-      { model: run.model, session: run.session, messages, tools, userKey: run.userKey || undefined },
-      signal,
-    );
+    const reply = await callModel({ model: run.model, session: run.session, messages, tools }, signal);
     messages.push({ ...reply.message, content: reply.message.content ?? "" });
     const calls = reply.message.tool_calls ?? [];
     if (calls.length === 0) {

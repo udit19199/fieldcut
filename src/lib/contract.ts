@@ -130,7 +130,6 @@ export type LlmRequest = {
   session: string;
   messages: ChatMessage[];
   tools: ToolSpec[];
-  userKey?: string;
 };
 
 export type LlmResponse = {

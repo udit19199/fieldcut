@@ -20,12 +20,12 @@ const PERMISSIONS = [
   { scope: "fieldcut:edit", label: "Edit and export" },
   { scope: "fieldcut:spend", label: "Spend on generation" },
 ];
-const PROVIDERS: { provider: SavedKey["provider"]; label: string; note: string }[] = [
+export const PROVIDERS: { provider: SavedKey["provider"]; label: string; note: string }[] = [
   { provider: "fal", label: "fal.ai", note: "Pays for images, clips and voice. Required to generate." },
   {
     provider: "opencode",
     label: "OpenCode Go",
-    note: "Optional. Lets the video planner use your own OpenCode Go key.",
+    note: "Optional. The editor and the video planner use it instead of the free models.",
   },
 ];
 
@@ -84,13 +84,18 @@ function Confirm({ action, label, run }: { action: string; label: string; run: (
   );
 }
 
-function KeyRow({
+export function KeyRow({
   provider,
   label,
   note,
   saved,
   put,
-}: (typeof PROVIDERS)[number] & { saved: SavedKey | undefined; put: (keys: SavedKey[]) => void }) {
+  className = "card rounded-lg px-3 py-3",
+}: (typeof PROVIDERS)[number] & {
+  saved: SavedKey | undefined;
+  put: (keys: SavedKey[]) => void;
+  className?: string;
+}) {
   const [editing, setEditing] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   async function save(event: FormEvent<HTMLFormElement>) {
@@ -119,7 +124,7 @@ function KeyRow({
     );
   }
   return (
-    <li className="card flex flex-col gap-2 rounded-lg px-3 py-3">
+    <li className={`flex flex-col gap-2 ${className}`}>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-meta text-text font-medium">{label}</p>
