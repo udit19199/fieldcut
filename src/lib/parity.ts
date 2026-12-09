@@ -5,6 +5,7 @@ export const PARITY: Record<string, string> = {
   "create.generate": "generate_media",
   "create.retry": "generate_media",
   "create.cancel": "cancel_job",
+  "create.raise-cap": PERSON_ONLY,
   "create.dismiss": "exempt: clears the page's local list of failed jobs",
   "edit.export": "export_video",
   "edit.download": "export_video",

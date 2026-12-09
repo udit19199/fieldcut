@@ -19,7 +19,7 @@ const STEP: Record<string, string> = {
   set_aspect: "frame",
 };
 
-const FAILED: Record<string, string> = {
+const LABELS: Record<string, string> = {
   edit_add_text: "add the title",
   edit_grade: "grade",
   edit_trim_clip: "trim the clip",
@@ -40,6 +40,8 @@ const FAILED: Record<string, string> = {
 };
 
 const FADES: Record<string, string> = { in: "fade-in", out: "fade-out", cross_dissolve: "cross dissolve" };
+
+export const FAILED = "Couldn't ";
 
 export const HIDDEN = new Set(["sequence_inspect", "export_video"]);
 
@@ -92,4 +94,4 @@ export function activity(tool: string, args: JsonObject): string {
 }
 
 export const failure = (tool: string, message: string) =>
-  `Couldn't ${FAILED[tool] ?? tool.replaceAll("_", " ")}: ${message}`;
+  `${FAILED}${LABELS[tool] ?? tool.replaceAll("_", " ")}: ${message}`;

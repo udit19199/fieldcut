@@ -1,5 +1,7 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+
 import { IconX } from "@/components/ui/icons";
 import { formatDuration } from "@/lib/format";
 
@@ -34,6 +36,8 @@ function Placeholder({ aspect }: { aspect: string }) {
 }
 
 export function PendingTile({ job }: { job: Job }) {
+  const router = useRouter();
+  const capped = job.error?.includes("daily spend cap") ?? false;
   const active = isActive(job);
   const elapsed = useElapsed(job.startedAt, active);
   const { input } = job.request;
@@ -78,12 +82,16 @@ export function PendingTile({ job }: { job: Job }) {
                 value={`${job.id}:retry`}
                 type="button"
                 className={button("secondary", "xs")}
-                data-action="create.retry"
+                data-action={capped ? "create.raise-cap" : "create.retry"}
                 onClick={() => {
-                  retryJob(job.id);
+                  if (capped) {
+                    router.push("/settings");
+                  } else {
+                    retryJob(job.id);
+                  }
                 }}
               >
-                Retry
+                {capped ? "Raise cap" : "Retry"}
               </CardGridItem>
               <CardGridItem
                 value={`${job.id}:dismiss`}

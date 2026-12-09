@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 
-import { HIDDEN } from "@/lib/activity";
+import { FAILED, HIDDEN } from "@/lib/activity";
 import type { JsonObject } from "@/lib/contract";
 
 import { button } from "../ui";
@@ -25,11 +25,11 @@ const EDGE = "pointer-events-none absolute inset-0 rounded-lg ring-1 ring-white/
 export function WatchView({ project, name, initial }: { project: string; name: string; initial: Event[] }) {
   const [events, setEvents] = useState(initial);
   const [frame, setFrame] = useState(initial.findLast((event) => event.tool === "render_frame")?.seq ?? 0);
-  const [live, setLive] = useState(false);
+  const [stream, setStream] = useState<"waiting" | "open" | "error">("waiting");
   useEffect(() => {
     const source = new EventSource(`/api/projects/${project}/events?after=${initial.at(-1)?.seq ?? 0}`);
-    source.onopen = () => setLive(true);
-    source.onerror = () => setLive(false);
+    source.onopen = () => setStream("open");
+    source.onerror = () => setStream("error");
     source.onmessage = (message) => {
       const event = JSON.parse(message.data) as Event;
       setEvents((list) => (list.some((seen) => seen.seq === event.seq) ? list : [...list, event]));
@@ -40,9 +40,18 @@ export function WatchView({ project, name, initial }: { project: string; name: s
     return () => source.close();
   }, [project, initial]);
   const exported = events.findLast((event) => event.tool === "export")?.args.video_url;
-  const shown = events.filter((event) => !HIDDEN.has(event.tool));
+  const shown = events.filter((event) => !HIDDEN.has(event.tool) || event.summary.startsWith(FAILED));
+  const failed = shown.at(-1)?.summary.startsWith(FAILED) ?? false;
   const status =
-    typeof exported === "string" ? "Exported" : !live ? "Offline" : shown.length ? "Live" : "Waiting";
+    typeof exported === "string"
+      ? "Exported"
+      : failed
+        ? "Failed"
+        : stream === "error"
+          ? "Offline"
+          : shown.length
+            ? "Live"
+            : "Waiting";
   return (
     <div className="mx-auto grid w-full max-w-[1120px] gap-6 px-4 pt-6 pb-24 md:grid-cols-[1fr_360px] md:px-6">
       <section className="flex min-w-0 flex-col gap-4">
