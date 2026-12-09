@@ -6,10 +6,8 @@ import { complete, editorRequest } from "./llm";
 import { dailyAvailable, retryAfterSeconds, siteAvailable, takeDaily, takeSiteDaily } from "./rate-limit";
 import { checkHookRequest, checkLlmRequest } from "./validate";
 
-const VISITOR_DAILY = 150;
 const USER_DAILY = 150;
 const SITE_DAILY = 3000;
-const HOOK_VISITOR_DAILY = 20;
 const HOOK_USER_DAILY = 20;
 const HOOK_SITE_DAILY = 500;
 
@@ -17,7 +15,7 @@ const tooMany = (message: string): never => {
   throw new HttpError(429, message, { "retry-after": String(retryAfterSeconds()) });
 };
 
-export async function llmGate(userId: string, ip: string, input: unknown) {
+export async function llmGate(userId: string, input: unknown) {
   const body = checkLlmRequest(input);
   if (body.userKey) {
     if (body.model.trim() === "") {
@@ -42,16 +40,16 @@ export async function llmGate(userId: string, ip: string, input: unknown) {
   if (body.userKey) {
     return await complete(body);
   }
-  const visitor = `Daily limit of ${VISITOR_DAILY} requests reached. Paste your own OpenCode Go key to keep going.`;
+  const user = `Daily limit of ${USER_DAILY} requests reached. Paste your own OpenCode Go key to keep going.`;
   const site = "The free model budget for today is used up. Paste your own OpenCode Go key to keep going.";
-  if (!dailyAvailable("llm", ip, VISITOR_DAILY) || !dailyAvailable("llm:user", userId, USER_DAILY)) {
-    tooMany(visitor);
+  if (!dailyAvailable("llm:user", userId, USER_DAILY)) {
+    tooMany(user);
   }
   if (!siteAvailable("llm", SITE_DAILY)) {
     tooMany(site);
   }
-  if (!takeDaily("llm", ip, VISITOR_DAILY) || !takeDaily("llm:user", userId, USER_DAILY)) {
-    tooMany(visitor);
+  if (!takeDaily("llm:user", userId, USER_DAILY)) {
+    tooMany(user);
   }
   if (!takeSiteDaily("llm", SITE_DAILY)) {
     tooMany(site);
@@ -59,21 +57,18 @@ export async function llmGate(userId: string, ip: string, input: unknown) {
   return await complete(body);
 }
 
-export async function hooksGate(userId: string, ip: string, input: unknown) {
+export async function hooksGate(userId: string, input: unknown) {
   const body = checkHookRequest(input);
-  const visitor = `Daily limit of ${HOOK_VISITOR_DAILY} hook requests reached. Try again tomorrow.`;
+  const user = `Daily limit of ${HOOK_USER_DAILY} hook requests reached. Try again tomorrow.`;
   const site = "The free hook budget for today is used up. Try again tomorrow.";
-  if (
-    !dailyAvailable("hooks", ip, HOOK_VISITOR_DAILY) ||
-    !dailyAvailable("hooks:user", userId, HOOK_USER_DAILY)
-  ) {
-    tooMany(visitor);
+  if (!dailyAvailable("hooks:user", userId, HOOK_USER_DAILY)) {
+    tooMany(user);
   }
   if (!siteAvailable("hooks", HOOK_SITE_DAILY)) {
     tooMany(site);
   }
-  if (!takeDaily("hooks", ip, HOOK_VISITOR_DAILY) || !takeDaily("hooks:user", userId, HOOK_USER_DAILY)) {
-    tooMany(visitor);
+  if (!takeDaily("hooks:user", userId, HOOK_USER_DAILY)) {
+    tooMany(user);
   }
   if (!takeSiteDaily("hooks", HOOK_SITE_DAILY)) {
     tooMany(site);
