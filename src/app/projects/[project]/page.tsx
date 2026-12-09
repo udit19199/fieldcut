@@ -19,5 +19,12 @@ export default async function ProjectPage({ params }: PageProps<"/projects/[proj
       }
       throw error;
     });
-  return <WatchView project={project.id} name={project.name} initial={projectEvents(project.id)} />;
+  return (
+    <WatchView
+      key={project.id}
+      project={project.id}
+      name={project.name}
+      initial={projectEvents(project.id)}
+    />
+  );
 }

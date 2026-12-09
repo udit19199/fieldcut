@@ -24,7 +24,6 @@ export const PARITY: Record<string, string> = {
   "settings.agent.revoke": PERSON_ONLY,
   "settings.token.create": PERSON_ONLY,
   "settings.token.revoke": PERSON_ONLY,
-  "settings.copy": "exempt: copies the command that connects an agent",
   "consent.allow": PERSON_ONLY,
   "consent.deny": PERSON_ONLY,
   "command:edit-panel": "exempt: shows or hides a panel",
