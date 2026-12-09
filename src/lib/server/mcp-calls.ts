@@ -6,7 +6,7 @@ import type { McpCall, ServerArgs, ServerCall, TabCall } from "@/lib/mcp-tools";
 import type { Agent } from "./agent-auth";
 import { HttpError } from "./http";
 import { addProject, ownsProject } from "./projects";
-import { takeDaily, takeWindow } from "./rate-limit";
+import { dailyAvailable, takeDaily, takeWindow } from "./rate-limit";
 import { relay } from "./relay";
 import { capUsd, ledger, refund, reserve, settle, spentTodayUsd } from "./spend";
 import { MAX_STORY_USD, planStory, renderStory, storyCostUsd } from "./story";
@@ -77,11 +77,12 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
         `Fieldcut starts at most ${PAID_PER_MINUTE} paid jobs a minute per account. Wait a minute and retry.`,
       );
     }
-    if (!takeDaily("create", userId, DAILY_CREATES)) {
+    if (!dailyAvailable("create", userId, DAILY_CREATES)) {
       return failed(`This account made its ${DAILY_CREATES} videos for today. Try again tomorrow.`);
     }
     const llm = readKey(userId, "opencode");
     const spend = reserve(userId, "create_video", args.idea, MAX_STORY_USD);
+    takeDaily("create", userId, DAILY_CREATES);
     const project = addProject(userId, args.idea);
     return await studio
       .create(project, {

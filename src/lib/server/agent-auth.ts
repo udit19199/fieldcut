@@ -11,7 +11,7 @@ const API_TOKEN = /^Bearer (fc_[A-Za-z0-9]{20,128})$/;
 const METADATA = `${SITE}/.well-known/oauth-protected-resource/mcp`;
 
 const consent = authDb.prepare(
-  "SELECT c.name AS name FROM oauthConsent AS k JOIN oauthClient AS c ON c.clientId = k.clientId WHERE k.userId = ? AND k.clientId = ?",
+  "SELECT c.name AS name, k.scopes AS scopes FROM oauthConsent AS k JOIN oauthClient AS c ON c.clientId = k.clientId WHERE k.userId = ? AND k.clientId = ?",
 );
 
 const rpcFailure = (status: number, message: string, headers: Record<string, string> = {}) =>
@@ -65,14 +65,20 @@ export async function withAgent(req: Request, run: (agent: Agent) => Promise<Res
     auth,
     async (_request, claims) => {
       const userId = String(claims.sub);
-      const client = consent.get(userId, String(claims.client_id)) as { name: string | null } | undefined;
+      const client = consent.get(userId, String(claims.client_id)) as
+        | { name: string | null; scopes: string }
+        | undefined;
       if (!client) {
         return unauthorized("This connection was revoked in Fieldcut settings. Sign in again.");
       }
       return await limited(
         {
           userId,
-          scopes: new Set(String(claims.scope ?? "").split(" ")),
+          scopes: new Set(
+            String(claims.scope)
+              .split(" ")
+              .filter((scope) => (JSON.parse(client.scopes) as string[]).includes(scope)),
+          ),
           client: client.name ?? "MCP client",
         },
         run,

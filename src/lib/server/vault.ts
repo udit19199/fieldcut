@@ -28,9 +28,18 @@ const rewrap = db.prepare("UPDATE provider_key SET kek_id = ?, dek = ? WHERE use
 function masterKeys(): [string, Buffer][] {
   return (process.env.FIELDCUT_KEYS ?? "")
     .split(",")
-    .map((entry) => entry.trim().split(":"))
-    .filter(([id, value]) => id && value)
-    .map(([id = "", value = ""]) => [id, Buffer.from(value, "base64")]);
+    .filter((entry) => entry.trim())
+    .map((entry) => {
+      const [id, value] = entry.trim().split(":");
+      const key = Buffer.from(value ?? "", "base64");
+      if (!id || key.length !== 32) {
+        throw new HttpError(
+          503,
+          "FIELDCUT_KEYS is misconfigured: each entry must be id:<base64 of 32 bytes>.",
+        );
+      }
+      return [id, key];
+    });
 }
 
 function currentKey(): [string, Buffer] {

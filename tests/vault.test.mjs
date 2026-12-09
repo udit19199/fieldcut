@@ -85,3 +85,9 @@ test("vault T1: a wrong master key fails, rotation re-wraps, and saving needs a 
   assert.equal(readKey("carol", "fal"), null);
   assert.throws(() => saveKey("carol", "fal", "short"), /does not look like an API key/);
 });
+
+test("vault: a master key of the wrong length is a plain configuration error", () => {
+  process.env.FIELDCUT_KEYS = `k9:${Buffer.alloc(16, 1).toString("base64")}`;
+  assert.throws(() => saveKey("dave", "fal", SECRET), /FIELDCUT_KEYS is misconfigured/);
+  process.env.FIELDCUT_KEYS = k1;
+});
