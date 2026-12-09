@@ -2,25 +2,27 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { bundle, root } from "./bundle.mjs";
 
 process.env.RATE_LIMIT_DB_PATH = join(mkdtempSync(join(tmpdir(), "fieldcut-rate-test-")), "rate.db");
 
-const { visitorIp, dailyAvailable, takeDaily, takeSiteDaily, siteAvailable, takeWindow, retryAfterSeconds } =
+const { dailyAvailable, takeDaily, takeSiteDaily, siteAvailable, takeWindow, retryAfterSeconds } =
   await bundle("rate", `${root}src/lib/server/rate-limit.ts`);
 
-const request = (headers) => new Request("http://localhost/api/llm", { headers });
-
-test("rate limit: trusts Cloudflare and the proxy edge, not the leftmost XFF", () => {
-  assert.equal(
-    visitorIp(request({ "cf-connecting-ip": "203.0.113.7", "x-forwarded-for": "1.1.1.1" })),
-    "203.0.113.7",
-  );
-  assert.equal(visitorIp(request({ "x-real-ip": "192.0.2.4", "x-forwarded-for": "1.1.1.1" })), "192.0.2.4");
-  assert.equal(visitorIp(request({ "x-forwarded-for": "6.6.6.6, 198.51.100.8" })), "198.51.100.8");
-  assert.equal(visitorIp(request({})), "unknown");
-  assert.equal(visitorIp(request({ "cf-connecting-ip": "2001:db8:1:2:3:4:5:6" })), "2001:db8:1:2::/64");
+test("rate limit: no number of other keys locks out a new one", () => {
+  const db = new DatabaseSync(process.env.RATE_LIMIT_DB_PATH);
+  const day = new Date().toISOString().slice(0, 10);
+  const add = db.prepare("INSERT INTO daily (bucket, id, day, used) VALUES ('llm:user', ?, ?, 1)");
+  db.exec("BEGIN");
+  for (let index = 0; index < 200_001; index++) {
+    add.run(`sybil-${index}`, day);
+  }
+  db.exec("COMMIT");
+  db.close();
+  assert.equal(takeDaily("llm:user", "new-user", 150), true);
+  assert.equal(takeWindow("mcp:minute", "new-user", 120, 60_000), true);
 });
 
 test("rate limit: counters are durable and independent", () => {
