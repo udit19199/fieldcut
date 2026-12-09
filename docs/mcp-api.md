@@ -17,8 +17,7 @@ The `/api/llm`, `/api/fal` and `/api/hooks` routes are internal, same-origin rou
 | `POST /mcp` | The account's server: every tool, authenticated with an OAuth access token or a personal API token. Editing tools take `project`. |
 | `GET /.well-known/oauth-protected-resource[/mcp]` | RFC 9728 protected resource metadata. |
 | `GET /.well-known/oauth-authorization-server/api/auth` | RFC 8414 authorization server metadata (issuer `<origin>/api/auth`). |
-| `GET /api/studio/<video>` | An MP4 exported from a project; each export gets its own URL. |
-| `GET /api/media/<media>` | A file in the account's media library (owner only). |
+| `GET /api/media/<media>` | A file in the account's media library, exports included. The unguessable URL is the only key: anyone holding it can download the file until it is deleted. |
 
 Send `content-type: application/json`. A request body is at most 256,000 bytes. A notification (no `id`) returns `202 Accepted` with an empty body.
 

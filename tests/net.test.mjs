@@ -54,6 +54,12 @@ test("net T3: private, loopback, metadata and non-https targets are refused befo
   }
 });
 
+test("net T3: only the default https port is fetched", async () => {
+  for (const url of ["https://example.com:8443/a.png", "https://1.1.1.1:22/a.png"]) {
+    await assert.rejects(safeFetch(url, LIMITS), /standard port/);
+  }
+});
+
 test("net T3: redirects are not followed, and size and type limits hold", async () => {
   const fetched = await safeFetch(`${base}/ok.png`, LIMITS);
   assert.equal(fetched.type, "image/png");

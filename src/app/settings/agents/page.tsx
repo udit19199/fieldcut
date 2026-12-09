@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 
 import { AgentsView } from "@/components/settings/settings-view";
 import { listAgents, listTokens } from "@/lib/server/account";
-import { SITE } from "@/lib/server/auth";
+import { SITE } from "@/lib/server/http";
 import { requirePageUser } from "@/lib/server/page-auth";
 
 export const metadata: Metadata = { title: "Agents and tokens" };

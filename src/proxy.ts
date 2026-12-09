@@ -2,6 +2,8 @@ import { getSessionCookie } from "better-auth/cookies";
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 
+import { SITE } from "@/lib/server/http";
+
 export function proxy(request: NextRequest) {
   if (getSessionCookie(request)) {
     return NextResponse.next();
@@ -10,7 +12,7 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
   }
-  const url = new URL("/signin", process.env.BETTER_AUTH_URL?.trim() || request.url);
+  const url = new URL("/signin", SITE);
   url.searchParams.set("next", `${pathname}${search}`);
   return NextResponse.redirect(url);
 }

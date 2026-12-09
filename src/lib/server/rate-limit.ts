@@ -1,5 +1,4 @@
 import { mkdirSync } from "node:fs";
-import { isIP } from "node:net";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
@@ -21,51 +20,7 @@ const bump = db.prepare(
 const clear = db.prepare("DELETE FROM daily WHERE day <> ?");
 const clearWindow = db.prepare("DELETE FROM daily WHERE bucket = ? AND id = ? AND day <> ?");
 const used = db.prepare("SELECT used FROM daily WHERE bucket = ? AND id = ? AND day = ?");
-const count = db.prepare("SELECT COUNT(*) AS n FROM daily");
-const MAX_ROWS = 200_000;
 let countedDay = "";
-
-function headerIp(req: Request): string | null {
-  const direct = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-real-ip");
-  if (direct && isIP(direct)) {
-    return direct;
-  }
-  const forwarded = req.headers
-    .get("x-forwarded-for")
-    ?.split(",")
-    .map((value) => value.trim())
-    .filter(Boolean);
-  for (let index = (forwarded?.length ?? 0) - 1; index >= 0; index--) {
-    const value = forwarded?.[index];
-    if (value && isIP(value)) {
-      return value;
-    }
-  }
-  return null;
-}
-
-function ipv6Prefix(ip: string): string {
-  const [head = "", tail = ""] = ip.split("::");
-  const left = head ? head.split(":") : [];
-  const right = tail ? tail.split(":") : [];
-  const gap = ip.includes("::") ? Array<string>(Math.max(0, 8 - left.length - right.length)).fill("0") : [];
-  const groups = [...left, ...gap, ...right].slice(0, 4);
-  return `${groups.map((group) => Number.parseInt(group, 16).toString(16)).join(":")}::/64`;
-}
-
-export function visitorIp(req: Request): string {
-  const ip = headerIp(req)?.replace(/%.*$/, "");
-  if (!ip) {
-    return "unknown";
-  }
-  if (!ip.includes(":")) {
-    return ip;
-  }
-  if (ip.includes(".")) {
-    return ip.slice(ip.lastIndexOf(":") + 1);
-  }
-  return ipv6Prefix(ip);
-}
 
 export function retryAfterSeconds(): number {
   const now = new Date();
@@ -83,13 +38,6 @@ function today(): string {
 }
 
 function take(bucket: string, id: string, limit: number, day = today()): boolean {
-  const existing = used.get(bucket, id, day) as { used: number } | undefined;
-  if (!existing && id !== "site") {
-    const { n } = count.get() as { n: number };
-    if (n >= MAX_ROWS) {
-      return false;
-    }
-  }
   const row = bump.get(bucket, id, day) as { used: number } | undefined;
   return (row?.used ?? 1) <= limit;
 }

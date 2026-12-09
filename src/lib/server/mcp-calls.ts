@@ -8,10 +8,20 @@ import { MODELS, maxPriceUsd } from "@/lib/models";
 import { CAMERA_PRESETS, withPreset } from "@/lib/presets";
 
 import type { Agent } from "./agent-auth";
+import { takeFreeModel } from "./gates";
 import { cancelGeneration, isGenJob, startGeneration, waitGeneration } from "./gen-jobs";
 import { HttpError } from "./http";
 import type { MediaRow } from "./media";
-import { addMedia, deleteMedia, FETCH_LIMITS, getMedia, listMedia, mediaBytes, mediaUrl } from "./media";
+import {
+  addMedia,
+  deleteExports,
+  deleteMedia,
+  FETCH_LIMITS,
+  getMedia,
+  listMedia,
+  mediaBytes,
+  mediaUrl,
+} from "./media";
 import { safeFetch } from "./net";
 import {
   addProject,
@@ -30,7 +40,7 @@ import { MAX_STORY_USD, planStory, renderStory, storyCostUsd } from "./story";
 import { studio } from "./studio";
 import { checkGenInput, findModel } from "./validate";
 import { listKeys, readKey } from "./vault";
-import { bridge, keepStory, openProject, saveFrame } from "./workspace";
+import { bridge, keepStory, openProject, removeFrame, saveFrame } from "./workspace";
 
 type ContentBlock = { type: "text"; text: string } | { type: "image"; data: string; mimeType: string };
 
@@ -124,6 +134,9 @@ const onServer: {
     try {
       if (!takeDaily("create", userId, DAILY_CREATES)) {
         throw new HttpError(429, dailyDone);
+      }
+      if (!llm) {
+        takeFreeModel(userId);
       }
       project = addProject(userId, args.idea, { kind: "pending" });
       return opened(origin, project, await studio.create(project, bridge(userId, origin, project, prepare)));
@@ -264,6 +277,7 @@ const onServer: {
   delete_project: async (args, _origin, { userId }) => {
     deleteProject(userId, args.project);
     await studio.close(args.project);
+    await Promise.all([deleteExports(userId, args.project), removeFrame(args.project)]);
     return done({ deleted: args.project });
   },
   project_history: async (args, _origin, { userId }) => {

@@ -20,39 +20,11 @@ export class UpstreamError extends Error {
 export const fail = (status: number, message: string, headers?: Record<string, string>): Response =>
   Response.json({ error: message }, { status, headers: { "cache-control": "no-store", ...headers } });
 
-const publicHost = (req: Request): string =>
-  req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? new URL(req.url).host;
-
-const configuredOrigin = (): string | null => {
-  if (process.env.NODE_ENV !== "production") {
-    return null;
-  }
-  const value = process.env.BETTER_AUTH_URL;
-  if (!value) {
-    return null;
-  }
-  try {
-    return new URL(value).origin;
-  } catch {
-    return null;
-  }
-};
-
-export const publicOrigin = (req: Request): string => {
-  const configured = configuredOrigin();
-  if (configured) {
-    return configured;
-  }
-  const proto = req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "");
-  return `${proto}://${publicHost(req)}`;
-};
+export const SITE = (process.env.BETTER_AUTH_URL?.trim() || "http://localhost:3210").replace(/\/$/, "");
 
 export const foreignOrigin = (req: Request): boolean => {
   const from = req.headers.get("origin");
-  if (from === null) {
-    return false;
-  }
-  return URL.parse(from)?.origin !== publicOrigin(req);
+  return from !== null && URL.parse(from)?.origin !== new URL(SITE).origin;
 };
 
 export const assertSameOrigin = (req: Request): void => {
@@ -153,8 +125,7 @@ export async function fetchJson<T>(url: string, init: RequestInit, timeoutMs = 3
     throw new UpstreamError(502, "The upstream request failed.");
   });
   if (!res.ok) {
-    const detail = (await res.text().catch(() => "")).slice(0, 500);
-    throw new UpstreamError(res.status, detail || "The upstream service failed.");
+    throw new UpstreamError(res.status, "The upstream service failed.");
   }
   return await res.json().catch(() => {
     throw new UpstreamError(502, "The upstream reply was not JSON.");

@@ -57,7 +57,7 @@ pnpm test:e2e   # real model calls
 
 ## Deployment and auth
 
-The hosted product is one Docker container on one VM behind Cloudflare. Sign-in is better-auth email/password in the same container; its SQLite database and the daily rate-limit database sit in `/data`, so mount that volume and pass the env from `.env.local`. Set `BETTER_AUTH_URL` to the public origin so MCP links and origin checks do not follow an `X-Forwarded-Host` header. Keep the container reachable only through Cloudflare: the daily limits trust `CF-Connecting-IP` and `X-Real-IP`, and a direct client can spoof either. The container holds auth and the proxies; clips, projects and version history stay in each visitor's browser.
+The hosted product is one Docker container on one VM behind Cloudflare. Sign-in is better-auth email/password in the same container; its SQLite database and the daily rate-limit database sit in `/data`, so mount that volume and pass the env from `.env.local`. Set `BETTER_AUTH_URL` to the public origin: it is the only source of the site's origin, for MCP links and origin checks alike. Keep the app reachable only through a Cloudflare Tunnel, listening on 127.0.0.1: sign-in, sign-up and client-registration limits key on `CF-Connecting-IP`, which only Cloudflare can vouch for. The server holds accounts, projects, media and exports; the editor runs in a sandboxed headless Chrome that gets none of the server's environment.
 
 ## Limits
 

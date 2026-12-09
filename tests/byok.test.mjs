@@ -136,6 +136,20 @@ test("byok T2: a saved key is never returned, logged or echoed in an error", asy
   assert.ok(!failedText.includes(FAL_KEY), failedText);
   assert.ok(!logged.join("\n").includes(FAL_KEY));
 
+  falReply = (req) =>
+    req.url.endsWith("/status")
+      ? [200, { status: "COMPLETED" }]
+      : [422, { detail: `Invalid key: ${req.headers.authorization}` }];
+  const polled = await site(
+    app.fal.GET,
+    "GET",
+    "/api/fal?modelId=pixverse-v6-t2v&requestId=00000000-0000-4000-8000-000000000000",
+    "alice",
+  );
+  const polledText = await polled.text();
+  assert.match(polledText, /"status":"failed"/);
+  assert.ok(!polledText.includes(FAL_KEY), polledText);
+
   const listed = JSON.stringify(await tool("any-user", "tools/list"));
   assert.doesNotMatch(listed, /"(api_?key|fal_?key|secret|password|token)"\s*:/i);
 });

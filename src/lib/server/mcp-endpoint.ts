@@ -3,7 +3,7 @@ import { checkArgs, isObject } from "@/lib/filmcraft/args";
 import type { McpCall, McpTool } from "@/lib/mcp-tools";
 import { ACCOUNT_TOOLS, EDITOR_TOOLS, scopeOf } from "@/lib/mcp-tools";
 
-import { foreignOrigin, HttpError, parseJson, publicOrigin, readText } from "./http";
+import { foreignOrigin, HttpError, parseJson, readText, SITE } from "./http";
 import type { CallToolResult, Target } from "./mcp-calls";
 import { callTool } from "./mcp-calls";
 
@@ -270,7 +270,6 @@ async function dispatch(request: RpcRequest, target: Target, origin: string): Pr
 }
 
 export async function handleMcp(req: Request, target: Target): Promise<Response> {
-  const origin = publicOrigin(req);
   if (foreignOrigin(req)) {
     return rpcError(null, -32_600, "Origin not allowed", 403);
   }
@@ -321,7 +320,7 @@ export async function handleMcp(req: Request, target: Target): Promise<Response>
   return await (async () => {
     checkHeaders(typed, req);
     checkVersion(typed, req);
-    return await dispatch(typed, target, origin);
+    return await dispatch(typed, target, SITE);
   })()
     .then((result) => Response.json({ jsonrpc: "2.0", id, result }, { headers: NO_STORE }))
     .catch((error: Error) => {
