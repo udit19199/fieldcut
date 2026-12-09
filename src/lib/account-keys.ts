@@ -7,16 +7,17 @@ export type SavedKey = KeyView;
 
 export const accountKeys = createStore<SavedKey[] | null>(null);
 
-let loading: Promise<void> | null = null;
+let loading = false;
 
 function subscribe(listener: () => void) {
-  if (accountKeys.get() === null) {
-    loading ??= fetch("/api/account/keys")
+  if (accountKeys.get() === null && !loading) {
+    loading = true;
+    fetch("/api/account/keys")
       .then((res) => (res.ok ? (res.json() as Promise<{ keys: SavedKey[] }>) : null))
       .then((body) => body && accountKeys.set(body.keys))
       .catch(() => {})
       .finally(() => {
-        loading = null;
+        loading = false;
       });
   }
   return accountKeys.subscribe(listener);

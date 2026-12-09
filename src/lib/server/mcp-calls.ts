@@ -48,13 +48,9 @@ const connectHelp = (origin: string) =>
 export const noFalKey = (origin: string) =>
   `Add your fal.ai key in Fieldcut settings first: ${origin}/settings. Keys are entered on the site only, never through an agent.`;
 
-type ServerTool<K extends keyof ServerArgs> = (
-  args: ServerArgs[K],
-  origin: string,
-  agent: Agent,
-) => Promise<CallToolResult>;
-
-const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
+const onServer: {
+  [K in keyof ServerArgs]: (args: ServerArgs[K], origin: string, agent: Agent) => Promise<CallToolResult>;
+} = {
   open_editor: async (args, origin) => {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(args)) {
@@ -106,7 +102,7 @@ const onServer: { [K in keyof ServerArgs]: ServerTool<K> } = {
               },
             );
           },
-          save: async (video) => `${origin}/api/studio/${await saveExport(video)}`,
+          save: async (base64) => `${origin}/api/studio/${await saveExport(base64)}`,
         });
       })
       .then(

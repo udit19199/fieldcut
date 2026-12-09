@@ -31,6 +31,9 @@ export function ConsentView(props: Props) {
     );
   }
   async function answer(accept: boolean) {
+    if (props.expired) {
+      return;
+    }
     setPending(accept ? "allow" : true);
     const res = await fetch("/api/auth/oauth2/consent", {
       method: "POST",

@@ -19,6 +19,8 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - Browser tests take their launch options from `tests/browser.mjs` (`BROWSER_PATH` overrides the browser).
 - `pnpm test:ui` and `pnpm test:mcp` need the dev server on port 3210.
 - No comments, no defensive code, no `any`. Commit by named path. No `Co-Authored-By` lines.
+- No `useEffect` or `useLayoutEffect`: use event handlers, derived state, server components, a `key` reset, or `useSyncExternalStore` for subscriptions.
+- No one-off components: use `@ui-sdk/react` controls and the existing components in `src/components/ui` and their helpers; a new component must be reused or folded into an existing one.
 
 ## Interface work
 
