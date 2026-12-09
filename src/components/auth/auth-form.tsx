@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import type { FormEvent } from "react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { authClient } from "@/lib/auth-client";
 import { safeNext } from "@/lib/safe-next";
@@ -49,10 +49,8 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const [search, setSearch] = useState("");
-  useEffect(() => {
-    setSearch(new URLSearchParams(window.location.search).has("sig") ? window.location.search : "");
-  }, []);
+  const params = useSearchParams();
+  const search = params.has("sig") ? `?${params}` : "";
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

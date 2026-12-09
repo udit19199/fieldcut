@@ -7,46 +7,12 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@ui-sdk/react/popover";
-import { useRef, useState } from "react";
-
-import { IconCheck } from "@/components/ui/icons";
+import { CopyLine } from "@/components/ui/copy-line";
 
 import { button } from "../ui";
+
 import type { AgentPopoverProps } from "./connect-agent";
 import { TRIGGER } from "./connect-agent";
-
-function CopyLine({ name, text }: { name: string; text: string }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef(0);
-
-  async function copy() {
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => {
-      setCopied(false);
-    }, 1500);
-  }
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-meta text-muted">{name}</span>
-      <div className="border-line bg-bg flex h-9 items-center gap-1 rounded-md border pr-1 pl-2.5">
-        <code className="text-tag text-soft min-w-0 flex-1 truncate" title={text}>
-          {text}
-        </code>
-        <button
-          type="button"
-          onClick={copy}
-          className={`${button("secondary", "xs")} w-[60px]`}
-          aria-label={`Copy the ${name} line`}
-        >
-          {copied ? <IconCheck /> : "Copy"}
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export default function AgentPopover({ connected, tone, state, url, onOpen, onReset }: AgentPopoverProps) {
   return (

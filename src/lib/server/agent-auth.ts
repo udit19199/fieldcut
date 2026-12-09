@@ -1,6 +1,5 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 
-import type { Scope } from "./auth";
 import { auth, authDb, RESOURCE, SCOPES, SITE } from "./auth";
 import { takeWindow } from "./rate-limit";
 
@@ -23,11 +22,6 @@ const rpcFailure = (status: number, message: string, headers: Record<string, str
 export const unauthorized = (message: string) =>
   rpcFailure(401, message, {
     "www-authenticate": `Bearer error="invalid_token", resource_metadata="${METADATA}", scope="${SCOPES.join(" ")}"`,
-  });
-
-export const insufficientScope = (scope: Scope) =>
-  rpcFailure(403, `This connection lacks the ${scope} permission. Reconnect Fieldcut and allow it.`, {
-    "www-authenticate": `Bearer error="insufficient_scope", scope="${scope}", resource_metadata="${METADATA}"`,
   });
 
 async function limited(agent: Agent, run: (agent: Agent) => Promise<Response>): Promise<Response> {

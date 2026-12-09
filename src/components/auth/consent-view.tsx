@@ -20,7 +20,7 @@ const EXPIRED = "This sign-in request expired or was changed. Start again from y
 
 export function ConsentView(props: Props) {
   const [pending, setPending] = useState<boolean | "allow">(false);
-  const [dead, setDead] = useState<string | null>(props.expired ? EXPIRED : null);
+  const [dead, setDead] = useState<string | null>(null);
   if (dead || props.expired) {
     return (
       <div className="flex min-h-[calc(100dvh-var(--nav))] items-center justify-center px-4 py-12">
@@ -31,9 +31,6 @@ export function ConsentView(props: Props) {
     );
   }
   async function answer(accept: boolean) {
-    if (props.expired) {
-      return;
-    }
     setPending(accept ? "allow" : true);
     const res = await fetch("/api/auth/oauth2/consent", {
       method: "POST",

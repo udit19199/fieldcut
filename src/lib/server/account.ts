@@ -59,7 +59,7 @@ export async function listTokens(headers: Headers): Promise<TokenView[]> {
 
 export async function createToken(
   userId: string,
-  { name, scopes, expires_days }: { name: unknown; scopes: unknown; expires_days: unknown },
+  { name, scopes, expires_days = 90 }: { name?: unknown; scopes?: unknown; expires_days?: unknown },
 ): Promise<string> {
   if (typeof name !== "string" || name.trim().length < 1 || name.length > 60) {
     throw new HttpError(400, "Name the token, up to 60 characters.");

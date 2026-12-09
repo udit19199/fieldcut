@@ -4,38 +4,17 @@ import { Checkbox, CheckboxGroup, CheckboxIndicator } from "@ui-sdk/react/checkb
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui-sdk/react/select";
 import Link from "next/link";
 import type { FormEvent, ReactNode } from "react";
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 
 import type { SavedKey } from "@/lib/account-keys";
-import { accountKeys, loadKeys } from "@/lib/account-keys";
+import { accountKeys } from "@/lib/account-keys";
+import type { AgentView, TokenView } from "@/lib/server/account";
+import type { Spending } from "@/lib/server/spend";
 import { useStore } from "@/lib/store";
 
 import { button, field, heading } from "../ui";
+import { CopyLine } from "../ui/copy-line";
 import { IconChevron } from "../ui/icons";
-
-type Token = {
-  id: string;
-  name: string;
-  start: string;
-  scopes: string[];
-  expires_at: string | null;
-  last_used_at: string | null;
-};
-type Connected = { client_id: string; name: string; scopes: string[]; connected_at: string };
-type Entry = {
-  id: string;
-  kind: string;
-  detail: string;
-  reserved_usd: number;
-  actual_usd: number | null;
-  status: string;
-  created_at: string;
-};
-type Spending = {
-  daily_cap_usd: number;
-  spent_today_usd: number;
-  ledger: { entries: Entry[]; total_usd: number };
-};
 
 const LEGACY_FAL_KEY = "fieldcut.falKey";
 const PERMISSIONS = [
@@ -104,48 +83,6 @@ function Confirm({ action, label, run }: { action: string; label: string; run: (
     >
       {armed ? `Confirm ${label.toLowerCase()}` : label}
     </button>
-  );
-}
-
-function Copy({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <button
-      type="button"
-      data-action="settings.copy"
-      className={button("ghost", "xs")}
-      onClick={() => {
-        navigator.clipboard.writeText(text).then(() => {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        });
-      }}
-    >
-      {copied ? "Copied" : label}
-    </button>
-  );
-}
-
-function Connect({ origin }: { origin: string }) {
-  const commands = [
-    { agent: "Claude Code", command: `claude mcp add --transport http fieldcut ${origin}/mcp` },
-    { agent: "Codex", command: `codex mcp add fieldcut --url ${origin}/mcp && codex mcp login fieldcut` },
-  ];
-  return (
-    <Section title="Connect an agent">
-      <p className="text-meta text-muted">
-        Run one command, then sign in once in the browser window it opens.
-      </p>
-      <ul className="flex flex-col gap-2">
-        {commands.map(({ agent, command }) => (
-          <li key={agent} className="card flex items-center gap-3 rounded-md px-3 py-2">
-            <span className="text-meta text-soft w-24 shrink-0">{agent}</span>
-            <code className="text-tag text-text min-w-0 flex-1 break-all font-mono">{command}</code>
-            <Copy text={command} label="Copy" />
-          </li>
-        ))}
-      </ul>
-    </Section>
   );
 }
 
@@ -226,13 +163,17 @@ function KeyRow({
   );
 }
 
-function Keys() {
-  const keys = useStore(accountKeys);
-  const [legacy, setLegacy] = useState<string | null>(null);
-  useEffect(() => {
-    loadKeys().catch(() => {});
-    setLegacy(localStorage.getItem(LEGACY_FAL_KEY));
-  }, []);
+const still = () => () => {};
+
+function Keys({ saved }: { saved: SavedKey[] }) {
+  const keys = useStore(accountKeys) ?? saved;
+  const [moved, setMoved] = useState(false);
+  const stored = useSyncExternalStore(
+    still,
+    () => localStorage.getItem(LEGACY_FAL_KEY),
+    () => null,
+  );
+  const legacy = moved ? null : stored;
   async function move() {
     accountKeys.set(
       (
@@ -243,7 +184,7 @@ function Keys() {
       ).keys,
     );
     localStorage.removeItem(LEGACY_FAL_KEY);
-    setLegacy(null);
+    setMoved(true);
   }
   return (
     <Section title="Keys">
@@ -268,7 +209,7 @@ function Keys() {
           <KeyRow
             key={entry.provider}
             {...entry}
-            saved={keys?.find((key) => key.provider === entry.provider)}
+            saved={keys.find((key) => key.provider === entry.provider)}
           />
         ))}
       </ul>
@@ -279,12 +220,9 @@ function Keys() {
   );
 }
 
-function SpendingSection() {
-  const [spending, setSpending] = useState<Spending | null>(null);
+function SpendingSection({ initial }: { initial: Spending }) {
+  const [spending, setSpending] = useState(initial);
   const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => {
-    call<Spending>("/api/account/spending").then(setSpending, () => {});
-  }, []);
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem(null);
@@ -299,9 +237,6 @@ function SpendingSection() {
     } catch (error) {
       setProblem((error as Error).message);
     }
-  }
-  if (!spending) {
-    return null;
   }
   return (
     <Section title="Spending">
@@ -346,18 +281,12 @@ function SpendingSection() {
   );
 }
 
-function Agents() {
-  const [agents, setAgents] = useState<Connected[] | null>(null);
-  useEffect(() => {
-    call<{ agents: Connected[] }>("/api/account/agents").then(
-      ({ agents }) => setAgents(agents),
-      () => {},
-    );
-  }, []);
+function Agents({ initial }: { initial: AgentView[] }) {
+  const [agents, setAgents] = useState(initial);
   async function revoke(client: string) {
     setAgents(
       (
-        await call<{ agents: Connected[] }>(`/api/account/agents?client=${encodeURIComponent(client)}`, {
+        await call<{ agents: AgentView[] }>(`/api/account/agents?client=${encodeURIComponent(client)}`, {
           method: "DELETE",
         })
       ).agents,
@@ -365,7 +294,7 @@ function Agents() {
   }
   return (
     <Section title="Connected agents">
-      {agents?.length ? (
+      {agents.length ? (
         <ul className="flex flex-col gap-2">
           {agents.map((agent) => (
             <li key={agent.client_id} className="card flex items-center gap-3 rounded-md px-3 py-2">
@@ -386,16 +315,10 @@ function Agents() {
   );
 }
 
-function Tokens() {
-  const [tokens, setTokens] = useState<Token[] | null>(null);
+function Tokens({ initial }: { initial: TokenView[] }) {
+  const [tokens, setTokens] = useState(initial);
   const [created, setCreated] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  useEffect(() => {
-    call<{ tokens: Token[] }>("/api/account/tokens").then(
-      ({ tokens }) => setTokens(tokens),
-      () => {},
-    );
-  }, []);
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setProblem(null);
@@ -403,7 +326,7 @@ function Tokens() {
     const data = new FormData(form);
     const expiry = String(data.get("expiry"));
     try {
-      const reply = await call<{ token: string; tokens: Token[] }>("/api/account/tokens", {
+      const reply = await call<{ token: string; tokens: TokenView[] }>("/api/account/tokens", {
         method: "POST",
         body: JSON.stringify({
           name: data.get("name"),
@@ -421,7 +344,7 @@ function Tokens() {
   async function revoke(id: string) {
     setTokens(
       (
-        await call<{ tokens: Token[] }>(`/api/account/tokens?id=${encodeURIComponent(id)}`, {
+        await call<{ tokens: TokenView[] }>(`/api/account/tokens?id=${encodeURIComponent(id)}`, {
           method: "DELETE",
         })
       ).tokens,
@@ -432,13 +355,7 @@ function Tokens() {
       <p className="text-meta text-muted">
         For agents that cannot sign in through the browser. Send it as Authorization: Bearer.
       </p>
-      {created ? (
-        <div className="card flex items-center gap-3 rounded-md px-3 py-2">
-          <code className="text-tag text-text min-w-0 flex-1 break-all font-mono">{created}</code>
-          <Copy text={created} label="Copy" />
-          <span className="text-tag text-muted">Shown once</span>
-        </div>
-      ) : null}
+      {created ? <CopyLine name="New token, shown once" text={created} /> : null}
       <form onSubmit={create} className="card flex flex-col gap-3 rounded-md px-3 py-3">
         <input
           name="name"
@@ -499,7 +416,7 @@ function Tokens() {
         </div>
         <Problem text={problem} />
       </form>
-      {tokens?.length ? (
+      {tokens.length ? (
         <ul className="flex flex-col gap-2">
           {tokens.map((token) => (
             <li key={token.id} className="card flex items-center gap-3 rounded-md px-3 py-2">
@@ -508,8 +425,7 @@ function Tokens() {
                   {token.name} <span className="text-muted font-mono">{token.start}…</span>
                 </p>
                 <p className="text-tag text-muted">
-                  {token.scopes.join(", ")} · used {day(token.last_used_at)} · expires{" "}
-                  {token.expires_at ? day(token.expires_at) : "never"}
+                  {token.scopes.join(", ")} · used {day(token.last_used_at)} · expires {day(token.expires_at)}
                 </p>
               </div>
               <Confirm action="settings.token.revoke" label="Revoke" run={() => revoke(token.id)} />
@@ -523,23 +439,40 @@ function Tokens() {
 
 const PAGE = "mx-auto flex w-full max-w-[720px] flex-col gap-10 px-4 pt-6 pb-24 md:px-6";
 
-export function SettingsView() {
+export function SettingsView({ keys, spending }: { keys: SavedKey[]; spending: Spending }) {
   return (
     <div className={PAGE}>
       <h1 className="text-h1">Settings</h1>
-      <Keys />
-      <SpendingSection />
+      <Keys saved={keys} />
+      <SpendingSection initial={spending} />
     </div>
   );
 }
 
-export function AgentsView({ origin }: { origin: string }) {
+export function AgentsView({
+  origin,
+  agents,
+  tokens,
+}: {
+  origin: string;
+  agents: AgentView[];
+  tokens: TokenView[];
+}) {
   return (
     <div className={PAGE}>
       <h1 className="text-h1">Agents and tokens</h1>
-      <Connect origin={origin} />
-      <Agents />
-      <Tokens />
+      <Section title="Connect an agent">
+        <p className="text-meta text-muted">
+          Run one command, then sign in once in the browser window it opens.
+        </p>
+        <CopyLine name="Claude Code" text={`claude mcp add --transport http fieldcut ${origin}/mcp`} />
+        <CopyLine
+          name="Codex"
+          text={`codex mcp add fieldcut --url ${origin}/mcp && codex mcp login fieldcut`}
+        />
+      </Section>
+      <Agents initial={agents} />
+      <Tokens initial={tokens} />
     </div>
   );
 }

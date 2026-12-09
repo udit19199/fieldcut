@@ -18,6 +18,7 @@ export async function safeFetch(
   { maxBytes, types, timeoutMs }: { maxBytes: number; types: RegExp; timeoutMs: number },
   signal: AbortSignal = new AbortController().signal,
 ): Promise<Fetched> {
+  const tooLarge = () => refuse(`That file is larger than ${Math.round(maxBytes / 1_000_000)} MB.`);
   const target = URL.parse(url);
   const trusted = target !== null && target.origin === trustedOrigin();
   if (!target || (target.protocol !== "https:" && !trusted) || target.username || target.password) {
@@ -40,14 +41,14 @@ export async function safeFetch(
     return refuse(`That URL is ${type || "an unknown type"}, not a supported media file.`);
   }
   if (Number(res.headers.get("content-length")) > maxBytes) {
-    return refuse(`That file is larger than ${Math.round(maxBytes / 1_000_000)} MB.`);
+    return tooLarge();
   }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of res.body) {
     size += chunk.byteLength;
     if (size > maxBytes) {
-      return refuse(`That file is larger than ${Math.round(maxBytes / 1_000_000)} MB.`);
+      return tooLarge();
     }
     chunks.push(Buffer.from(chunk));
   }
