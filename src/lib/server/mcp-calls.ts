@@ -288,7 +288,11 @@ const runServer = async <K extends keyof ServerArgs>(
 
 const outcomeOf = (outcome: Awaited<ReturnType<typeof studio.call>>): CallToolResult => {
   if (!outcome.ok) {
-    return failed(outcome.error);
+    const result = failed(outcome.error);
+    if (outcome.say) {
+      result.content.push({ type: "text", text: outcome.say });
+    }
+    return result;
   }
   const result = done(outcome.result);
   if (outcome.image) {
