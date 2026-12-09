@@ -1,6 +1,7 @@
 import { requireMcpAuth } from "@better-auth/mcp";
 
-import { auth, authDb, RESOURCE, SCOPES, SITE } from "./auth";
+import { auth, authDb, RESOURCE, SCOPES } from "./auth";
+import { SITE } from "./http";
 import { takeWindow } from "./rate-limit";
 
 export type Agent = { userId: string; scopes: ReadonlySet<string>; client: string };

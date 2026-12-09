@@ -17,7 +17,6 @@ const dbPath =
 
 mkdirSync(dirname(dbPath), { recursive: true });
 
-export { SITE };
 export const RESOURCE = `${SITE}/mcp`;
 export const SCOPES = ["fieldcut:read", "fieldcut:edit", "fieldcut:spend"] as const;
 export type Scope = (typeof SCOPES)[number];
