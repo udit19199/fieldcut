@@ -30,6 +30,7 @@ export const auth = betterAuth({
   emailAndPassword: { enabled: true },
   disabledPaths: ["/token"],
   logger: { level: "error" },
+  advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip", "x-forwarded-for"] } },
   rateLimit: {
     customRules: {
       "/oauth2/register": { window: 86_400, max: 20 },

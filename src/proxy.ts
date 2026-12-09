@@ -10,9 +10,8 @@ export function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/")) {
     return NextResponse.json({ error: "Sign in to continue." }, { status: 401 });
   }
-  const url = new URL("/signin", request.url);
-  url.searchParams.set("next", `${pathname}${search}`);
-  return NextResponse.redirect(url);
+  const next = new URLSearchParams({ next: `${pathname}${search}` });
+  return new NextResponse(null, { status: 307, headers: { location: `/signin?${next}` } });
 }
 
 export const config = {
