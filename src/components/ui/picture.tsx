@@ -1,6 +1,6 @@
 import Image from "next/image";
 
-const local = (src: string) => src.startsWith("blob:") || src.startsWith("data:");
+const local = (src: string) => src.startsWith("blob:") || src.startsWith("data:") || src.startsWith("/api/");
 
 export function Picture({
   src,

@@ -17,7 +17,8 @@ The `/api/llm`, `/api/fal` and `/api/hooks` routes are internal, same-origin rou
 | `POST /mcp` | The account's server: every tool, authenticated with an OAuth access token or a personal API token. Editing tools take `project`. |
 | `GET /.well-known/oauth-protected-resource[/mcp]` | RFC 9728 protected resource metadata. |
 | `GET /.well-known/oauth-authorization-server/api/auth` | RFC 8414 authorization server metadata (issuer `<origin>/api/auth`). |
-| `GET /api/studio/<video>` | An MP4 exported from a generated project; each export gets its own URL. |
+| `GET /api/studio/<video>` | An MP4 exported from a project; each export gets its own URL. |
+| `GET /api/media/<media>` | A file in the account's media library (owner only). |
 
 Send `content-type: application/json`. A request body is at most 256,000 bytes. A notification (no `id`) returns `202 Accepted` with an empty body.
 
@@ -37,7 +38,7 @@ claude mcp add --transport http fieldcut https://<host>/mcp --header "Authorizat
 
 Without a valid token `/mcp` returns `401` with `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp", scope="fieldcut:read fieldcut:edit fieldcut:spend"`.
 
-Scopes: `fieldcut:read` (read tools, `render_frame`, ledger), `fieldcut:edit` (edits, undo, export, `cut_hooks`, `apply_hook`), `fieldcut:spend` (`create_video`). A tool outside the granted scopes returns `403` with `error="insufficient_scope"` and the missing scope. Revoke a connection or token in Settings; it fails on its next call.
+Scopes: `fieldcut:read` (read tools, `render_frame`, ledger), `fieldcut:edit` (edits, undo, export, `cut_hooks`, `apply_hook`), `fieldcut:spend` (`create_video`, `generate_media`). A tool outside the granted scopes returns `403` with `error="insufficient_scope"` and the missing scope. Revoke a connection or token in Settings; it fails on its next call.
 
 `cut_hooks` never uses a saved key: it runs on the site's free hook budget.
 
@@ -67,6 +68,17 @@ The protocol version must match in `params._meta["io.modelcontextprotocol/protoc
 | `account_status` | none | Saved keys (last 4 characters), daily cap, spent today, permissions, limits. |
 | `spend_ledger` | `days?` (1–30) | Every paid call with reserved and actual USD, and the total. |
 | `create_video` | `idea`, `seconds?` (15–30) | Scope `fieldcut:spend`. Returns `project` and `job_id`. |
+| `list_models` | none | Generation models with durations, aspects, resolutions, camera moves and worst-case price. |
+| `generate_media` | `model`, `prompt`, `duration_s?`, `aspect?`, `resolution?`, `camera?`, `start_image?`, `variations?` | Scope `fieldcut:spend`. Returns a `job_id`; `jobs_wait` with no `project` returns the new media. |
+| `cancel_job` | `job` | Cancels a running `generate_media`; finished takes stay. |
+| `list_media` / `get_media` | `kind?` / `media` | The account's library with download URLs. |
+| `import_media` | `url` | Public https image, video or audio up to 200 MB. |
+| `delete_media` | `media` | |
+| `create_project` | `media?` or `sample?`, `name?` | Returns `project`, `job_id` and `watch_url`. |
+| `list_projects` / `get_project` | none / `project` | Name, source, open or closed, exports, `watch_url`. |
+| `rename_project` / `delete_project` | `project`, `name` / `project` | Deleting keeps exported video URLs. |
+| `project_history` | `project`, `after?` | Every call on the project: who, what, revision. |
+| `list_gallery` | none | Explore examples to reuse with `generate_media`. |
 | `open_editor` | `instruction?`, `sample?` | Returns the editor URL, with the assistant pre-filled if `instruction` is set. |
 | `editor_status` | `project` | Clip, length, revision and whether the current revision was checked with a frame. |
 | `sequence_inspect` | `project` | Timeline, clip ids, effects, transitions, revision. |
@@ -85,7 +97,11 @@ Every edit accepts `expected_revision`. A stale call fails before changing anyth
 
 `create_video` makes a 15–30 s vertical video from an idea or post. The server plans a title, voiceover and shots with the site's chat model (or the account's own OpenCode Go key if saved), generates them on fal.ai with the account's fal.ai key, builds a 720×1280 timeline and exports it. The worst-case price is reserved against the daily cap before it starts, settles to the actual `fal_cost_usd`, and is refunded if planning fails.
 
-A project belongs to the account that made it. The server holds at most 2 open projects, closes one after an hour idle, and restarts close them. Exported MP4s stay on disk.
+Projects are saved per account: source media, every edit and every export. The server holds at most 2 projects open in a headless editor and closes one after an hour idle. A tool call on a closed project reopens it by replaying its edits and returns a `job_id` to wait on.
+
+## Watch along
+
+Every project has a `watch_url` (`/projects/<project>`). The signed-in owner sees the latest frame and each agent call as it happens, streamed from `/api/projects/<project>/events` (at most 4 open streams per account). `/projects` lists the account's projects.
 
 ## Results
 
@@ -110,11 +126,11 @@ Results use the MCP `CallToolResult` shape: `content` with a JSON text block, pl
 
 - Per account: 120 calls a minute, 10 paid jobs a minute, 30 `create_video` a UTC day, and the account's daily spend cap (default $2).
 - Tool timeouts: 15–18 s for reads and edits, 60 s for `jobs_wait`, 120 s for `command_batch`, `export_video` and `cut_hooks`.
-- `cut_hooks` also uses the site's free hook budget (20 per visitor or account per day, 500 per day site-wide).
+- `cut_hooks` also uses the site's free hook budget (20 per account per day, 500 per day site-wide).
 
 ## Data
 
-- The server does not store the project, clips or frames. It holds each generated project in a headless browser and stores each exported MP4 under `$DATA_DIR/studio/`.
+- Projects, media, frames and exports are stored under `$DATA_DIR`. Open projects run in a headless browser on the server.
 - `render_frame` sends a JPEG of the open video to the MCP client; the client's model vendor may receive it.
 - The rate-limit database keeps the visitor IP or /64 prefix, the account id or a hash of the token, and a daily count.
 

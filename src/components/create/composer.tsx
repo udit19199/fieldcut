@@ -205,6 +205,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
       </div>
       <button
         type="submit"
+        data-action="create.generate"
         disabled={falKey === false}
         className={`${button("primary", "sm")} col-start-2 row-start-3 self-end disabled:opacity-40`}
       >

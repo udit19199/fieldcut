@@ -1,6 +1,8 @@
 import type { JsonObject, JsonSchema, ObjectSchema } from "./contract";
 import type { EditorTool } from "./filmcraft/tools";
 import { toolSpecs } from "./filmcraft/tools";
+import { MODELS } from "./models";
+import { CAMERA_PRESETS } from "./presets";
 
 type ToolAnnotations = {
   title: string;
@@ -41,6 +43,29 @@ export type ServerArgs = {
   create_video: { idea: string; seconds?: number };
   account_status: None;
   spend_ledger: { days?: number };
+  list_models: None;
+  generate_media: {
+    model: string;
+    prompt: string;
+    duration_s?: number;
+    aspect?: string;
+    resolution?: string;
+    camera?: string;
+    start_image?: string;
+    variations?: number;
+  };
+  cancel_job: { job: string };
+  list_media: { kind?: "image" | "video" | "audio"; limit?: number; before?: string };
+  get_media: { media: string };
+  import_media: { url: string };
+  delete_media: { media: string };
+  create_project: { media?: string; sample?: "car-fragrance"; name?: string };
+  list_projects: None;
+  get_project: { project: string };
+  rename_project: { project: string; name: string };
+  delete_project: { project: string };
+  project_history: { project: string; after?: number };
+  list_gallery: None;
 };
 
 export type EditCall = { tool: `${typeof EDIT_PREFIX}${string}`; args: Revision & JsonObject };
@@ -149,7 +174,7 @@ const editTools: McpTool[] = EDITOR_TOOLS.map((spec) =>
   ),
 );
 
-export const MCP_TOOLS: McpTool[] = [
+const PROJECT_TOOLS: McpTool[] = [
   tool(
     "editor_status",
     "Call this first. Says whether the project is open, and gives the open clip, its length, the timeline revision and whether the current revision was checked with a frame.",
@@ -279,7 +304,7 @@ export const MCP_TOOLS: McpTool[] = [
   ),
   tool(
     "jobs_wait",
-    "Wait up to timeout_seconds (at most 15, 0 for a snapshot) for jobs from export_video or cut_hooks. Returns {jobs:[{job_id, status, progress, error?, result?}], all_terminal, poll_after_seconds}. When all_terminal is false, wait poll_after_seconds and call again.",
+    "Wait up to timeout_seconds (at most 15, 0 for a snapshot) for jobs from export_video, cut_hooks, create_video or create_project (pass their project), or from generate_media (no project). Returns {jobs:[{job_id, status, progress, error?, result?}], all_terminal, poll_after_seconds}. When all_terminal is false, wait poll_after_seconds and call again.",
     {
       jobs: { type: "array", minItems: 1, maxItems: 12, items: { type: "string" } },
       timeout_seconds: { type: "number", minimum: 0, maximum: 15, description: "Default 15." },
@@ -307,7 +332,154 @@ export const MCP_TOOLS: McpTool[] = [
   ),
 ];
 
-const SPEND_TOOLS = new Set(["create_video"]);
+const ID = (what: string): JsonSchema => ({ type: "string", minLength: 1, maxLength: 64, description: what });
+const MEDIA = ID("A media id from list_media, generate_media or import_media.");
+const OWN_PROJECT = ID("A project id from create_project, create_video or list_projects.");
+const server = (
+  name: string,
+  description: string,
+  properties: Record<string, JsonSchema>,
+  required: string[],
+  hints: Hints,
+  timeoutS = 30,
+) => tool(name, description, properties, required, hints, "server", timeoutS);
+
+const LIBRARY_TOOLS: McpTool[] = [
+  server(
+    "list_models",
+    "List every generation model with its kind, durations, aspects, resolutions, whether it needs a start image, the camera moves, and the worst-case price per call in US dollars.",
+    {},
+    [],
+    { read: true, idempotent: true },
+  ),
+  server(
+    "generate_media",
+    "Generate a clip or an image with a model from list_models, paid with the account's fal.ai key within its daily cap. Returns a job_id; call jobs_wait with it (no project) until all_terminal, and the result lists the new media ids and URLs in the library. image-to-video models need start_image (an image media id).",
+    {
+      model: { type: "string", enum: MODELS.map((model) => model.id) },
+      prompt: { type: "string", minLength: 1, maxLength: 4000 },
+      duration_s: {
+        type: "integer",
+        minimum: 1,
+        maximum: 15,
+        description: "Video length; see list_models for each model's range. Default 5.",
+      },
+      aspect: {
+        type: "string",
+        enum: [...new Set(MODELS.flatMap((model) => model.aspects))],
+        description: "Default: the model's first aspect.",
+      },
+      resolution: {
+        type: "string",
+        enum: [...new Set(MODELS.flatMap((model) => model.resolutions))],
+        description: "Default: the model's first resolution.",
+      },
+      camera: {
+        type: "string",
+        enum: CAMERA_PRESETS.map((preset) => preset.id),
+        description: "Optional camera move, added to the prompt.",
+      },
+      start_image: MEDIA,
+      variations: {
+        type: "integer",
+        minimum: 1,
+        maximum: 4,
+        description: "Independent takes with different seeds. Default 1.",
+      },
+    },
+    ["model", "prompt"],
+    { open: true },
+  ),
+  server(
+    "cancel_job",
+    "Cancel a running generate_media job. Finished takes stay in the library.",
+    { job: ID("A job_id from generate_media.") },
+    ["job"],
+    { destructive: true },
+  ),
+  server(
+    "list_media",
+    "List the account's media library, newest first: generated clips and images, imports, and the pieces of create_video projects. Each item has id, kind, type, bytes, model, prompt and url.",
+    {
+      kind: { type: "string", enum: ["image", "video", "audio"] },
+      limit: { type: "integer", minimum: 1, maximum: 100, description: "Default 30." },
+      before: { type: "string", description: "created_at of the last item seen, for the next page." },
+    },
+    [],
+    { read: true },
+  ),
+  server("get_media", "Read one media item with its download url.", { media: MEDIA }, ["media"], {
+    read: true,
+  }),
+  server(
+    "import_media",
+    "Add a public https image, video or audio file (up to 200 MB) to the library by URL. Private, local and redirecting addresses are refused.",
+    { url: { type: "string", minLength: 8, maxLength: 2000 } },
+    ["url"],
+    { open: true },
+    120,
+  ),
+  server("delete_media", "Delete one media item from the library.", { media: MEDIA }, ["media"], {
+    destructive: true,
+  }),
+  server(
+    "create_project",
+    "Open a new editor project from one video in the library, or from the sample advert. Returns {project, job_id}; call jobs_wait with both, then edit with sequence_inspect, edit_* and render_frame.",
+    {
+      media: MEDIA,
+      sample: { type: "string", enum: ["car-fragrance"] },
+      name: { type: "string", maxLength: 80 },
+    },
+    [],
+    {},
+  ),
+  server(
+    "list_projects",
+    "List the account's projects, most recently active first, with the last revision and watch_url.",
+    {},
+    [],
+    { read: true },
+  ),
+  server(
+    "get_project",
+    "Read one project: name, source, whether it is open, its exports and its watch_url (the live page where the person can watch).",
+    { project: OWN_PROJECT },
+    ["project"],
+    { read: true },
+  ),
+  server(
+    "rename_project",
+    "Rename a project.",
+    { project: OWN_PROJECT, name: { type: "string", minLength: 1, maxLength: 80 } },
+    ["project", "name"],
+    { idempotent: true },
+  ),
+  server(
+    "delete_project",
+    "Delete a project and its history. Exported videos keep their URLs.",
+    { project: OWN_PROJECT },
+    ["project"],
+    { destructive: true },
+  ),
+  server(
+    "project_history",
+    "Read the project's activity log (every tool call with who made it, a summary and the revision), oldest first. Use after for the next page.",
+    { project: OWN_PROJECT, after: { type: "integer", minimum: 0 } },
+    ["project"],
+    { read: true },
+  ),
+  server(
+    "list_gallery",
+    "List the Explore gallery: example generations and edits with their prompt, model, aspect and length, to reuse with generate_media.",
+    {},
+    [],
+    { read: true, idempotent: true },
+  ),
+];
+
+export const MCP_TOOLS: McpTool[] = [...PROJECT_TOOLS, ...LIBRARY_TOOLS];
+
+const SPEND_TOOLS = new Set(["create_video", "generate_media"]);
 
 export const scopeOf = (tool: McpTool): "fieldcut:read" | "fieldcut:edit" | "fieldcut:spend" =>
   SPEND_TOOLS.has(tool.name)
@@ -331,7 +503,10 @@ export const ACCOUNT_TOOLS = MCP_TOOLS.map((entry) =>
         inputSchema: {
           ...entry.inputSchema,
           properties: { project: PROJECT, ...entry.inputSchema.properties },
-          required: ["project", ...(entry.inputSchema.required ?? [])],
+          required: [
+            ...(entry.name === "jobs_wait" ? [] : ["project"]),
+            ...(entry.inputSchema.required ?? []),
+          ],
         },
       },
 );

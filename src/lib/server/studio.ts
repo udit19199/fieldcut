@@ -5,7 +5,9 @@ import { join } from "node:path";
 import type { Browser, Page } from "playwright-core";
 
 import type { StudioCommand, StudioOutcome } from "@/lib/mcp-tools";
-import type { StoryMedia } from "@/lib/studio";
+import type { Opening } from "@/lib/studio";
+
+import { HttpError } from "./http";
 
 const MAX_OPEN = 2;
 const IDLE_MS = 3_600_000;
@@ -13,15 +15,17 @@ const START_MS = 100_000;
 const GONE = "This project is no longer open. Make a new one with create_video.";
 export const VIDEO_PATTERN = /^[A-Za-z0-9_-]{32,64}$/;
 
-interface Bridge {
-  prepare(): Promise<StoryMedia>;
+export interface Bridge {
+  prepare(): Promise<Opening>;
   save(base64: string): Promise<string>;
+  api(path: string, body: string): Promise<{ status: number; body: string }>;
 }
 
 interface Studio {
   has(token: string): boolean;
   create(token: string, bridge: Bridge): Promise<string>;
   call(token: string, command: StudioCommand, timeoutMs: number): Promise<StudioOutcome>;
+  close(token: string): Promise<void>;
 }
 
 const studioUrl = () => process.env.STUDIO_URL ?? `http://127.0.0.1:${process.env.PORT ?? "3210"}/headless`;
@@ -78,6 +82,13 @@ function studioPages(): Studio {
     entry.page = page;
     await page.exposeFunction("fieldcutPrepare", bridge.prepare);
     await page.exposeFunction("fieldcutSave", bridge.save);
+    await page.route(/\/api\/(llm|hooks)$/, async (route) => {
+      const reply = await bridge.api(
+        new URL(route.request().url()).pathname,
+        route.request().postData() ?? "",
+      );
+      await route.fulfill({ status: reply.status, contentType: "application/json", body: reply.body });
+    });
     await page.goto(studioUrl());
     await page.waitForFunction(() => "fieldcutStudio" in window, null, { timeout: START_MS });
     return await page.evaluate(() => window.fieldcutStudio.create());
@@ -95,11 +106,16 @@ function studioPages(): Studio {
 
   return {
     has: (token) => pages.has(token),
+    close,
 
     async create(token, bridge) {
       await evict();
+      if (pages.has(token)) {
+        throw new HttpError(409, "This project is already opening. Call jobs_wait on it, then retry.");
+      }
       if (pages.size >= MAX_OPEN) {
-        throw new Error(
+        throw new HttpError(
+          503,
           `Fieldcut is already making or exporting ${MAX_OPEN} videos. Try again in a few minutes.`,
         );
       }
@@ -107,7 +123,7 @@ function studioPages(): Studio {
       pages.set(token, entry);
       return await open(entry, bridge).catch(async () => {
         await close(token);
-        throw new Error("the editor did not start in time. Try again in a minute.");
+        throw new HttpError(503, "The editor did not start in time. Try again in a minute.");
       });
     },
 

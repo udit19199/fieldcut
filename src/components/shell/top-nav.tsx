@@ -26,7 +26,10 @@ function entries(path: string, signedIn: boolean): Entry[] {
     { key: "edit", href: "/edit", label: "edit", current: path === "/edit" },
     { key: "library", href: "/library", label: "library", current: path === "/library" },
     ...(signedIn
-      ? [{ key: "settings", href: "/settings", label: "settings", current: path.startsWith("/settings") }]
+      ? [
+          { key: "projects", href: "/projects", label: "projects", current: path.startsWith("/projects") },
+          { key: "settings", href: "/settings", label: "settings", current: path.startsWith("/settings") },
+        ]
       : []),
   ];
 }

@@ -157,6 +157,7 @@ function VariantCard({
             <button
               type="button"
               disabled={!canUse || applied}
+              data-action="edit.hooks.apply"
               onClick={onUse}
               className={`${button(top && !applied ? "primary" : "secondary", "sm")} flex-1`}
             >
@@ -293,7 +294,12 @@ export function HookLab({
       {session.clip === null ? (
         <div className="m-auto flex flex-col items-center gap-4 text-center">
           <p className="text-body font-medium">Three openings, ranked</p>
-          <button type="button" className={button("secondary", "sm")} onClick={onOpenSample}>
+          <button
+            type="button"
+            className={button("secondary", "sm")}
+            data-action="edit.sample"
+            onClick={onOpenSample}
+          >
             Use the sample advert
           </button>
         </div>
@@ -316,6 +322,7 @@ export function HookLab({
               type="button"
               disabled={!idle}
               data-command="cut-hooks"
+              data-action="edit.hooks.cut"
               onClick={onCut}
               className={`${button(running || hasRun ? "secondary" : "primary")} w-full ${running ? "disabled:opacity-100" : ""}`}
             >

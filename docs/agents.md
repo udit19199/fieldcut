@@ -32,7 +32,11 @@ Fieldcut pays fal.ai with the person's own key, saved in **Settings → Keys**. 
 
 ## 2. Create
 
-`create_video` `{"idea":"<idea, or the full text of a post>","seconds":20}` returns `{project, job_id}`. `seconds` is 15–30. A video costs about $0.20 and is reserved against the daily cap before it starts.
+From an idea in one call: `create_video` `{"idea":"<idea, or the full text of a post>","seconds":20}` returns `{project, job_id}`. `seconds` is 15–30. A video costs about $0.20 and is reserved against the daily cap before it starts.
+
+Or step by step: `list_models`, then `generate_media` `{"model":"…","prompt":"…"}` and `jobs_wait` `{"jobs":["<job_id>"]}` for the media ids, then `create_project` `{"media":"<id>"}`. `import_media` adds a public file by URL; `list_media` reads the library.
+
+Every project result has a `watch_url`: give it to the person so they can watch your edits live.
 
 ## 3. Wait
 
@@ -52,4 +56,4 @@ Every editing tool takes `project`:
 
 ## Spending and limits
 
-`spend_ledger` `{"days":7}` lists every paid call. A call that would pass the daily cap fails with the cap, what was used and when it resets; only the person can raise the cap. Per account: 120 calls a minute, 10 paid jobs a minute, 30 videos a day. A project stays open an hour after its last call. Full reference: [mcp-api.md](mcp-api.md).
+`spend_ledger` `{"days":7}` lists every paid call. A call that would pass the daily cap fails with the cap, what was used and when it resets; only the person can raise the cap. Per account: 120 calls a minute, 10 paid jobs a minute, 30 videos a day. A project stays open an hour after its last call; calling it later reopens it from its saved edits (wait on the returned `job_id`). `list_projects`, `get_project` and `project_history` find earlier work. Full reference: [mcp-api.md](mcp-api.md).
