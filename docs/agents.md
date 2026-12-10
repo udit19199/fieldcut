@@ -2,13 +2,37 @@
 
 Fieldcut is an MCP server at one URL, `https://fieldcut.uditagarwal.me/mcp`, that acts for one Fieldcut account.
 
-## Connect once
+## Quickstart
 
-The person runs one of these, then signs in once in the browser window it opens (MCP OAuth 2.1):
+**Claude Code**: one command installs the MCP connection and the `fieldcut-director` skill (a plugin from this repo's marketplace):
+
+```bash
+claude plugin install fieldcut --marketplace udit19199/fieldcut
+```
+
+Same thing in two steps: `claude plugin marketplace add udit19199/fieldcut`, then `claude plugin install fieldcut@fieldcut`. Start `claude`, run `/mcp`, pick `plugin:fieldcut:fieldcut` and sign in once in the browser (MCP OAuth 2.1). Then ask: "Use fieldcut-director to make a 15 second video about <idea>".
+
+**Codex**: add the server, sign in, and copy the skill from `main` to `~/.agents/skills`, where Codex reads personal skills:
+
+```bash
+codex mcp add fieldcut --url https://fieldcut.uditagarwal.me/mcp && codex mcp login fieldcut && mkdir -p ~/.agents/skills/fieldcut-director && curl -fsSL https://raw.githubusercontent.com/udit19199/fieldcut/main/plugins/fieldcut/skills/fieldcut-director/SKILL.md -o ~/.agents/skills/fieldcut-director/SKILL.md
+```
+
+The same server in `~/.codex/config.toml`, for OAuth:
+
+```toml
+[mcp_servers.fieldcut]
+url = "https://fieldcut.uditagarwal.me/mcp"
+```
+
+To make Codex direct every video in a repo, add to that repo's `AGENTS.md`: "For any video request, follow the fieldcut-director skill and use the fieldcut MCP tools."
+
+The skill teaches the craft: a hook in the first 2 seconds, one subject, one action and one camera move per shot, cheapest drafts first, 2–3 takes for the person to pick, words like "warmer" or "punchier" turned into `edit_*` calls, a `render_frame` look before export, and the daily spend cap. Source: [plugins/fieldcut/skills/fieldcut-director/SKILL.md](../plugins/fieldcut/skills/fieldcut-director/SKILL.md).
+
+## Connect without the plugin
 
 ```bash
 claude mcp add --transport http fieldcut https://fieldcut.uditagarwal.me/mcp
-codex mcp add fieldcut --url https://fieldcut.uditagarwal.me/mcp && codex mcp login fieldcut
 ```
 
 A client without OAuth uses a personal token made in Fieldcut **Settings → API tokens**, sent as `Authorization: Bearer fc_…`:

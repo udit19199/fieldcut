@@ -35,7 +35,13 @@ Needs Node 22 and pnpm 10 or newer. `OPENCODE_API_KEY` runs the edit agent throu
 
 ## Agent access over MCP
 
-Connect an MCP client to `<origin>/mcp` with OAuth, or with a personal API token from Settings:
+Claude Code gets the hosted server and the `fieldcut-director` skill in one command; Codex setup is in [`docs/agents.md`](docs/agents.md):
+
+```
+claude plugin install fieldcut --marketplace udit19199/fieldcut
+```
+
+Or connect an MCP client to `<origin>/mcp` with OAuth, or with a personal API token from Settings:
 
 ```
 claude mcp add --transport http fieldcut <origin>/mcp

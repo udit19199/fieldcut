@@ -1,0 +1,12 @@
+{
+  "name": "fieldcut",
+  "description": "Make and edit short social videos with Fieldcut: the MCP server plus a director skill with taste",
+  "version": "0.1.0",
+  "author": {
+    "name": "Udit Agarwal",
+    "url": "https://github.com/udit19199"
+  },
+  "homepage": "https://fieldcut.uditagarwal.me",
+  "repository": "https://github.com/udit19199/fieldcut",
+  "license": "MIT"
+}
