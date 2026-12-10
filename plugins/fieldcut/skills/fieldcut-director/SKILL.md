@@ -38,7 +38,7 @@ Write the plan in chat in plain words, then ask "go?":
 | warmer | `grade` `temperature` +25 (more: `preset` "Golden Dusk") |
 | cooler, moodier | `grade` `temperature` -20, `contrast` +15, `exposure` -0.3 |
 | punchier | `grade` `contrast` +20, `saturation` 115; `set_speed` 1.2 on slow clips; `zoom` 100 → `end_zoom` 115 on the hook clip |
-| calmer, cinematic | `set_speed` 0.85; `fade` `cross_dissolve` between shots; `saturation` 90 |
+| calmer, cinematic | `set_speed` 0.85; `fade` `type` "cross_dissolve" between shots; `saturation` 90 |
 | grab attention sooner | `zoom` 120 → 135 on clip 1; `add_text` of at most 5 words, `position` "center", `size` 14, 0–2 s |
 | shorter, tighter | `trim_clip` each shot to its action; `delete_clip` the weakest shot |
 | vertical, square | `set_aspect` first, then text and zoom |

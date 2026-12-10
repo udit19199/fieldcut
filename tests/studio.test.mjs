@@ -530,4 +530,128 @@ describe("headless studio, as an agent drives it", () => {
     assert.match(refused.content[0].text, /free model budget for today is used up/);
     assert.equal(llmCalls, before);
   });
+
+  it("plays the director recipe end to end, as an MCP client would", { timeout: 900_000 }, async () => {
+    const skill = fs.readFileSync(
+      path.join(root, "plugins/fieldcut/skills/fieldcut-director/SKILL.md"),
+      "utf-8",
+    );
+    const { result: listed } = await (
+      await fetch(MCP, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+      })
+    ).json();
+    const names = new Set(listed.tools.map((tool) => tool.name));
+    const steps = [
+      "grade",
+      "set_speed",
+      "zoom",
+      "fade",
+      "add_text",
+      "trim_clip",
+      "delete_clip",
+      "set_aspect",
+      "set_volume",
+    ];
+    const cited = [
+      "account_status",
+      "list_models",
+      "create_video",
+      "generate_media",
+      "jobs_wait",
+      "create_project",
+      "cut_hooks",
+      "apply_hook",
+      "sequence_inspect",
+      "command_batch",
+      "undo",
+      "render_frame",
+      "export_video",
+      "spend_ledger",
+      "edit_add_text",
+      ...steps,
+    ];
+    for (const name of cited) {
+      assert.ok(names.has(name) || names.has(`edit_${name}`), name);
+      assert.ok(skill.includes(`\`${name}\``), name);
+    }
+
+    const cap = 5;
+    account.saveKey("studio-user", "fal", "fake-fal-key");
+    account.setCap("studio-user", cap);
+    const status = (await ok(MCP, "account_status")).structuredContent;
+    assert.ok(status.keys.some((key) => key.provider === "fal"));
+    assert.equal(status.daily_cap_usd, cap);
+    assert.ok(status.spent_today_usd < cap);
+
+    const { structuredContent: models } = await ok(MCP, "list_models");
+    const { max_price_usd } = models.models.find((model) => model.id === "pixverse-v6-t2v");
+    assert.ok(max_price_usd > 0);
+
+    const started = await ok(MCP, "generate_media", {
+      model: "pixverse-v6-t2v",
+      prompt: "A barista pours latte art, slow dolly in",
+      duration_s: 3,
+      aspect: "9:16",
+      resolution: "360p",
+      camera: CAMERA,
+      variations: 3,
+    });
+    const takes = (await waitJob(undefined, started.structuredContent.job_id)).media;
+    assert.equal(takes.length, 3);
+
+    const { project, job_id } = (await ok(MCP, "create_project", { media: takes[1].media, name: "Latte" }))
+      .structuredContent;
+    await waitJob(project, job_id);
+
+    const inspected = (await ok(MCP, "sequence_inspect", { project })).structuredContent;
+    const [{ id: clip }] = inspected.timeline.video;
+    const recipe = [
+      { tool: "set_aspect", args: { aspect: "9:16" } },
+      { tool: "grade", args: { temperature: 25, contrast: 20, saturation: 115 } },
+      { tool: "set_speed", args: { clip, speed: 1.2 } },
+      { tool: "zoom", args: { clip, zoom: 100, end_zoom: 115 } },
+      {
+        tool: "add_text",
+        args: { text: "Watch this", start_s: 0, end_s: 1.5, position: "center", size: 14 },
+      },
+    ];
+    const batch = (
+      await ok(MCP, "command_batch", { project, expected_revision: inspected.revision, steps: recipe })
+    ).structuredContent;
+    assert.equal(batch.revision, inspected.revision + 1);
+    assert.equal(batch.completed, recipe.length);
+    const graded = batch.timeline.effects.find((effect) => effect.clip === clip);
+    assert.equal(graded.grade.temperature, 25);
+    assert.equal(graded.zoomAnimated, true);
+    assert.equal(batch.timeline.video[0].speed, 1.2);
+    assert.deepEqual(
+      batch.timeline.titles.map((title) => title.text),
+      ["Watch this"],
+    );
+
+    const frame = await ok(MCP, "render_frame", { project, seconds: 1 });
+    assert.equal(frame.content[0].type, "image");
+    const undone = (await ok(MCP, "undo", { project })).structuredContent;
+    assert.notEqual(undone.revision, batch.revision);
+    assert.equal(undone.timeline.titles.length, inspected.timeline.titles.length);
+
+    const rerun = (
+      await ok(MCP, "command_batch", { project, expected_revision: undone.revision, steps: recipe })
+    ).structuredContent;
+    assert.equal(rerun.completed, recipe.length);
+    assert.equal(rerun.timeline.titles.length, batch.timeline.titles.length);
+
+    const exported = await ok(MCP, "export_video", { project });
+    const video = await waitJob(project, exported.structuredContent.job_id);
+    const info = probe(await download(video.video_url, "director.mp4"));
+    assert.equal(info.video.codec_name, "h264");
+    assert.ok(info.video.height > info.video.width);
+
+    const { entries, total_usd } = (await ok(MCP, "spend_ledger", { days: 1 })).structuredContent;
+    assert.equal(entries[0].kind, "generate");
+    assert.ok(total_usd > 0 && total_usd <= cap);
+  });
 });
