@@ -38,7 +38,6 @@ export function Feed({
   skeletons = 4,
   row = false,
   label = "Your clips",
-  firstPaint = false,
   empty,
 }: {
   keep?(clip: Clip): boolean;
@@ -46,7 +45,6 @@ export function Feed({
   skeletons?: number;
   row?: boolean;
   label?: string;
-  firstPaint?: boolean;
   empty: ReactNode;
 }) {
   const pending = useStore(jobs);
@@ -71,13 +69,7 @@ export function Feed({
 
   return (
     <Suspense fallback={skeleton}>
-      <FeedList
-        pending={pending}
-        clips={shown}
-        label={label}
-        className={row ? ROW : GRID}
-        firstPaint={firstPaint}
-      />
+      <FeedList pending={pending} clips={shown} label={label} className={row ? ROW : GRID} />
     </Suspense>
   );
 }
