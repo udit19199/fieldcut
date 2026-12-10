@@ -23,6 +23,7 @@ jobs:
       - run: pnpm exec next typegen
       - run: pnpm check
       - run: pnpm test
+      - run: shellcheck -e SC1090 deploy/deploy.sh
 
   build:
     runs-on: ubuntu-latest
