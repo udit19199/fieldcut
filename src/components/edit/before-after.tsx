@@ -110,7 +110,7 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
               <SliderIndicator className="bg-text absolute inset-y-0 rounded-sm" />
               <SliderThumb
                 aria-label="Scrub both videos"
-                className="bg-text has-focus-visible:outline-accent absolute top-1/2 h-3.5 w-2 rounded-sm transition-[scale] duration-(--duration-press) has-focus-visible:outline-2 has-focus-visible:outline-offset-2 data-dragging:scale-110"
+                className="bg-text has-focus-visible:outline-accent absolute top-1/2 h-3.5 w-2 rounded-sm transition-[scale] duration-(--duration-press) motion-reduce:transition-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 data-dragging:scale-110"
               />
             </SliderTrack>
           </SliderControl>

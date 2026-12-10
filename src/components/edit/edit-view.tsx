@@ -148,6 +148,7 @@ export function EditView({ session }: { session: EditSession }) {
           cutting={labRunning}
           opening={opening}
           panelOpen={panelOpen}
+          exportOpen={tab === "export"}
           onTogglePanel={togglePanel}
           onExport={exportNow}
         />
@@ -171,7 +172,7 @@ export function EditView({ session }: { session: EditSession }) {
         maxSize="560px"
         collapsible={!phone}
         render={<aside aria-label="Assistant" />}
-        className={`border-line bg-bg relative min-h-0 flex-col border-t max-lg:flex-1! lg:border-t-0 lg:data-collapsed:invisible lg:max-xl:absolute lg:max-xl:top-10 lg:max-xl:right-0 lg:max-xl:bottom-0 lg:max-xl:z-30 lg:max-xl:w-[392px]! lg:max-xl:border-l lg:max-xl:shadow-[var(--shadow-float)] lg:max-xl:transition-[translate,visibility] lg:max-xl:duration-(--duration-panel) lg:max-xl:ease-(--ease-drawer) lg:max-xl:data-collapsed:translate-x-full ${showEmpty ? "hidden lg:flex" : "flex"}`}
+        className={`border-line bg-bg relative min-h-0 flex-col border-t max-lg:flex-1! lg:border-t-0 lg:data-collapsed:invisible lg:max-xl:absolute lg:max-xl:top-10 lg:max-xl:right-0 lg:max-xl:bottom-0 lg:max-xl:z-30 lg:max-xl:w-[392px]! lg:max-xl:border-l lg:max-xl:shadow-[var(--shadow-float)] lg:max-xl:transition-[translate,visibility] lg:max-xl:motion-reduce:transition-none lg:max-xl:duration-(--duration-panel) lg:max-xl:ease-(--ease-drawer) lg:max-xl:data-collapsed:translate-x-full ${showEmpty ? "hidden lg:flex" : "flex"}`}
       >
         <Assistant
           session={session}

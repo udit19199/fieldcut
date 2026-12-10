@@ -1,6 +1,8 @@
 import { Hint } from "@/components/ui/hint";
 import { IconDownload, IconSidebar, IconUndo } from "@/components/ui/icons";
 import { island } from "@/components/ui/island";
+import type { LedState } from "@/components/ui/led";
+import { Led } from "@/components/ui/led";
 import { formatDuration } from "@/lib/format";
 import type { EditSession } from "@/lib/session";
 
@@ -31,11 +33,11 @@ const STATUS: Record<EditSession["status"], string> = {
   exporting: "Exporting",
 };
 
-const DOT: Record<EditSession["status"], string> = {
-  loading: "bg-faint",
-  ready: "bg-accent",
-  busy: "bg-text",
-  exporting: "bg-text",
+const LED: Record<EditSession["status"], LedState> = {
+  loading: "waiting",
+  ready: "done",
+  busy: "live",
+  exporting: "live",
 };
 
 export function ContextBar({
@@ -43,6 +45,7 @@ export function ContextBar({
   cutting,
   opening,
   panelOpen,
+  exportOpen,
   onTogglePanel,
   onExport,
 }: {
@@ -50,6 +53,7 @@ export function ContextBar({
   cutting: boolean;
   opening: string | null;
   panelOpen: boolean;
+  exportOpen: boolean;
   onTogglePanel(): void;
   onExport(): void;
 }) {
@@ -68,16 +72,17 @@ export function ContextBar({
           <span className="text-meta truncate" title={clip.name}>
             {clip.name}
           </span>
-          <span className="text-tag text-muted tnum shrink-0 font-mono">
+          <span className="legend tnum shrink-0">
             {formatDuration(session.timeline?.durationS ?? clip.durationS)}
           </span>
         </p>
       ) : (
         <p className="text-meta text-muted truncate">{opening ? `Opening ${opening}…` : "No clip open"}</p>
       )}
-      <p className="text-meta text-muted flex shrink-0 items-center gap-1.5" role="status">
-        <span className={`size-1.5 rounded-full ${DOT[status]}`} />
-        <span className={status === "ready" ? "sr-only" : "max-sm:sr-only"}>{state}</span>
+      <p className="flex shrink-0" role="status">
+        <Led state={LED[status]}>
+          <span className={status === "ready" ? "sr-only" : "max-sm:sr-only"}>{state}</span>
+        </Led>
       </p>
       <div className="ml-auto flex shrink-0 items-center gap-1">
         {clip && (
@@ -101,7 +106,7 @@ export function ContextBar({
               data-command="export"
               data-action="edit.export"
               onClick={onExport}
-              className={`${button("primary", "sm")} min-w-[88px]`}
+              className={`${button(exportOpen ? "secondary" : "primary", "sm")} min-w-[88px]`}
             >
               {exporting ? <span className="spinner size-3.5" /> : <IconDownload />}
               {exporting ? <span className="tnum">{percent}%</span> : "Export"}

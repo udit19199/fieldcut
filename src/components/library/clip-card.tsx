@@ -13,12 +13,12 @@ import { FRAME, tag } from "../ui";
 
 export function ClipCard({
   clip,
-  fresh,
+  entrance,
   onView,
   onRemove,
 }: {
   clip: Clip;
-  fresh: boolean;
+  entrance: string;
   onView(clip: Clip): void;
   onRemove(id: string): void;
 }) {
@@ -27,7 +27,7 @@ export function ClipCard({
   const title = clip.prompt ?? clip.name;
 
   return (
-    <article className={`group flex flex-col gap-3 ${fresh ? "take" : ""}`}>
+    <article className={`group flex flex-col gap-3 ${entrance}`}>
       <div className={`press-soft ${FRAME} group-hover:border-line-strong`}>
         <ScrubMedia poster={clip.posterUrl} source={clip.blob} sizes="(max-width: 768px) 100vw, 320px">
           {isImage ? (

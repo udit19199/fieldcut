@@ -59,7 +59,7 @@ export function ExportPanel({ session }: { session: EditSession }) {
             className="bg-pressed relative h-1 overflow-hidden rounded-sm"
           >
             <div
-              className="bg-text absolute inset-0 origin-left transition-transform duration-300 ease-(--ease-out)"
+              className="bg-text absolute inset-0 origin-left transition-transform duration-300 ease-(--ease-out) motion-reduce:transition-none"
               style={{ transform: `scaleX(${progress})` }}
             />
           </div>

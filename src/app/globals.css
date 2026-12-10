@@ -88,11 +88,11 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --duration-press: 0ms;
-    --duration: 0ms;
+    --duration-press: 120ms;
+    --duration: 120ms;
     --duration-pop: 120ms;
     --duration-exit: 120ms;
-    --duration-panel: 0ms;
+    --duration-panel: 120ms;
     --shift: 0px;
   }
 }
@@ -152,8 +152,10 @@
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--duration-press) var(--ease-out);
 
-  &:active {
-    transform: scale(0.985);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      transform: scale(0.985);
+    }
   }
 }
 
@@ -161,8 +163,10 @@
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--duration-press) var(--ease-out);
 
-  &:active:not(:disabled, [aria-disabled="true"]) {
-    transform: scale(0.97);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      transform: scale(0.97);
+    }
   }
 }
 
@@ -170,8 +174,10 @@
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--duration-press) var(--ease-detent);
 
-  &:active:not(:disabled, [aria-disabled="true"]) {
-    transform: translateY(1px);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      transform: translateY(1px);
+    }
   }
 }
 
@@ -184,8 +190,11 @@
     :disabled
   ),
   &:active:not(:disabled, [aria-disabled="true"]) {
-    transform: translateY(1px);
     box-shadow: var(--shadow-latched);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(1px);
+    }
   }
 }
 
@@ -335,6 +344,50 @@
   @media (prefers-reduced-motion: reduce) {
     transition: opacity 120ms var(--ease-out);
     transition-delay: 0ms;
+
+    @starting-style {
+      transform: none;
+      filter: none;
+    }
+  }
+}
+
+@utility arrive {
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: opacity 120ms var(--ease-out);
+
+    @starting-style {
+      transform: none;
+    }
+  }
+}
+
+@utility first-paint {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 40ms);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: opacity 120ms var(--ease-out);
+
+    @starting-style {
+      transform: none;
+    }
   }
 }
 

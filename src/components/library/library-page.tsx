@@ -64,6 +64,7 @@ export default function LibraryPage() {
       </p>
       <Feed
         skeletons={8}
+        firstPaint
         empty={
           <DropBox
             label="Choose a video or an image"

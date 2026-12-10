@@ -39,11 +39,13 @@ export default function FeedList({
   clips,
   label,
   className,
+  firstPaint,
 }: {
   pending: Job[];
   clips: Clip[];
   label: string;
   className: string;
+  firstPaint: boolean;
 }) {
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const fresh = clips.filter((clip) => finished.has(clip.id));
@@ -55,11 +57,14 @@ export default function FeedList({
             <PendingTile job={job} />
           </li>
         ))}
-        {clips.map((clip) => (
-          <li key={clip.id} style={stagger(fresh.indexOf(clip))}>
+        {clips.map((clip, index) => (
+          <li
+            key={clip.id}
+            style={firstPaint ? ({ "--i": index } as CSSProperties) : stagger(fresh.indexOf(clip))}
+          >
             <ClipCard
               clip={clip}
-              fresh={fresh.includes(clip)}
+              entrance={firstPaint ? (index < 6 ? "first-paint" : "") : fresh.includes(clip) ? "take" : ""}
               onView={(next) => {
                 setViewing({ clip: next, url: URL.createObjectURL(next.blob) });
               }}

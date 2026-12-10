@@ -111,7 +111,7 @@ export function BootCard({
       <div className="bg-pressed relative h-1 overflow-hidden rounded-sm">
         {boot.phase === "download" && boot.ratio >= 0 ? (
           <div
-            className="bg-text absolute inset-0 origin-left transition-transform duration-[400ms] ease-(--ease-out)"
+            className="bg-text absolute inset-0 origin-left transition-transform duration-[400ms] ease-(--ease-out) motion-reduce:transition-none"
             style={{ transform: `scaleX(${boot.ratio})` }}
           />
         ) : (

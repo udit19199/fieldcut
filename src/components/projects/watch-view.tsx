@@ -105,11 +105,14 @@ export function WatchView({
             {rows.slice(0, earlier ? undefined : ROWS).map((event) => (
               <li
                 key={event.seq}
-                className={`${event.seq > settled ? "enter" : ""} card flex items-baseline gap-3 rounded-lg px-3 py-2`}
+                className={`${event.seq > settled ? "arrive" : ""} card flex items-baseline gap-3 rounded-lg px-3 py-2`}
               >
                 <span className="self-center">
                   <Led state={event.summary.startsWith(FAILED) ? "failed" : "done"} />
                 </span>
+                {event.summary.startsWith(FAILED) && (
+                  <span className="legend text-text shrink-0">Failed</span>
+                )}
                 <p className="text-meta text-text min-w-0 flex-1 break-words">{event.summary}</p>
                 <p className="legend tnum shrink-0">{time(event.created_at)}</p>
               </li>
