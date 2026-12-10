@@ -531,7 +531,9 @@ describe("headless studio, as an agent drives it", () => {
     assert.equal(llmCalls, before);
   });
 
-  it("plays the director recipe end to end, as an MCP client would", { timeout: 900_000 }, async () => {
+  it("follows the director recipe: takes, a pick, a one-undo edit request, a frame check, export and the ledger", {
+    timeout: 900_000,
+  }, async () => {
     const skill = fs.readFileSync(
       path.join(root, "plugins/fieldcut/skills/fieldcut-director/SKILL.md"),
       "utf-8",
@@ -544,6 +546,15 @@ describe("headless studio, as an agent drives it", () => {
       })
     ).json();
     const names = new Set(listed.tools.map((tool) => tool.name));
+    const schemas = Object.fromEntries(listed.tools.map((tool) => [tool.name, tool.inputSchema.properties]));
+    const fits = (tool, args) => {
+      for (const [key, value] of Object.entries(args)) {
+        const prop = schemas[tool][key];
+        assert.ok(prop, `${tool}.${key}`);
+        assert.ok(!prop.enum || prop.enum.includes(value), `${tool}.${key}=${value}`);
+        assert.ok(!(value < prop.minimum || value > prop.maximum), `${tool}.${key}=${value}`);
+      }
+    };
     const steps = [
       "grade",
       "set_speed",
@@ -590,7 +601,7 @@ describe("headless studio, as an agent drives it", () => {
     const { max_price_usd } = models.models.find((model) => model.id === "pixverse-v6-t2v");
     assert.ok(max_price_usd > 0);
 
-    const started = await ok(MCP, "generate_media", {
+    const take = {
       model: "pixverse-v6-t2v",
       prompt: "A barista pours latte art, slow dolly in",
       duration_s: 3,
@@ -598,7 +609,9 @@ describe("headless studio, as an agent drives it", () => {
       resolution: "360p",
       camera: CAMERA,
       variations: 3,
-    });
+    };
+    fits("generate_media", take);
+    const started = await ok(MCP, "generate_media", take);
     const takes = (await waitJob(undefined, started.structuredContent.job_id)).media;
     assert.equal(takes.length, 3);
 
@@ -618,6 +631,9 @@ describe("headless studio, as an agent drives it", () => {
         args: { text: "Watch this", start_s: 0, end_s: 1.5, position: "center", size: 14 },
       },
     ];
+    for (const { tool, args } of recipe) {
+      fits(`edit_${tool}`, args);
+    }
     const batch = (
       await ok(MCP, "command_batch", { project, expected_revision: inspected.revision, steps: recipe })
     ).structuredContent;

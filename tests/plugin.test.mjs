@@ -37,7 +37,9 @@ describe("Claude Code plugin", () => {
     assert.deepEqual(skills, ["fieldcut-director"]);
     for (const name of skills) {
       const text = fs.readFileSync(path.join(dir, "skills", name, "SKILL.md"), "utf-8");
-      const [, head] = text.match(/^---\n([\s\S]+?)\n---\n/);
+      const match = text.match(/^---\n([\s\S]+?)\n---\n/);
+      assert.ok(match, name);
+      const [, head] = match;
       const fields = Object.fromEntries(head.split("\n").map((line) => line.split(/: (.*)/s).slice(0, 2)));
       assert.deepEqual(Object.keys(fields), ["name", "description"]);
       assert.equal(fields.name, name);

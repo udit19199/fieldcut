@@ -19,19 +19,19 @@ Write the plan in chat in plain words, then ask "go?":
 - **One subject, one action, one camera move per shot.** "A barista pours latte art, slow dolly in", never "a busy café while the camera pans and zooms". Shots are 3–6 s.
 - **One look.** The same light and palette words in every shot.
 - **No text, logos or product UI in generated pixels.** Titles are `edit_add_text`; real screenshots and recordings come in with `import_media`.
-- **The price.** Name the worst case from `list_models` (`max_price_usd`) and what is left today.
+- **The price.** Name the worst case and what is left today. `list_models` `max_price_usd` is per take at the model's longest length, so it is an upper bound; multiply by `variations`.
 
 ## 3. Draft cheapest first, in takes
 
-- **Whole story** (15–30 s, voiceover, several shots): `create_video` `{"idea":"…","seconds":15}`, about $0.20. Put the hook, shots and look from your plan in `idea`. Use 15 s unless asked for more.
-- **One shot** (a hook, a loop, a mood shot): `generate_media` with `model:"pixverse-v6-t2v"`, `resolution:"360p"`, `aspect:"9:16"`, `duration_s` 3–5, `camera` set to the shot's one move, and `variations: 3`. Then `create_project` `{"media":"<picked id>"}`.
-- `jobs_wait` until `all_terminal`. Number the takes with their URLs (or the `watch_url`) and ask the person to pick. Pick yourself only when they say "you choose".
-- **Openings to pick from**: `cut_hooks` cuts three openings of an existing project and ranks them, on the site's free budget; show them, then `apply_hook` the one they pick.
+- **Whole story** (15–30 s, voiceover, several shots): `create_video` `{"idea":"…","seconds":15}`, reserves about $0.22 whatever the length. Put the hook, shots and look from your plan in `idea`. Use 15 s unless asked for more.
+- **One shot** (a hook, a loop, a mood shot): `generate_media` with `model:"pixverse-v6-t2v"`, `resolution:"360p"`, `aspect:"9:16"`, `duration_s` 3–5, `camera` set to one preset id such as `dolly-in` (`list_models` lists them), and `variations: 3`. Then `create_project` `{"media":"<picked id>"}`.
+- `jobs_wait` until `all_terminal`: `{"jobs":["<job_id>"]}` for takes, `{"project":"…","jobs":["<job_id>"]}` for every job that belongs to a project. Number the takes with their URLs (or the `watch_url`) and ask the person to pick. Pick yourself only when they say "you choose".
+- **Openings to pick from**: `cut_hooks` `{"project":"…"}` cuts three openings of an existing project and ranks them, on the site's free budget; show them, then `apply_hook` `{"project":"…","id":"hook-2"}` the one they pick.
 - Regenerate only the shot that is wrong, never the whole video. Go to 720p or 1080p only for the picked take, and only when asked.
 
 ## 4. Edit by words
 
-`sequence_inspect` first, and pass its `revision` as `expected_revision`. Put one request in one `command_batch` (steps use the tool name without `edit_`) so `undo` reverts it in one step. Plain edits never call a video model and cost nothing.
+`sequence_inspect` first, and pass its `revision` as `expected_revision`. Every editing call takes `project`. Put one request in one `command_batch` so `undo` reverts it in one step. The table names are `command_batch` steps (`{"tool":"grade","args":{…}}`); called alone, each is `edit_<name>`, like `edit_grade`. Plain edits never call a video model and cost nothing.
 
 | They say | Do |
 |---|---|

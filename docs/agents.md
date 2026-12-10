@@ -12,7 +12,7 @@ claude plugin install fieldcut --marketplace udit19199/fieldcut
 
 Same thing in two steps: `claude plugin marketplace add udit19199/fieldcut`, then `claude plugin install fieldcut@fieldcut`. Start `claude`, run `/mcp`, pick `plugin:fieldcut:fieldcut` and sign in once in the browser (MCP OAuth 2.1). Then ask: "Use fieldcut-director to make a 15 second video about <idea>".
 
-**Codex**: add the server, sign in, and copy the skill to `~/.agents/skills`, where Codex reads personal skills:
+**Codex**: add the server, sign in, and copy the skill from `main` to `~/.agents/skills`, where Codex reads personal skills:
 
 ```bash
 codex mcp add fieldcut --url https://fieldcut.uditagarwal.me/mcp && codex mcp login fieldcut && mkdir -p ~/.agents/skills/fieldcut-director && curl -fsSL https://raw.githubusercontent.com/udit19199/fieldcut/main/plugins/fieldcut/skills/fieldcut-director/SKILL.md -o ~/.agents/skills/fieldcut-director/SKILL.md
