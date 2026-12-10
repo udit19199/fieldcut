@@ -19,8 +19,11 @@ const mono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://fieldcut.uditagarwal.me"),
   title: { default: "Fieldcut", template: "%s · Fieldcut" },
   description: "Generate a video, then cut it with an open AI editor.",
+  openGraph: { type: "website", siteName: "Fieldcut", url: "/" },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = {
