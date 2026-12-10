@@ -36,7 +36,9 @@ restart() {
 
 case ${1:-} in
   build)
+    [[ $2 =~ ^[0-9a-f]{7,40}$ ]] || { echo "not a sha: $2" >&2; exit 1; }
     d=$releases/$2
+    [ -f "$d/.next/BUILD_ID" ] && { echo "already built: $2"; exit 0; }
     [ -d "$d" ] || git clone -q "$repo" "$d"
     git -C "$d" fetch -q origin
     git -C "$d" checkout -q --detach "$2"
@@ -76,9 +78,11 @@ case ${1:-} in
     TUNNEL_TOKEN=$(cat "$token_file") exec "$cloudflared" tunnel --no-autoupdate --protocol http2 run
     ;;
   install)
+    tmux kill-session -t fieldcut 2>/dev/null || true
     if systemd; then
       mkdir -p "$units" ~/.config/environment.d
       echo "PATH=$PATH" > ~/.config/environment.d/fieldcut.conf
+      systemctl --user set-environment PATH="$PATH"
       for u in fieldcut fieldcut-tunnel; do sed "s|@DIR@|$dir|" "$dir/$u.service" > "$units/$u.service"; done
       systemctl --user daemon-reload
       systemctl --user enable --now fieldcut fieldcut-tunnel
@@ -95,7 +99,7 @@ case ${1:-} in
       systemctl --user daemon-reload
     else
       { crontab -l | grep -v "$dir/deploy.sh boot" || true; } | crontab -
-      tmux kill-session -t fieldcut
+      tmux kill-session -t fieldcut || true
     fi
     ;;
   boot)

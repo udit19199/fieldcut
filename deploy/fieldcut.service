@@ -1,7 +1,6 @@
 [Unit]
 Description=Fieldcut app on 127.0.0.1:3300
-Wants=network-online.target
-After=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 ExecStart=@DIR@/deploy.sh start

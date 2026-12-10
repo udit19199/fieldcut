@@ -12,11 +12,11 @@ The live box runs the app on `127.0.0.1:3300` and `cloudflared` dialing out to C
 
 | Command | Does |
 |---|---|
-| `deploy.sh build <sha>` | Clones into `releases/<sha>`, `pnpm install --frozen-lockfile`, then `pnpm build` with the env loaded. The live app keeps serving. |
+| `deploy.sh build <sha>` | Skips a sha that is already built. Otherwise clones into `releases/<sha>`, `pnpm install --frozen-lockfile`, then `pnpm build` with the env loaded. The live app keeps serving. |
 | `deploy.sh switch <sha>` | Points `current` at a built release, moves the old one to `previous`, restarts the app and waits for `127.0.0.1:3300` to answer. |
-| `deploy.sh rollback` | `switch` to `previous`. |
+| `deploy.sh rollback` | `switch` to `previous`. A second rollback goes back to the release you left. |
 | `deploy.sh smoke` | `pnpm test:smoke` from the current release against `FIELDCUT_URL` (default `https://fieldcut.uditagarwal.me`). Releases without that script get a home 200 and `POST /mcp` 401 check. No accounts are created. |
-| `deploy.sh install` | Starts the app and tunnel at boot and restarts them when they crash. With a systemd user manager it installs `fieldcut.service` and `fieldcut-tunnel.service` and enables linger; without one it adds a crontab `@reboot` entry that runs `deploy.sh boot`, a tmux session `fieldcut` whose `app` and `tunnel` windows rerun the process when it exits. |
+| `deploy.sh install` | Starts the app and tunnel at boot and restarts them when they crash. With a systemd user manager it stops any tmux session `fieldcut`, installs `fieldcut.service` and `fieldcut-tunnel.service` and enables linger; without one it adds a crontab `@reboot` entry that runs `deploy.sh boot`, a tmux session `fieldcut` whose `app` and `tunnel` windows rerun the process when it exits. |
 | `deploy.sh uninstall` | Removes whichever of the two `install` set up. |
 
 `FIELDCUT_INIT=systemd` or `FIELDCUT_INIT=tmux` forces the mode for `install`. Paths can be moved with `FIELDCUT_RELEASES`, `FIELDCUT_ENV`, `FIELDCUT_TUNNEL_TOKEN` and `CLOUDFLARED`.
@@ -25,7 +25,7 @@ A redeploy is `deploy.sh build <sha> && deploy.sh switch <sha> && deploy.sh smok
 
 ## One-time migration from tmux
 
-Run on the box as the app user. `<live>` is the release tmux serves now and `<prev>` the release to roll back to.
+Run on the box as the app user once this folder is on `main`. `<live>` is the release tmux serves now and `<prev>` the release to roll back to. `install` kills the tmux session before starting the units, so the site is down for the few seconds between the two.
 
 ```sh
 cp -a ~/fieldcut-deploy ~/fieldcut-deploy.tmux
@@ -33,7 +33,6 @@ git clone -q --depth 1 https://github.com/udit19199/fieldcut /tmp/fieldcut-src &
 (set -a; . ~/.config/fieldcut/env) && echo env ok
 ln -sfn <live> ~/fieldcut-releases/current && ln -sfn <prev> ~/fieldcut-releases/previous
 systemctl --user show-environment >/dev/null && echo systemd || echo tmux
-tmux kill-session -t fieldcut
 ~/fieldcut-deploy/deploy.sh install
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3300
 ~/fieldcut-deploy/deploy.sh smoke
