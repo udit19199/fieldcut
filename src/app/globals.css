@@ -69,24 +69,30 @@
 :root {
   --duration-press: 120ms;
   --duration: 200ms;
-  --duration-pop: 160ms;
+  --duration-pop: 150ms;
   --duration-exit: 120ms;
   --duration-panel: 240ms;
-  --shift: 8px;
+  --shift: 6px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-detent: cubic-bezier(0.45, 0, 0.15, 1);
   --shadow-float: 0 12px 32px -8px rgb(0 0 0 / 0.8);
+  --shadow-key:
+    inset 0 1px 0 rgb(255 255 255 / 0.06), inset 0 -1px 0 rgb(0 0 0 / 0.35), 0 1px 0 rgb(0 0 0 / 0.6),
+    0 2px 4px -1px rgb(0 0 0 / 0.5);
+  --shadow-latched: inset 0 1px 0 rgb(255 255 255 / 0.03);
+  --shadow-well: inset 0 1px 2px rgb(0 0 0 / 0.6);
   --nav: 48px;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root {
-    --duration-press: 0ms;
-    --duration: 0ms;
-    --duration-pop: 0ms;
-    --duration-exit: 0ms;
-    --duration-panel: 0ms;
+    --duration-press: 120ms;
+    --duration: 120ms;
+    --duration-pop: 120ms;
+    --duration-exit: 120ms;
+    --duration-panel: 120ms;
     --shift: 0px;
   }
 }
@@ -146,8 +152,10 @@
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--duration-press) var(--ease-out);
 
-  &:active {
-    transform: scale(0.985);
+  @media (prefers-reduced-motion: no-preference) {
+    &:active {
+      transform: scale(0.985);
+    }
   }
 }
 
@@ -155,8 +163,104 @@
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--duration-press) var(--ease-out);
 
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      transform: scale(0.97);
+    }
+  }
+}
+
+@utility travel {
+  -webkit-tap-highlight-color: transparent;
+  transition: transform var(--duration-press) var(--ease-detent);
+
+  @media (prefers-reduced-motion: no-preference) {
+    &:active:not(:disabled, [aria-disabled="true"]) {
+      transform: translateY(1px);
+    }
+  }
+}
+
+@utility key {
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: var(--shadow-key);
+  transition: transform var(--duration-press) var(--ease-detent);
+
+  &:is([data-checked], [data-pressed], [aria-pressed="true"], [aria-expanded="true"], [data-popup-open]):not(
+    :disabled
+  ),
   &:active:not(:disabled, [aria-disabled="true"]) {
-    transform: scale(0.97);
+    box-shadow: var(--shadow-latched);
+
+    @media (prefers-reduced-motion: no-preference) {
+      transform: translateY(1px);
+    }
+  }
+}
+
+@utility well {
+  box-shadow: var(--shadow-well);
+}
+
+@utility legend {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+@keyframes blink {
+  to {
+    opacity: 0.15;
+  }
+}
+
+@utility led {
+  flex-shrink: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 9999px;
+  background: var(--color-faint);
+
+  &[data-state]:not([data-state="live"], [data-state="waiting"]) {
+    background: var(--color-text);
+  }
+
+  &[data-state="live"] {
+    background: var(--color-accent);
+    animation: blink 1s steps(2, jump-none) infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  &[data-state="failed"] {
+    box-shadow:
+      0 0 0 1.5px var(--color-bg),
+      0 0 0 2.5px var(--color-text);
+  }
+}
+
+@utility caret {
+  &::after {
+    content: "";
+    display: inline-block;
+    width: 0.5em;
+    height: 1.1em;
+    margin-left: 2px;
+    vertical-align: text-bottom;
+    background: var(--color-text);
+    animation: blink 1s steps(2, jump-none) infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &::after {
+      animation: none;
+    }
   }
 }
 
@@ -212,11 +316,58 @@
   &[data-starting-style],
   &[data-ending-style] {
     opacity: 0;
-    scale: 0.97;
+    scale: 0.96;
+
+    @media (prefers-reduced-motion: reduce) {
+      scale: 1;
+    }
   }
 
   &[data-ending-style] {
     transition-duration: var(--duration-exit);
+  }
+}
+
+@utility take {
+  transition:
+    opacity 240ms var(--ease-out),
+    transform 240ms var(--ease-out),
+    filter 240ms var(--ease-out);
+  transition-delay: calc(var(--i, 0) * 50ms);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(4px) scale(0.96);
+    filter: blur(2px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: opacity 120ms var(--ease-out);
+    transition-delay: 0ms;
+
+    @starting-style {
+      transform: none;
+      filter: none;
+    }
+  }
+}
+
+@utility arrive {
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: opacity 120ms var(--ease-out);
+
+    @starting-style {
+      transform: none;
+    }
   }
 }
 

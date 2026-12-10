@@ -66,9 +66,7 @@ export default function ChipMenuView({
             value={group.options.some((option) => option.value === value) ? String(value) : null}
             onValueChange={choose}
           >
-            {group.name && (
-              <MenuGroupLabel className="text-tag text-muted px-2.5 pt-2 pb-1">{group.name}</MenuGroupLabel>
-            )}
+            {group.name && <MenuGroupLabel className="legend px-2.5 pt-2 pb-1">{group.name}</MenuGroupLabel>}
             {group.options.map((option) => (
               <MenuRadioItem
                 key={String(option.value)}

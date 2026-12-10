@@ -16,6 +16,7 @@ import {
   IconStack,
 } from "@/components/ui/icons";
 import { island } from "@/components/ui/island";
+import { Led } from "@/components/ui/led";
 import { useStore } from "@/lib/store";
 
 import { openCommandMenu } from "./command-menu";
@@ -78,8 +79,10 @@ function Pending() {
     return null;
   }
   return (
-    <span className="bg-text text-meta text-bg tnum absolute top-1.5 right-1.5 flex h-4 min-w-4 items-center justify-center rounded-full px-1 leading-none md:top-1 md:right-1">
-      {count}
+    <span className="absolute top-1.5 right-1.5 md:top-1 md:right-1">
+      <Led state="live">
+        <span className="text-text tnum">{count}</span>
+      </Led>
     </span>
   );
 }

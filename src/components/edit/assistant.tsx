@@ -1,13 +1,13 @@
 "use client";
 
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
+import { Tabs, TabsIndicator, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
 import { lazy, Suspense, useState } from "react";
 
 import type { EditSession } from "@/lib/session";
 
 import { ChatPanel } from "./chat-panel";
 import type { Tab } from "./tabs";
-import { preloadAssistant, TAB, TABS } from "./tabs";
+import { INDICATOR, preloadAssistant, TAB, TABS } from "./tabs";
 
 const HookLab = lazy(async () => await import("./hook-lab").then((module) => ({ default: module.HookLab })));
 const ExportPanel = lazy(
@@ -67,7 +67,7 @@ export function Assistant({
           aria-label="Assistant"
           onPointerEnter={preloadAssistant}
           onFocus={preloadAssistant}
-          className="flex gap-1 self-stretch"
+          className="relative flex gap-1 self-stretch"
         >
           {TABS.map((item) => (
             <TabsTab key={item.id} value={item.id} data-command={`tab-${item.id}`} className={TAB}>
@@ -77,6 +77,7 @@ export function Assistant({
               )}
             </TabsTab>
           ))}
+          <TabsIndicator className={INDICATOR} />
         </TabsList>
       </header>
       <TabsPanel value="chat" keepMounted className={PANEL}>

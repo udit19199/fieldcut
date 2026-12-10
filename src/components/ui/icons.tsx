@@ -6,7 +6,6 @@ import { ArrowUpIcon } from "@phosphor-icons/react/dist/ssr/ArrowUp";
 import { ArrowUpRightIcon } from "@phosphor-icons/react/dist/ssr/ArrowUpRight";
 import { CaretDownIcon } from "@phosphor-icons/react/dist/ssr/CaretDown";
 import { CheckIcon } from "@phosphor-icons/react/dist/ssr/Check";
-import { CircleNotchIcon } from "@phosphor-icons/react/dist/ssr/CircleNotch";
 import { CompassIcon } from "@phosphor-icons/react/dist/ssr/Compass";
 import { DownloadSimpleIcon } from "@phosphor-icons/react/dist/ssr/DownloadSimple";
 import { FlaskIcon } from "@phosphor-icons/react/dist/ssr/Flask";
@@ -63,7 +62,6 @@ export const IconRefresh = make(ArrowClockwiseIcon);
 export const IconCamera = make(VideoCameraIcon);
 export const IconInfo = make(InfoIcon);
 export const IconPlug = make(PlugIcon);
-export const IconSpinner = make(CircleNotchIcon);
 
 export function Logo({ className }: { className?: string }) {
   return (

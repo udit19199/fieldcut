@@ -50,11 +50,13 @@ export function ChatLog({
   items,
   onZoom,
   onRetry,
+  busy,
   children,
 }: {
   items: ChatItem[];
   onZoom(url: string): void;
   onRetry(text: string): void;
+  busy: boolean;
   children: ReactNode;
 }) {
   const list = useRef(items);
@@ -131,6 +133,7 @@ export function ChatLog({
             })}
           </div>
         )}
+        {busy && <span aria-hidden="true" className="caret shrink-0 py-1" />}
       </div>
       {!follow.following && !follow.atBottom && (
         <button

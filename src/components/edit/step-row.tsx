@@ -17,9 +17,7 @@ export const StepRow = memo(({ step, onZoom }: { step: AgentStep; onZoom(url: st
           <span className="text-meta min-w-0 flex-1 truncate" title={`Answered by ${step.servedBy}`}>
             {step.tool}
           </span>
-          <span className="text-tag text-muted shrink-0">
-            {step.ms === undefined ? "" : formatMs(step.ms)}
-          </span>
+          <span className="legend tnum shrink-0">{step.ms === undefined ? "" : formatMs(step.ms)}</span>
         </div>
         {summary && (
           <p className="text-tag text-muted truncate pl-6" title={summary}>
@@ -27,7 +25,9 @@ export const StepRow = memo(({ step, onZoom }: { step: AgentStep; onZoom(url: st
           </p>
         )}
         {step.status === "error" && step.result && (
-          <p className="text-tag text-danger pl-6 break-words">{step.result}</p>
+          <p className="text-tag text-danger pl-6 break-words">
+            <span className="legend text-text">Failed</span> {step.result}
+          </p>
         )}
       </div>
       {frameUrl && (

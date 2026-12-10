@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { useState } from "react";
 
 import { Modal } from "@/components/ui/modal";
@@ -11,6 +12,8 @@ import type { Job } from "../create/use-generation";
 import { deleteClip, finished } from "../create/use-generation";
 import { ClipCard } from "../library/clip-card";
 import { CardGrid } from "./card-grid-parts";
+
+const stagger = (index: number) => ({ "--i": Math.min(index, 2) }) as CSSProperties;
 
 interface Viewing {
   clip: Clip;
@@ -43,19 +46,20 @@ export default function FeedList({
   className: string;
 }) {
   const [viewing, setViewing] = useState<Viewing | null>(null);
+  const fresh = clips.filter((clip) => finished.has(clip.id));
   return (
     <>
       <CardGrid aria-label={label} className={className}>
-        {pending.map((job) => (
-          <li key={job.id}>
+        {pending.map((job, index) => (
+          <li key={job.id} style={stagger(index)}>
             <PendingTile job={job} />
           </li>
         ))}
         {clips.map((clip) => (
-          <li key={clip.id}>
+          <li key={clip.id} style={stagger(fresh.indexOf(clip))}>
             <ClipCard
               clip={clip}
-              fresh={finished.has(clip.id)}
+              fresh={fresh.includes(clip)}
               onView={(next) => {
                 setViewing({ clip: next, url: URL.createObjectURL(next.blob) });
               }}
