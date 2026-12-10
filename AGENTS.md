@@ -19,6 +19,7 @@ A Higgsfield-style video studio with one added feature: an open model edits your
 - Browser tests take their launch options from `tests/browser.mjs` (`BROWSER_PATH` overrides the browser).
 - `pnpm test:ui` needs the dev server on port 3210.
 - No comments, no defensive code, no `any`. Commit by named path. No `Co-Authored-By` lines.
+- When removing unused code, check its callers against the committed tree as well as local edits. Run the unused-code scan in a clean worktree if another session is changing those callers.
 - No `useEffect` or `useLayoutEffect`: use event handlers, derived state, server components, a `key` reset, or `useSyncExternalStore` for subscriptions.
 - No one-off components: use `@ui-sdk/react` controls and the existing components in `src/components/ui` and their helpers; a new component must be reused or folded into an existing one.
 
@@ -93,6 +94,7 @@ From Reddit and X research on Higgsfield and AI video, 8 Dec 2026. User claims a
 - Every edit takes `expected_revision`; `command_batch` is one undo; `jobs_wait` long-polls at most 15 s and returns `poll_after_seconds`.
 - Each MCP call runs in a headless FilmCraft editor in the server process (`src/lib/studio-run.ts` is the one command runner).
 - Reference points: Higgsfield MCP (`https://mcp.higgsfield.ai/mcp`), FilmCraft MCP (`filmcraft-cli mcp`), BeatDesign (revisions plus idempotency keys), davinci-mcp (read-back verification, `dry_run`).
+- AttentionGrab ranks text descriptions of the openings, not the video or frames.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
