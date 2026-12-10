@@ -30,7 +30,6 @@ jobs:
       NEXT_TELEMETRY_DISABLED: 1
       BETTER_AUTH_SECRET: ci-build-only-not-a-real-secret-0123456789
       BETTER_AUTH_URL: http://localhost:3210
-      DATA_DIR: ${{ runner.temp }}/data
       FIELDCUT_URL: http://localhost:3210
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -51,7 +50,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: public/filmcraft-br
-          key: filmcraft-br-${{ hashFiles('public/filmcraft/filmcraft_web_bg.wasm', 'public/filmcraft/filmcraft_web.js') }}
+          key: filmcraft-br-${{ hashFiles('public/filmcraft/filmcraft_web_bg.wasm', 'public/filmcraft/filmcraft_web.js', 'src/lib/server/filmcraft-assets.ts') }}
       - if: steps.filmcraft-br.outputs.cache-hit == 'true'
         run: for f in filmcraft_web_bg.wasm filmcraft_web.js; do touch -r public/filmcraft/$f public/filmcraft-br/$f.br; done
       - run: pnpm build
