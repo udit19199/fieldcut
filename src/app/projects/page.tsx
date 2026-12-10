@@ -37,7 +37,7 @@ export default async function ProjectsPage() {
                 data-action="projects.open"
                 className="card press hover:border-line-strong flex items-center gap-3 rounded-lg p-2"
               >
-                <span className="bg-raised relative aspect-video w-24 shrink-0 overflow-hidden rounded-sm">
+                <span className="well media-frame bg-raised relative aspect-video w-24 shrink-0 overflow-hidden rounded-md">
                   {hasFrame(project.id) ? (
                     <FullPicture
                       src={`/api/projects/${project.id}/frame`}
@@ -47,9 +47,7 @@ export default async function ProjectsPage() {
                   ) : null}
                 </span>
                 <span className="text-body text-text min-w-0 flex-1 truncate">{project.name}</span>
-                <span className="text-tag text-muted tnum shrink-0">
-                  {ago(project.active_at ?? project.created_at)}
-                </span>
+                <span className="legend tnum shrink-0">{ago(project.active_at ?? project.created_at)}</span>
               </Link>
             </li>
           ))}

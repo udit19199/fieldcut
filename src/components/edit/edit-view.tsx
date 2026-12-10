@@ -54,7 +54,11 @@ const Assistant = island<ComponentProps<typeof AssistantView>>(
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-line flex h-10 shrink-0 items-center gap-1 border-b px-2">
         {TABS.map((item) => (
-          <span key={item.id} data-selected={item.id === tab ? "" : undefined} className={TAB}>
+          <span
+            key={item.id}
+            data-selected={item.id === tab ? "" : undefined}
+            className={`${TAB} data-selected:after:bg-accent after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full`}
+          >
             {item.label}
           </span>
         ))}
@@ -144,6 +148,7 @@ export function EditView({ session }: { session: EditSession }) {
           cutting={labRunning}
           opening={opening}
           panelOpen={panelOpen}
+          exportOpen={tab === "export"}
           onTogglePanel={togglePanel}
           onExport={exportNow}
         />
@@ -167,7 +172,7 @@ export function EditView({ session }: { session: EditSession }) {
         maxSize="560px"
         collapsible={!phone}
         render={<aside aria-label="Assistant" />}
-        className={`border-line bg-bg relative min-h-0 flex-col border-t max-lg:flex-1! lg:border-t-0 lg:data-collapsed:invisible lg:max-xl:absolute lg:max-xl:top-10 lg:max-xl:right-0 lg:max-xl:bottom-0 lg:max-xl:z-30 lg:max-xl:w-[392px]! lg:max-xl:border-l lg:max-xl:shadow-[var(--shadow-float)] lg:max-xl:transition-[translate,visibility] lg:max-xl:duration-(--duration-panel) lg:max-xl:ease-(--ease-drawer) lg:max-xl:data-collapsed:translate-x-full ${showEmpty ? "hidden lg:flex" : "flex"}`}
+        className={`border-line bg-bg relative min-h-0 flex-col border-t max-lg:flex-1! lg:border-t-0 lg:data-collapsed:invisible lg:max-xl:absolute lg:max-xl:top-10 lg:max-xl:right-0 lg:max-xl:bottom-0 lg:max-xl:z-30 lg:max-xl:w-[392px]! lg:max-xl:border-l lg:max-xl:shadow-[var(--shadow-float)] lg:max-xl:transition-[translate,visibility] lg:max-xl:motion-reduce:transition-none lg:max-xl:duration-(--duration-panel) lg:max-xl:ease-(--ease-drawer) lg:max-xl:data-collapsed:translate-x-full ${showEmpty ? "hidden lg:flex" : "flex"}`}
       >
         <Assistant
           session={session}

@@ -45,7 +45,7 @@ export function retryText(items: ChatItem[], index: number): string | null {
 function Plan({ entries, ticked, running }: { entries: string[]; ticked: number; running: boolean }) {
   return (
     <div className="enter border-line rounded-lg border p-3">
-      <p className="text-tag text-muted mb-2 flex items-center justify-between">
+      <p className="legend mb-2 flex items-center justify-between">
         Plan
         <span className="tnum">
           {ticked}/{entries.length}
@@ -103,7 +103,7 @@ export const Item = memo(
         return (
           <div className="enter flex max-w-[94%] flex-col gap-1.5 py-1">
             <p className="break-words">{item.text}</p>
-            <p className="text-tag text-muted" title={`Answered by ${item.servedBy}`}>
+            <p className="legend" title={`Answered by ${item.servedBy}`}>
               {shortModel(item.servedBy)}
             </p>
           </div>

@@ -25,7 +25,7 @@ export interface BeforeToggleProps {
 }
 
 export const TOGGLE =
-  "press absolute top-2 right-2 flex h-6 touch-none items-center rounded-sm border px-2 text-tag select-none";
+  "key absolute top-2 right-2 flex h-6 touch-none items-center rounded-sm border px-2 text-tag select-none";
 
 export function toggleState(shown: boolean): string {
   return shown

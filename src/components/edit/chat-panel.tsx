@@ -207,7 +207,7 @@ export function ChatPanel({
 
   return (
     <>
-      <ChatLog items={items} onZoom={setZoom} onRetry={session.send}>
+      <ChatLog items={items} onZoom={setZoom} onRetry={session.send} busy={session.status === "busy"}>
         {items.length === 0 && session.clip === null && !opening && (
           <p className="text-meta text-muted m-auto">Open a clip to start editing.</p>
         )}

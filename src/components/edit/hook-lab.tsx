@@ -167,7 +167,7 @@ function VariantCard({
           {hook && (
             <CollapsibleTrigger className={`${button("ghost", "sm")} group/details gap-1 px-2.5`}>
               Details
-              <span className="transition-transform duration-(--duration) group-data-open/details:rotate-180">
+              <span className="transition-transform duration-(--duration) motion-reduce:transition-none group-data-open/details:rotate-180">
                 <IconChevron />
               </span>
             </CollapsibleTrigger>
@@ -226,7 +226,7 @@ function Why({ text }: { text: string }) {
           >
             <span className="group-data-open/why:hidden">Show {rest.length} more</span>
             <span className="hidden group-data-open/why:inline">Show less</span>
-            <span className="transition-transform duration-(--duration) group-data-open/why:rotate-180">
+            <span className="transition-transform duration-(--duration) motion-reduce:transition-none group-data-open/why:rotate-180">
               <IconChevron />
             </span>
           </CollapsibleTrigger>

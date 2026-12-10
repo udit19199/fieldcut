@@ -6,7 +6,7 @@ import type { HintProps } from "./hint";
 
 export default function HintView({ label, shortcut, children }: HintProps) {
   return (
-    <Tooltip type="label" shortcut={shortcut} delay={400}>
+    <Tooltip type="label" shortcut={shortcut} delay={500}>
       <TooltipTrigger render={children} />
       <TooltipContent
         side="bottom"

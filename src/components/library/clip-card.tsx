@@ -27,7 +27,7 @@ export function ClipCard({
   const title = clip.prompt ?? clip.name;
 
   return (
-    <article className={`group flex flex-col gap-3 ${fresh ? "fade-in" : ""}`}>
+    <article className={`group flex flex-col gap-3 ${fresh ? "take" : ""}`}>
       <div className={`press-soft ${FRAME} group-hover:border-line-strong`}>
         <ScrubMedia poster={clip.posterUrl} source={clip.blob} sizes="(max-width: 768px) 100vw, 320px">
           {isImage ? (
@@ -67,7 +67,7 @@ export function ClipCard({
           value={`${clip.id}:remove`}
           type="button"
           aria-label={confirming ? `Confirm removing ${clip.name}` : `Remove ${clip.name}`}
-          className={`press hit text-meta flex h-7 shrink-0 items-center justify-center rounded-md border ${confirming ? "border-danger/40 bg-danger/10 text-danger px-2" : "text-muted hover:border-line hover:text-text w-7 border-transparent"}`}
+          className={`key hit text-meta flex h-7 shrink-0 items-center justify-center rounded-md border ${confirming ? "border-danger/40 bg-danger/10 text-danger px-2" : "text-muted hover:border-line hover:text-text w-7 border-transparent"}`}
           onBlur={() => {
             setConfirming(false);
           }}

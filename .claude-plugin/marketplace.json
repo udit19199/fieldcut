@@ -1,0 +1,15 @@
+{
+  "name": "fieldcut",
+  "description": "Fieldcut: make and edit short videos from Claude Code",
+  "owner": {
+    "name": "Udit Agarwal",
+    "url": "https://github.com/udit19199"
+  },
+  "plugins": [
+    {
+      "name": "fieldcut",
+      "source": "./plugins/fieldcut",
+      "description": "Connects the Fieldcut MCP server and adds the fieldcut-director skill"
+    }
+  ]
+}

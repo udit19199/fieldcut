@@ -14,6 +14,7 @@ import type { Spending } from "@/lib/server/spend";
 import { button, field, heading } from "../ui";
 import { CopyLine } from "../ui/copy-line";
 import { IconChevron } from "../ui/icons";
+import { Led } from "../ui/led";
 
 const PERMISSIONS = [
   { scope: "fieldcut:read", label: "Read projects and spending" },
@@ -217,7 +218,7 @@ function SpendingSection({ initial }: { initial: Spending }) {
     <Section title="Spending">
       <form onSubmit={save} className="flex items-end gap-3">
         <label className="flex flex-col gap-1.5">
-          <span className="text-meta text-soft">Daily cap, US dollars</span>
+          <span className="legend">Daily cap, US dollars</span>
           <input
             name="cap"
             type="number"
@@ -243,7 +244,7 @@ function SpendingSection({ initial }: { initial: Spending }) {
               <tr key={entry.id} className="border-line-soft border-t">
                 <td className="text-muted py-1.5 pr-3 tnum">{new Date(entry.created_at).toLocaleString()}</td>
                 <td className="text-soft max-w-0 truncate py-1.5 pr-3">{entry.detail}</td>
-                <td className="text-muted py-1.5 pr-3">{entry.status}</td>
+                <td className="legend py-1.5 pr-3">{entry.status}</td>
                 <td className="text-text py-1.5 text-right tnum">
                   {money(entry.actual_usd ?? entry.reserved_usd)}
                 </td>
@@ -274,7 +275,10 @@ function Agents({ initial }: { initial: AgentView[] }) {
           {agents.map((agent) => (
             <li key={agent.client_id} className="card flex items-center gap-3 rounded-lg px-3 py-2">
               <div className="min-w-0 flex-1">
-                <p className="text-meta text-text">{agent.name}</p>
+                <p className="text-meta text-text flex items-center gap-2">
+                  {agent.name}
+                  <Led state="done">Connected</Led>
+                </p>
                 <p className="text-tag text-muted">
                   {agent.scopes.join(", ")} · since {day(agent.connected_at)}
                 </p>
@@ -350,7 +354,7 @@ function Tokens({ initial }: { initial: TokenView[] }) {
             <label key={scope} className="text-meta text-soft flex items-center gap-2">
               <Checkbox
                 value={scope}
-                className="border-line-strong data-checked:bg-text data-checked:border-text flex size-4 items-center justify-center rounded-sm border"
+                className="well border-line-strong data-checked:bg-text data-checked:border-text flex size-4 items-center justify-center rounded-sm border"
               >
                 <CheckboxIndicator className="text-bg text-tag leading-none">✓</CheckboxIndicator>
               </Checkbox>

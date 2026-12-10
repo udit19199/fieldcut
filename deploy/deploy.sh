@@ -61,13 +61,7 @@ case ${1:-} in
     ;;
   smoke)
     cd "$releases/current"
-    if grep -q '"test:smoke"' package.json; then
-      FIELDCUT_URL=$url "${pnpm[@]}" test:smoke
-    else
-      curl -sfo /dev/null "$url"
-      [ "$(curl -so /dev/null -w '%{http_code}' -X POST "$url/mcp")" = 401 ]
-      echo "SMOKE OK"
-    fi
+    FIELDCUT_URL=$url "${pnpm[@]}" test:smoke
     ;;
   start)
     cd "$releases/current"

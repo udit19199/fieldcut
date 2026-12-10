@@ -212,7 +212,7 @@ export function Composer({ onSubmitted }: { onSubmitted?(): void }) {
           <Link
             href="/settings"
             data-action="settings.keys"
-            className="press border-accent bg-raised text-accent text-meta inline-flex h-8 shrink-0 select-none items-center rounded-sm border px-2.5"
+            className="key border-accent bg-raised text-accent text-meta inline-flex h-8 shrink-0 select-none items-center rounded-sm border px-2.5"
           >
             Add fal.ai key
           </Link>

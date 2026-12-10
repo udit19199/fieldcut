@@ -15,7 +15,7 @@ The live box runs the app on `127.0.0.1:3300` and `cloudflared` dialing out to C
 | `deploy.sh build <sha>` | Skips a sha that is already built. Otherwise clones into `releases/<sha>`, `pnpm install --frozen-lockfile`, then `pnpm build` with the env loaded. The live app keeps serving. |
 | `deploy.sh switch <sha>` | Points `current` at a built release, moves the old one to `previous`, restarts the app and waits for `127.0.0.1:3300` to answer. |
 | `deploy.sh rollback` | `switch` to `previous`. A second rollback goes back to the release you left. |
-| `deploy.sh smoke` | `pnpm test:smoke` from the current release against `FIELDCUT_URL` (default `https://fieldcut.uditagarwal.me`). Releases without that script get a home 200 and `POST /mcp` 401 check. No accounts are created. |
+| `deploy.sh smoke` | `pnpm test:smoke` from the current release against `FIELDCUT_URL` (default `https://fieldcut.uditagarwal.me`). Needs a release built from fieldcut#9 or later. No accounts are created. |
 | `deploy.sh install` | Starts the app and tunnel at boot and restarts them when they crash. With a systemd user manager it stops any tmux session `fieldcut`, installs `fieldcut.service` and `fieldcut-tunnel.service` and enables linger; without one it adds a crontab `@reboot` entry that runs `deploy.sh boot`, a tmux session `fieldcut` whose `app` and `tunnel` windows rerun the process when it exits. |
 | `deploy.sh uninstall` | Removes whichever of the two `install` set up. |
 
@@ -35,8 +35,11 @@ ln -sfn <live> ~/fieldcut-releases/current && ln -sfn <prev> ~/fieldcut-releases
 systemctl --user show-environment >/dev/null && echo systemd || echo tmux
 ~/fieldcut-deploy/deploy.sh install
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3300
-~/fieldcut-deploy/deploy.sh smoke
+sha=$(git ls-remote https://github.com/udit19199/fieldcut main | cut -f1)
+~/fieldcut-deploy/deploy.sh build $sha && ~/fieldcut-deploy/deploy.sh switch $sha && ~/fieldcut-deploy/deploy.sh smoke
 ```
+
+The last two lines ship current `main` through the new tooling, which is also the first release with `pnpm test:smoke`.
 
 Then restart the box and check the same `curl` and `smoke` answer without anyone logging in. In systemd mode, `systemctl --user status fieldcut fieldcut-tunnel` and `journalctl --user -u fieldcut` show the processes and logs. If `install` prints `run as root: loginctl enable-linger <user>`, the units will not start at boot until someone with root runs that.
 

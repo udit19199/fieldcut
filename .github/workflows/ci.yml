@@ -24,3 +24,37 @@ jobs:
       - run: pnpm check
       - run: pnpm test
       - run: shellcheck -e SC1090 deploy/deploy.sh
+
+  build:
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      BETTER_AUTH_SECRET: ci-build-only-not-a-real-secret-0123456789
+      BETTER_AUTH_URL: http://localhost:3210
+      FIELDCUT_URL: http://localhost:3210
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1
+        with:
+          version: 11.5.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: .next/cache
+          key: next-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**', 'next.config.ts') }}
+          restore-keys: next-${{ hashFiles('pnpm-lock.yaml') }}-
+      - id: filmcraft-br
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: public/filmcraft-br
+          key: filmcraft-br-${{ hashFiles('public/filmcraft/filmcraft_web_bg.wasm', 'public/filmcraft/filmcraft_web.js', 'src/lib/server/filmcraft-assets.ts') }}
+      - if: steps.filmcraft-br.outputs.cache-hit == 'true'
+        run: for f in filmcraft_web_bg.wasm filmcraft_web.js; do touch -r public/filmcraft/$f public/filmcraft-br/$f.br; done
+      - run: pnpm build
+      - run: pnpm start &
+      - run: curl -sf -o /dev/null --retry 30 --retry-delay 1 --retry-all-errors $FIELDCUT_URL
+      - run: pnpm test:smoke
