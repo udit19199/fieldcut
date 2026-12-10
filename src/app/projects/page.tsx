@@ -47,9 +47,7 @@ export default async function ProjectsPage() {
                   ) : null}
                 </span>
                 <span className="text-body text-text min-w-0 flex-1 truncate">{project.name}</span>
-                <span className="legend tnum shrink-0">
-                  {ago(project.active_at ?? project.created_at)}
-                </span>
+                <span className="legend tnum shrink-0">{ago(project.active_at ?? project.created_at)}</span>
               </Link>
             </li>
           ))}

@@ -330,6 +330,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     transition: opacity 120ms var(--ease-out);
+    transition-delay: 0ms;
   }
 }
 
