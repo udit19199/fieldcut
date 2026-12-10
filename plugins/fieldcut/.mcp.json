@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "fieldcut": {
+      "type": "http",
+      "url": "https://fieldcut.uditagarwal.me/mcp"
+    }
+  }
+}
