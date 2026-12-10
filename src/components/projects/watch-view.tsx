@@ -68,6 +68,7 @@ export function WatchView({
             ? ["Live", "live"]
             : ["Waiting", "waiting"];
   const rows = shown.toReversed();
+  const settled = feed.initial.events.at(-1)?.seq ?? 0;
   return (
     <div className="mx-auto grid w-full max-w-[1120px] gap-6 px-4 pt-6 pb-24 md:grid-cols-[1fr_360px] md:px-6">
       <section className="flex min-w-0 flex-col gap-4">
@@ -102,7 +103,10 @@ export function WatchView({
         {rows.length ? (
           <ol className="flex flex-col gap-1.5">
             {rows.slice(0, earlier ? undefined : ROWS).map((event) => (
-              <li key={event.seq} className="enter card flex items-baseline gap-3 rounded-lg px-3 py-2">
+              <li
+                key={event.seq}
+                className={`${event.seq > settled ? "enter" : ""} card flex items-baseline gap-3 rounded-lg px-3 py-2`}
+              >
                 <span className="self-center">
                   <Led state={event.summary.startsWith(FAILED) ? "failed" : "done"} />
                 </span>

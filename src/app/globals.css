@@ -90,8 +90,8 @@
   :root {
     --duration-press: 0ms;
     --duration: 0ms;
-    --duration-pop: 0ms;
-    --duration-exit: 0ms;
+    --duration-pop: 120ms;
+    --duration-exit: 120ms;
     --duration-panel: 0ms;
     --shift: 0px;
   }
@@ -308,6 +308,10 @@
   &[data-ending-style] {
     opacity: 0;
     scale: 0.96;
+
+    @media (prefers-reduced-motion: reduce) {
+      scale: 1;
+    }
   }
 
   &[data-ending-style] {

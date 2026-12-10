@@ -10,7 +10,7 @@ export interface SegmentedProps {
 }
 
 export const FACE = "well flex h-8 shrink-0 gap-0.5 rounded-md border border-line-soft bg-bg p-[3px]";
-export const ITEM = "key flex items-center rounded-sm border px-2.5 text-meta";
+export const ITEM = "key flex items-center rounded-[3px] border px-2.5 text-meta";
 const CHECKED = "border-text bg-text text-bg";
 const UNCHECKED = "border-transparent bg-raised text-muted";
 
