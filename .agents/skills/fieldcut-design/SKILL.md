@@ -18,6 +18,8 @@ Rules distilled from Udit's reviews. Each rule is strict; the why lets you exten
 ## Media first
 - The UI reads as a video product: video, poster and frame surfaces carry each screen, and copy is a word or two.
 - Delete metadata lines, repeated labels and terminal chrome that carry no action. Monospace only for real labels or data, never body copy.
+- Legends: section headings, field labels, status words and watch or activity meta use the `legend` utility (Geist Mono 10px/12px, 500, uppercase, 0.08em, muted). Body, buttons, nav and prompts stay sans. No panel numbers or numbered catalogue.
+- Media and text fields sit in recessed wells (`well`: `inset 0 1px 2px rgb(0 0 0 / .6)`, line-soft ring); controls stand above the surface as keys.
 - Illustrations replace words: explain a concept with a minimal monochrome motif, not a sentence.
 - Why: he called a text-heavy screen "just text"; the media is what makes it feel like the product.
 
@@ -28,8 +30,15 @@ Rules distilled from Udit's reviews. Each rule is strict; the why lets you exten
 
 ## Colour
 - Monochrome base with exactly ONE accent, used sparingly: primary action, active state, one data emphasis. The accent is Higgsfield's green (`#d1fe17`, sampled from higgsfield.ai) - never amber, never an invented lime.
-- Never introduce other colourful elements into the monochrome UI.
+- Never introduce other colourful elements into the monochrome UI. Surface stays `#000` with the existing greys: no paper palette, no red, amber, green or blue.
+- Status is an LED (`Led`, 5px dot) plus a legend word, never colour alone: live or running is the accent with a `steps(2)` 1s blink (no blink under reduced motion); ready, done or exported is steady white; waiting or offline is faint grey; failed is a steady white dot with a 1px ring plus the word FAILED. The accent appears only on Live.
 - Why: stray colour in a black-and-white UI looks like a mistake; the single accent makes the important thing obvious.
+
+## Motion
+- Keys: buttons, chips, toggles and segmented controls use `key` (raised: inset highlight .06, a darker lower lip, drop shadow, background one step above the surface). Pressed or latched (`data-checked`, `data-pressed`, `aria-expanded`) moves `translateY(1px)`, drops the lip and shadow, and the highlight falls to .03. Primary lime keeps the same geometry. Ghost buttons use `travel` (the 1px press only). Cards and media keep `press`.
+- Two curves: `--ease-out` cubic-bezier(0.23,1,0.32,1) for every response; `--ease-detent` cubic-bezier(0.45,0,0.15,1) for latches (key travel, toggle, segmented control, tab indicator). No springs, no ease-in.
+- Animate only transform, opacity and filter. Popovers scale from their trigger (`pop`, 150ms in, 120ms out); dialogs stay centred. New takes use `take` (opacity, scale .96, 4px, blur 2px, 240ms, 50ms stagger). Keyboard actions and hover get no motion. Reduced motion drops transforms and keeps opacity.
+- Why: Udit picked the dark translation of Shu Ding's Spec 01 on 10 Dec 2026: tactile keys, mono legends, LED status dots and detent motion, kept dark with one accent.
 
 ## Shell
 - One 48px top nav. No sidebar, no About page, no search or command palette.

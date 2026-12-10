@@ -54,7 +54,11 @@ const Assistant = island<ComponentProps<typeof AssistantView>>(
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="border-line flex h-10 shrink-0 items-center gap-1 border-b px-2">
         {TABS.map((item) => (
-          <span key={item.id} data-selected={item.id === tab ? "" : undefined} className={TAB}>
+          <span
+            key={item.id}
+            data-selected={item.id === tab ? "" : undefined}
+            className={`${TAB} data-selected:after:bg-accent after:absolute after:inset-x-2.5 after:bottom-0 after:h-0.5 after:rounded-full`}
+          >
             {item.label}
           </span>
         ))}

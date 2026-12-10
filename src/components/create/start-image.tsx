@@ -62,7 +62,7 @@ export function StartImage({
             onClick={() => {
               onChange(null);
             }}
-            className="press text-muted hover:text-text flex size-6 items-center justify-center rounded-sm"
+            className="travel text-muted hover:text-text flex size-6 items-center justify-center rounded-sm"
           >
             <IconX />
           </button>

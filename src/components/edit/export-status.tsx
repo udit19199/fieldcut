@@ -7,6 +7,7 @@ import type { EditSession } from "@/lib/session";
 import { useClock } from "@/lib/store";
 
 import { button } from "../ui";
+import { Led } from "../ui/led";
 import { BeforeAfter } from "./before-after";
 import { SessionError } from "./session-error";
 
@@ -44,7 +45,7 @@ export function ExportPanel({ session }: { session: EditSession }) {
       ) : exporting ? (
         <div className="card flex flex-col gap-3 rounded-lg p-4">
           <div className="flex items-baseline justify-between">
-            <p className="text-meta font-medium">Rendering MP4</p>
+            <Led state="live">Rendering MP4</Led>
             <p className="text-meta text-muted tnum">
               {Math.round(progress * 100)}% · {formatDuration(elapsed)}
             </p>
@@ -58,7 +59,7 @@ export function ExportPanel({ session }: { session: EditSession }) {
             className="bg-pressed relative h-1 overflow-hidden rounded-sm"
           >
             <div
-              className="bg-text absolute inset-0 origin-left transition-transform duration-[400ms] ease-(--ease-out)"
+              className="bg-text absolute inset-0 origin-left transition-transform duration-300 ease-(--ease-out)"
               style={{ transform: `scaleX(${progress})` }}
             />
           </div>
@@ -67,7 +68,10 @@ export function ExportPanel({ session }: { session: EditSession }) {
       ) : session.exportUrl && session.originalUrl ? (
         <div className="enter flex flex-col gap-3">
           <div className="flex items-center gap-2">
-            <p className="text-meta mr-auto font-medium">Export ready</p>
+            <p className="text-meta mr-auto flex items-center gap-2 font-medium">
+              <Led state="done" />
+              Export ready
+            </p>
             <button
               type="button"
               className={button("ghost", "sm")}
@@ -92,7 +96,7 @@ export function ExportPanel({ session }: { session: EditSession }) {
           <dl className="card divide-line-soft grid grid-cols-4 divide-x rounded-lg py-3">
             {facts.map(([name, value]) => (
               <div key={name} className="flex min-w-0 flex-col gap-1 px-3">
-                <dt className="text-tag text-muted">{name}</dt>
+                <dt className="legend">{name}</dt>
                 <dd className="text-meta tnum truncate">{value}</dd>
               </div>
             ))}

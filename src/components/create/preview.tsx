@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 
 import { IconX } from "@/components/ui/icons";
+import { Led } from "@/components/ui/led";
 
 import { CardGridItem } from "../media/card-grid-parts";
 import { button, FRAME, tag } from "../ui";
@@ -39,14 +40,13 @@ export function PendingTile({ job }: { job: Job }) {
   const { input } = job.request;
 
   return (
-    <article className="enter flex flex-col gap-3" aria-busy={active}>
+    <article className="take flex flex-col gap-3" aria-busy={active}>
       <div className={FRAME}>
         {active ? (
           <>
             <Placeholder aspect={input.aspect} />
-            <span className={`absolute top-3 left-3 gap-1.5 ${tag()}`}>
-              <span className="spinner size-2.5" />
-              {PHASE_TEXT[job.phase]}
+            <span className={`absolute top-3 left-3 ${tag()}`}>
+              <Led state="live">{PHASE_TEXT[job.phase]}</Led>
             </span>
             <span className="indeterminate absolute inset-x-0 bottom-0 h-0.5 overflow-hidden" />
             <CardGridItem
@@ -57,17 +57,14 @@ export function PendingTile({ job }: { job: Job }) {
               onClick={() => {
                 dismissJob(job.id);
               }}
-              className="press hit border-line bg-bg text-muted hover:border-line-strong hover:text-text absolute top-2 right-2 flex size-7 items-center justify-center rounded-md border"
+              className="key hit border-line bg-bg text-muted hover:border-line-strong hover:text-text absolute top-2 right-2 flex size-7 items-center justify-center rounded-md border"
             >
               <IconX />
             </CardGridItem>
           </>
         ) : (
           <div className="absolute inset-0 flex flex-col gap-2 p-3">
-            <span className="text-meta text-danger flex items-center gap-1.5">
-              <IconX />
-              Failed
-            </span>
+            <Led state="failed">Failed</Led>
             <p className="text-tag text-muted line-clamp-2 break-words" title={job.error}>
               {job.error}
             </p>

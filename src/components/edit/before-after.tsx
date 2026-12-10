@@ -90,7 +90,7 @@ export function BeforeAfter({ beforeUrl, afterUrl }: { beforeUrl: string; afterU
         <button
           type="button"
           aria-label={playing ? "Pause both" : "Play both"}
-          className="press hit border-line bg-raised text-text hover:border-line-strong hover:bg-hover flex size-8 shrink-0 items-center justify-center rounded-md border"
+          className="key hit border-line bg-raised text-text hover:border-line-strong hover:bg-hover flex size-8 shrink-0 items-center justify-center rounded-md border"
           onClick={toggle}
         >
           {playing ? <IconPause /> : <IconPlay />}

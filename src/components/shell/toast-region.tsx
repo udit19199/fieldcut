@@ -22,7 +22,7 @@ export function show({ text, tone, action }: ToastInput) {
 }
 
 const ACTION =
-  "press flex h-7 shrink-0 items-center rounded-sm border border-line px-2 text-meta font-medium text-text hover:border-line-strong hover:bg-hover";
+  "key flex h-7 shrink-0 items-center rounded-sm border border-line px-2 text-meta font-medium text-text hover:border-line-strong hover:bg-hover";
 
 export default function Region() {
   return (

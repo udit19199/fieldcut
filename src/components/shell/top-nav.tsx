@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { IconArrowUpRight, Logo } from "@/components/ui/icons";
+import { Led } from "@/components/ui/led";
 import { useStore } from "@/lib/store";
 import { ChipPopover } from "../create/chip-group";
 import { isActive, jobs } from "../create/use-generation";
@@ -41,7 +42,11 @@ function Pending() {
   if (count === 0) {
     return null;
   }
-  return <span className="text-tag text-accent tnum font-mono">{count}</span>;
+  return (
+    <Led state="live">
+      <span className="text-text tnum">{count}</span>
+    </Led>
+  );
 }
 
 function AppLinks({
